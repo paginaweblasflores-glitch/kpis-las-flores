@@ -1,0 +1,125 @@
+@import "tailwindcss";
+
+/* =====================================================================
+   KPIs Las Flores · Identidad "Tintes de Ayacucho"
+   Eucalipto (marco y acción), retama (solo lo seleccionado) y cochinilla
+   (alertas y el sello de la flor), sobre lana cruda. Nichos blancos.
+   ===================================================================== */
+@theme {
+  --font-sans: var(--font-onest), ui-sans-serif, system-ui, sans-serif;
+
+  /* Eucalipto: acción principal, enlaces, foco */
+  --color-brand: #2e5e4e;
+  --color-brand-600: #254c3f;
+  --color-brand-700: #1c3b31;
+  --color-brand-50: #e7f0eb;
+  --color-brand-100: #d1e2d9;
+  --color-brand-200: #abc8ba;
+
+  /* Retama: selección y marcadores activos (nunca texto sobre blanco) */
+  --color-gold: #e2a81e;
+  --color-gold-50: #fdf5e0;
+  --color-gold-100: #f8e3a6;
+
+  /* Texto con un matiz verde eucalipto */
+  --color-ink: #18211e;
+  --color-ink-2: #44504b;
+  --color-muted: #5d6964;
+  --color-faint: #a2ada7;
+
+  /* Superficies: lana cruda */
+  --color-canvas: #f4f3ee;
+  --color-card: #ffffff;
+  --color-tint: #f8f8f5;
+  --color-line: #dde1db;
+  --color-line-2: #ebede7;
+  --color-field: #ffffff;
+  --color-field-line: #bac5be;
+
+  /* Marco del retablo (barra lateral) */
+  --color-side: #1a2c27;
+  --color-side-2: #213731;
+  --color-side-3: #2a443c;
+  --color-side-ink: #e8efec;
+  --color-side-muted: #a9bdb4;
+
+  /* Estados (cochinilla = alerta) */
+  --color-ok: #2f7a43;
+  --color-ok-50: #e6f3ea;
+  --color-warn: #b85a0c;
+  --color-warn-50: #fcede0;
+  --color-bad: #a51c30;
+  --color-bad-50: #fbe9ec;
+  --color-info: #2e5e4e;
+  --color-info-50: #e7f0eb;
+
+  --shadow-card: 0 1px 2px rgb(24 33 30 / 0.05), 0 2px 6px -2px rgb(24 33 30 / 0.06);
+  --shadow-raise: 0 6px 18px -6px rgb(26 44 39 / 0.22);
+  --shadow-pop: 0 16px 40px -12px rgb(26 44 39 / 0.35);
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+::selection {
+  background: var(--color-gold-100);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+input,
+textarea {
+  caret-color: var(--color-brand);
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inputs numéricos sin flechas */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Scrollbars del sistema */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c2cac5 transparent;
+}
+.scroll-fino {
+  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

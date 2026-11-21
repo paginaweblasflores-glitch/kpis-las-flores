@@ -1,0 +1,193 @@
+import { FileSpreadsheet } from "lucide-react";
+import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
+import { crearLector, obtenerCatalogo, obtenerDataset } from "@/lib/data";
+import { param, aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
+import { MESES, fmtFecha, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
+import { calcular, metaPara } from "@/lib/kpi";
+import { veTodo } from "@/lib/permisos";
+import { SelectorUrl } from "@/components/selector-url";
+import { textoPrincipal } from "@/components/kpi-card";
+import { Card, EstadoBadge, PageHeader, Vacio, cx, estadoLabel } from "@/components/ui";
+import { Exportar, type FilaReporte } from "./exportar";
+import type { EstadoRegistro } from "@/lib/types";
+
+export const metadata = { title: "Reportes" };
+
+export default async function ReportesPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const u = await requerirUsuario();
+  const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
+  const def = leerPeriodo(sp);
+
+  const fEmpresa = empresaSel !== "global" ? empresaSel : "";
+  const areasPermitidas = veTodo(u) ? cat.areas : cat.areas.filter((a) => a.id === u.area_id);
+  const fArea = veTodo(u) ? param(sp, "area") ?? "" : areasPermitidas[0]?.slug ?? "";
+  const fAnio = Number(param(sp, "anio") ?? def.anio);
+  const fMes = param(sp, "mes") ?? String(def.mes); // "" = todos los meses
+  const fEstado = (param(sp, "estado") ?? "") as EstadoRegistro | "";
+  const fResp = param(sp, "responsable") ?? "";
+
+  const responsables = [...new Set(ds.registros.map((r) => r.responsable).filter(Boolean) as string[])].sort();
+  const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
+
+  const regs = ds.registros
+    .filter((r) => r.anio === fAnio)
+    .filter((r) => !fMes || r.mes === Number(fMes))
+    .filter((r) => !fEmpresa || cat.empresas.find((e) => e.id === r.empresa_id)?.slug === fEmpresa)
+    .filter((r) => areasPermitidas.some((a) => a.id === r.area_id))
+    .filter((r) => !fArea || cat.areas.find((a) => a.id === r.area_id)?.slug === fArea)
+    .filter((r) => !fEstado || r.estado === fEstado)
+    .filter((r) => !fResp || r.responsable === fResp)
+    .sort((a, b) => a.empresa_id - b.empresa_id || a.mes - b.mes || a.area_id - b.area_id);
+
+  const filas: FilaReporte[] = [];
+  for (const r of regs) {
+    const e = cat.empresas.find((x) => x.id === r.empresa_id)!;
+    const a = cat.areas.find((x) => x.id === r.area_id)!;
+    const leer = crearLector(cat, ds, e.id);
+    for (const ind of cat.indicadores.filter((i) => i.area_id === a.id)) {
+      const val = ds.valPorClave.get(`${r.id}|${ind.id}`);
+      const res = calcular(ind, leer, r.anio, r.mes, { porCodigo, meta: metaPara(cat.metas, ind.id, e.id) });
+      filas.push({
+        empresa: e.nombre,
+        area: a.nombre,
+        periodo: periodoLabel(r.anio, r.mes),
+        anio: r.anio,
+        mes: r.mes,
+        indicador: ind.nombre,
+        datos: ind.campos
+          .map((c) => {
+            const v = val?.valores?.[c.key];
+            return `${c.grupo ? c.grupo + " · " : ""}${c.label}: ${v === null || v === undefined ? (c.opcional ? "No aplica" : "Pendiente") : fmtNumero(v, c.unidad)}`;
+          })
+          .join("; "),
+        resultado: textoPrincipal(res),
+        resultadoNum: res.principal,
+        unidad: res.unidad,
+        variacion: res.principal === null ? "" : fmtVariacion(res.variacion, res.unidad),
+        crecimiento: res.principal === null || res.unidad === "porcentaje" ? "" : fmtPct(res.crecimiento),
+        complemento: res.extras.map((x) => `${x.label}: ${x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)}`).join("; "),
+        estado: estadoLabel(r.estado),
+        estadoClave: r.estado,
+        responsable: r.responsable ?? "",
+        fechaEnvio: fmtFecha(r.fecha_envio),
+        evidencia: val?.evidencia ?? "",
+      });
+    }
+  }
+
+  const titulo = [
+    "Reporte de KPIs",
+    fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Todas las empresas",
+    fArea ? cat.areas.find((a) => a.slug === fArea)?.nombre : veTodo(u) ? "Todas las áreas" : null,
+    fMes ? periodoLabel(fAnio, Number(fMes)) : `Año ${fAnio}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className="mx-auto max-w-[1400px]">
+      <PageHeader
+        title="Reportes"
+        subtitle={<span className="font-semibold text-ink">{fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Toda la corporación"}</span>}
+      />
+
+      <Card className="mb-5 p-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {veTodo(u) && (
+            <SelectorUrl
+              nombre="area"
+              valor={fArea}
+              etiqueta="Área"
+              ancho="w-full"
+              opciones={[{ value: "", label: "Todas las áreas" }, ...cat.areas.map((a) => ({ value: a.slug, label: a.nombre }))]}
+            />
+          )}
+          <SelectorUrl
+            nombre="responsable"
+            valor={fResp}
+            etiqueta="Responsable"
+            ancho="w-full"
+            opciones={[{ value: "", label: "Todos los responsables" }, ...responsables.map((r) => ({ value: r, label: r }))]}
+          />
+          <SelectorUrl
+            nombre="mes"
+            valor={fMes}
+            etiqueta="Mes"
+            ancho="w-full"
+            opciones={[{ value: "", label: "Todos los meses" }, ...MESES.map((m, i) => ({ value: String(i + 1), label: m }))]}
+          />
+          <SelectorUrl nombre="anio" valor={String(fAnio)} etiqueta="Año" ancho="w-full" opciones={aniosDisponibles().map((a) => ({ value: String(a), label: String(a) }))} />
+          <SelectorUrl
+            nombre="estado"
+            valor={fEstado}
+            etiqueta="Estado"
+            ancho="w-full"
+            opciones={[
+              { value: "", label: "Todos los estados" },
+              { value: "validado", label: "Validados" },
+              { value: "enviado", label: "Enviados" },
+              { value: "observado", label: "Observados" },
+            ]}
+          />
+        </div>
+      </Card>
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line-2 px-5 py-3.5">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[15px] font-bold text-ink">{titulo}</h2>
+            <p className="text-[12px] text-muted">
+              {regs.length} registro(s) · {filas.length} indicador(es)
+            </p>
+          </div>
+          <Exportar filas={filas} titulo={titulo} usuario={u.nombre} />
+        </div>
+        {filas.length === 0 ? (
+          <Vacio icon={<FileSpreadsheet className="h-5 w-5" />} titulo="Sin datos" texto="No hay registros con los filtros seleccionados." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1080px] text-[12.5px]">
+              <thead>
+                <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                  <th className="px-4 py-2.5 font-semibold">Empresa</th>
+                  <th className="px-3 py-2.5 font-semibold">Área</th>
+                  <th className="px-3 py-2.5 font-semibold">Periodo</th>
+                  <th className="px-3 py-2.5 font-semibold">Indicador</th>
+                  <th className="px-3 py-2.5 font-semibold">Datos registrados</th>
+                  <th className="px-3 py-2.5 font-semibold">Resultado</th>
+                  <th className="px-3 py-2.5 font-semibold">Variación</th>
+                  <th className="px-3 py-2.5 font-semibold">Crec.</th>
+                  <th className="px-3 py-2.5 font-semibold">Estado</th>
+                  <th className="px-3 py-2.5 font-semibold">Responsable</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filas.slice(0, 600).map((f, i) => (
+                  <tr key={i} className="border-b border-line-2 align-top last:border-0">
+                    <td className="px-4 py-2 font-medium text-ink">{f.empresa}</td>
+                    <td className="px-3 py-2 text-ink-2">{f.area}</td>
+                    <td className="px-3 py-2 whitespace-nowrap text-ink-2">{f.periodo}</td>
+                    <td className="px-3 py-2 font-semibold text-ink">{f.indicador}</td>
+                    <td className="max-w-[300px] px-3 py-2 text-ink-2">{f.datos}</td>
+                    <td className={cx("px-3 py-2 whitespace-nowrap font-bold tabular", f.resultadoNum === null ? "text-muted" : "text-ink")}>
+                      {f.resultado}
+                      {f.complemento && <p className="mt-0.5 whitespace-normal text-[11px] font-normal text-muted">{f.complemento}</p>}
+                    </td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.variacion}</td>
+                    <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.crecimiento}</td>
+                    <td className="px-3 py-2">
+                      <EstadoBadge estado={f.estadoClave} />
+                    </td>
+                    <td className="px-3 py-2 text-ink-2">{f.responsable}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {filas.length > 600 && <p className="px-5 py-3 text-[12px] text-muted">Mostrando 600 de {filas.length} filas. La descarga incluye todas.</p>}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,511 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, Link2, Lock, MessageSquareWarning, Plus, Save, Send, UserCheck, X } from "lucide-react";
+import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
+import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
+import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
+import { guardarRegistro, guardarResponsable } from "./actions";
+import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
+
+/** codigo → "anio-mes" → valores */
+export type Historico = Record<string, Record<string, Valores>>;
+
+interface BloqueForm {
+  valores: Record<string, string>;
+  evidencias: string[];
+  nota: string;
+}
+
+/** Varios enlaces de evidencia se guardan separados por salto de línea. */
+const partir = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+const unir = (l: string[]) => l.map((x) => x.trim()).filter(Boolean).join("\n");
+
+type Avance = "completo" | "parcial" | "vacio";
+
+const aTexto = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v));
+const aNumero = (s: string): number | null => {
+  const t = s.trim().replace(",", ".");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+};
+
+export function RegistroForm(props: {
+  empresa: { id: number; nombre: string; color: string };
+  areaId: number;
+  anio: number;
+  mes: number;
+  indicadores: Indicador[];
+  referencias: Indicador[];
+  iniciales: Record<number, { valores: Valores; evidencia: string; nota: string }>;
+  historico: Historico;
+  responsableInicial: string;
+  responsableDesignado: string;
+  estado: EstadoRegistro | null;
+  observacion: string | null;
+  fechaEnvio: string | null;
+  editable: boolean;
+}) {
+  const router = useRouter();
+  const [pendiente, start] = useTransition();
+  const [accion, setAccion] = useState<"guardar" | "enviar" | null>(null);
+  const [responsable, setResponsable] = useState(props.responsableInicial);
+  const [designado, setDesignado] = useState(props.responsableDesignado);
+  const [respMsg, setRespMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [guardandoResp, startResp] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [bloques, setBloques] = useState<Record<number, BloqueForm>>(() => {
+    const o: Record<number, BloqueForm> = {};
+    for (const ind of props.indicadores) {
+      const ini = props.iniciales[ind.id];
+      o[ind.id] = {
+        valores: Object.fromEntries(ind.campos.map((c) => [c.key, aTexto(ini?.valores?.[c.key])])),
+        evidencias: partir(ini?.evidencia ?? "").length ? partir(ini?.evidencia ?? "") : [""],
+        nota: ini?.nota ?? "",
+      };
+    }
+    return o;
+  });
+
+  const valoresNum = useMemo(() => {
+    const o: Record<number, Valores> = {};
+    for (const ind of props.indicadores) {
+      o[ind.id] = Object.fromEntries(ind.campos.map((c) => [c.key, aNumero(bloques[ind.id].valores[c.key] ?? "")]));
+    }
+    return o;
+  }, [bloques, props.indicadores]);
+
+  const porCodigo = useMemo(() => new Map([...props.indicadores, ...props.referencias].map((i) => [i.codigo, i])), [props.indicadores, props.referencias]);
+
+  const leer: Lector = (codigo, anio, mes) => {
+    const ind = props.indicadores.find((i) => i.codigo === codigo);
+    if (ind && anio === props.anio && mes === props.mes) return { valores: valoresNum[ind.id], estado: "borrador" };
+    const v = props.historico[codigo]?.[`${anio}-${mes}`];
+    return v ? { valores: v, estado: "validado" } : null;
+  };
+
+  /** Avance de cada bloque: datos obligatorios + evidencia. */
+  const avance = (ind: Indicador): { estado: Avance; faltan: number } => {
+    const req = ind.campos.filter((c) => !c.opcional);
+    const llenos = req.filter((c) => valoresNum[ind.id][c.key] !== null).length;
+    const ev = bloques[ind.id].evidencias.some((x) => x.trim()) ? 1 : 0;
+    const total = req.length + 1;
+    const hechos = llenos + ev;
+    if (hechos === total) return { estado: "completo", faltan: 0 };
+    if (hechos === 0) return { estado: "vacio", faltan: total };
+    return { estado: "parcial", faltan: total - hechos };
+  };
+  const avances = props.indicadores.map(avance);
+  const completos = avances.filter((a) => a.estado === "completo").length;
+
+  const setEvidencias = (id: number, f: (l: string[]) => string[]) => {
+    setMsg(null);
+    setBloques((b) => ({ ...b, [id]: { ...b[id], evidencias: f(b[id].evidencias) } }));
+  };
+
+  const normal = (x: string) => x.trim().replace(/\s+/g, " ");
+  const guardarResp = () => {
+    setRespMsg(null);
+    startResp(async () => {
+      const r = await guardarResponsable(responsable);
+      setRespMsg({ ok: r.ok, texto: r.ok ? r.mensaje! : r.error! });
+      if (r.ok) setDesignado(normal(responsable));
+    });
+  };
+
+  const set = (id: number, campo: keyof BloqueForm | string, valor: string, esValor = false) => {
+    setMsg(null);
+    setBloques((b) => ({
+      ...b,
+      [id]: esValor ? { ...b[id], valores: { ...b[id].valores, [campo]: valor } } : { ...b[id], [campo]: valor },
+    }));
+  };
+
+  const enviar = (enviarAValidacion: boolean) => {
+    if (enviarAValidacion) {
+      const faltan = props.indicadores.filter((i) => camposFaltantes(i, valoresNum[i.id]).length > 0);
+      if (
+        faltan.length &&
+        !window.confirm(
+          `Hay datos vacíos en: ${faltan.map((f) => f.nombre).join(", ")}.\n\nSe registrarán como «pendiente de reporte» (no como cero). ¿Enviar de todas formas?`,
+        )
+      )
+        return;
+    }
+    setAccion(enviarAValidacion ? "enviar" : "guardar");
+    start(async () => {
+      const r = await guardarRegistro({
+        empresaId: props.empresa.id,
+        areaId: props.areaId,
+        anio: props.anio,
+        mes: props.mes,
+        responsable,
+        enviar: enviarAValidacion,
+        bloques: Object.fromEntries(
+          props.indicadores.map((i) => [i.id, { valores: valoresNum[i.id], evidencia: unir(bloques[i.id].evidencias), nota: bloques[i.id].nota }]),
+        ),
+      });
+      setMsg({ ok: r.ok, texto: r.ok ? r.mensaje! : r.error! });
+      setAccion(null);
+      if (r.ok) router.refresh();
+      document.getElementById("estado-registro")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const bloqueado = !props.editable;
+
+  const acciones = (fila = false) => !bloqueado && (
+    <div className={fila ? "grid grid-cols-2 gap-2" : "flex flex-col gap-2"}>
+      <button type="button" onClick={() => enviar(true)} disabled={pendiente} className={cx(btn.primary, "w-full")}>
+        <Send className="h-4 w-4" /> {accion === "enviar" ? "Enviando…" : fila ? "Enviar" : "Enviar a validación"}
+      </button>
+      <button type="button" onClick={() => enviar(false)} disabled={pendiente} className={cx(btn.secondary, "w-full")}>
+        <Save className="h-4 w-4" /> {accion === "guardar" ? "Guardando…" : fila ? "Borrador" : "Guardar borrador"}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      {/* ---------------- Columna de avance (fija) ---------------- */}
+      <aside id="estado-registro" className="scroll-mt-6 lg:sticky lg:top-6">
+        <div className="rounded-2xl border border-line bg-card shadow-card">
+          <div className="border-b border-line-2 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[15px] font-semibold text-ink">Tu reporte</p>
+              <EstadoBadge estado={props.estado ?? null} />
+            </div>
+            <p className="mt-1 text-[13px] text-muted">
+              {props.empresa.nombre} · {periodoLabel(props.anio, props.mes)}
+            </p>
+
+            <div className="mt-4">
+              <div className="flex items-baseline justify-between text-[13px]">
+                <span className="font-medium text-ink-2">Bloques completos</span>
+                <span className="font-semibold tabular text-ink">
+                  {completos} de {props.indicadores.length}
+                </span>
+              </div>
+              <div className="mt-2 flex gap-1" aria-hidden>
+                {avances.map((a, i) => (
+                  <span
+                    key={i}
+                    className={cx("h-2 flex-1 rounded-full", a.estado === "completo" ? "bg-ok" : a.estado === "parcial" ? "bg-warn" : "bg-line")}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <ol className="hidden space-y-0.5 p-2 lg:block">
+            {props.indicadores.map((ind, i) => {
+              const a = avances[i];
+              return (
+                <li key={ind.id}>
+                  <a href={`#bloque-${ind.id}`} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition hover:bg-tint">
+                    {a.estado === "completo" ? (
+                      <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-ok" />
+                    ) : a.estado === "parcial" ? (
+                      <CircleDashed className="h-[18px] w-[18px] shrink-0 text-warn" />
+                    ) : (
+                      <Circle className="h-[18px] w-[18px] shrink-0 text-faint" />
+                    )}
+                    <span className={cx("flex-1", a.estado === "completo" ? "text-ink" : "text-ink-2")}>{ind.nombre}</span>
+                    {a.estado === "parcial" && <span className="text-[12px] tabular text-muted">faltan {a.faltan}</span>}
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="space-y-4 border-t border-line-2 p-5">
+            <div>
+              <label htmlFor="responsable" className={labelCls}>
+                Responsable del área <span className="text-bad">*</span>
+              </label>
+              <input
+                id="responsable"
+                value={responsable}
+                onChange={(e) => {
+                  setResponsable(e.target.value);
+                  setRespMsg(null);
+                }}
+                disabled={bloqueado}
+                placeholder="Nombre y apellido"
+                className={inputCls}
+              />
+              {!bloqueado && normal(responsable) !== "" && normal(responsable) !== designado && (
+                <button type="button" onClick={guardarResp} disabled={guardandoResp} className={cx(btnSm.secondary, "mt-2 w-full")}>
+                  <UserCheck className="h-4 w-4" /> {guardandoResp ? "Guardando…" : designado ? "Cambiar responsable" : "Guardar responsable"}
+                </button>
+              )}
+              {respMsg ? (
+                <p className={cx("mt-1.5 text-[12.5px]", respMsg.ok ? "text-ok" : "text-bad")}>{respMsg.texto}</p>
+              ) : (
+                designado !== "" &&
+                normal(responsable) === designado && (
+                  <p className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] text-ok">
+                    <Check className="h-3.5 w-3.5" /> Designado para esta área
+                  </p>
+                )
+              )}
+            </div>
+            {props.fechaEnvio && (
+              <p className="text-[13px] text-muted">
+                Enviado el <span className="font-semibold text-ink-2">{props.fechaEnvio}</span>
+              </p>
+            )}
+            <div className="hidden lg:block">{acciones()}</div>
+            {!bloqueado && <p className="hidden text-[12.5px] leading-relaxed text-muted lg:block">Vacío = pendiente de reporte. Escribe 0 solo si el valor comprobado es cero.</p>}
+          </div>
+        </div>
+      </aside>
+
+      {/* ---------------- Bloques ---------------- */}
+      <div className="min-w-0 space-y-5">
+        {props.estado === "observado" && props.observacion && (
+          <Aviso tono="bad" icon={<MessageSquareWarning className="h-5 w-5" />} titulo="Administración observó este registro">
+            {props.observacion} Corrige los datos y vuelve a enviarlo.
+          </Aviso>
+        )}
+        {bloqueado && (
+          <Aviso tono="neutral" icon={<Lock className="h-5 w-5" />} titulo={props.estado === "validado" ? "Mes validado" : "En revisión"}>
+            {props.estado === "validado"
+              ? "Administración validó este mes. Las cifras aprobadas no se pueden modificar."
+              : "Enviaste este reporte y Administración lo está revisando. Podrás editarlo si lo observan."}
+          </Aviso>
+        )}
+        {msg && (
+          <Aviso tono={msg.ok ? "ok" : "bad"} icon={msg.ok ? <CheckCircle2 className="h-5 w-5" /> : <AlertCircle className="h-5 w-5" />} titulo={msg.ok ? "Listo" : "Revisa estos datos"}>
+            <span className="whitespace-pre-line">{msg.texto}</span>
+          </Aviso>
+        )}
+
+        {props.indicadores.map((ind, idx) => {
+          const res = calcular(ind, leer, props.anio, props.mes, { porCodigo, meta: null });
+          const grupos = agrupar(ind.campos);
+          const a = avances[idx];
+          return (
+            <section key={ind.id} id={`bloque-${ind.id}`} className="scroll-mt-6 overflow-hidden rounded-2xl border border-line bg-card shadow-card">
+              <header className="flex flex-wrap items-start gap-3 border-b border-line-2 px-5 py-4">
+                <span
+                  className={cx(
+                    "grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold",
+                    a.estado === "completo" ? "bg-ok text-white" : "bg-brand-50 text-brand ring-1 ring-inset ring-brand-100",
+                  )}
+                >
+                  {a.estado === "completo" ? <Check className="h-4 w-4" /> : idx + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-[16.5px] font-semibold text-ink">{ind.nombre}</h3>
+                </div>
+              </header>
+
+              <div className="grid grid-cols-1 2xl:grid-cols-[minmax(0,1fr)_280px]">
+                <div className="space-y-5 p-5">
+                  {grupos.map(([grupo, campos]) => (
+                    <fieldset key={grupo || "_"}>
+                      {grupo && <legend className="mb-2 text-[13.5px] font-semibold text-brand">{grupo}</legend>}
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        {campos.map((c) => (
+                          <CampoInput
+                            key={c.key}
+                            id={`${ind.id}-${c.key}`}
+                            campo={c}
+                            valor={bloques[ind.id].valores[c.key] ?? ""}
+                            onChange={(v) => set(ind.id, c.key, v, true)}
+                            disabled={bloqueado}
+                          />
+                        ))}
+                      </div>
+                    </fieldset>
+                  ))}
+
+                  <div className="grid grid-cols-1 gap-4 border-t border-dashed border-line pt-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor={`${ind.id}-ev-0`} className={labelCls}>
+                        Evidencia u origen del dato <span className="text-bad">*</span>
+                      </label>
+                      <div className="space-y-2">
+                        {bloques[ind.id].evidencias.map((ev, k, lista) => (
+                          <div key={k} className="flex gap-2">
+                            <div className="relative min-w-0 flex-1">
+                              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                              <input
+                                id={`${ind.id}-ev-${k}`}
+                                value={ev}
+                                onChange={(e) => setEvidencias(ind.id, (l) => l.map((x, j) => (j === k ? e.target.value : x)))}
+                                disabled={bloqueado}
+                                placeholder="Enlace de Drive, CRM, POS…"
+                                aria-label={`Enlace ${k + 1}`}
+                                className={cx(inputCls, "pl-10")}
+                              />
+                            </div>
+                            {!bloqueado && lista.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => setEvidencias(ind.id, (l) => l.filter((_, j) => j !== k))}
+                                aria-label={`Quitar enlace ${k + 1}`}
+                                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        ))}
+                        {!bloqueado && bloques[ind.id].evidencias.length < 10 && (
+                          <button type="button" onClick={() => setEvidencias(ind.id, (l) => [...l, ""])} className={btnSm.ghost}>
+                            <Plus className="h-4 w-4" /> Agregar enlace
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor={`${ind.id}-nota`} className={labelCls}>
+                        Comentario <span className="font-normal text-muted">(opcional)</span>
+                      </label>
+                      <input
+                        id={`${ind.id}-nota`}
+                        value={bloques[ind.id].nota}
+                        onChange={(e) => set(ind.id, "nota", e.target.value)}
+                        disabled={bloqueado}
+                        placeholder="Contexto del resultado"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Resultado automático: se lee, no se edita */}
+                <div className="border-t border-line-2 bg-tint p-5 2xl:border-l 2xl:border-t-0">
+                  <p className="text-[13px] font-semibold text-ink-2">Resultado automático</p>
+                  <p className={cx("mt-2 text-[26px] font-bold tracking-[-0.01em] tabular", res.principal === null ? "text-[18px] font-semibold text-muted" : "text-ink")}>
+                    {res.principal !== null
+                      ? fmtNumero(res.principal, res.unidad)
+                      : res.disponibilidad === "parcial"
+                        ? "Faltan datos"
+                        : res.disponibilidad === "pendiente"
+                          ? "Esperando datos"
+                          : NO_CALCULABLE}
+                  </p>
+                  {res.detalle && <p className="text-[13px] text-muted">{res.detalle}</p>}
+                  {res.principal !== null && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+                      <Tendencia
+                        texto={res.unidad === "porcentaje" || res.unidad === "rating" ? fmtVariacion(res.variacion, res.unidad) : fmtPct(res.crecimiento)}
+                        favorable={res.favorable}
+                        cambio={res.variacion}
+                      />
+                      vs. mes anterior
+                    </div>
+                  )}
+                  {(res.extras.length > 0 || res.desglose.length > 0 || (res.principal !== null && res.unidad !== "porcentaje" && res.unidad !== "rating")) && (
+                    <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px]">
+                      {res.principal !== null && res.unidad !== "porcentaje" && res.unidad !== "rating" && (
+                        <Fila label="Variación" valor={fmtVariacion(res.variacion, res.unidad)} />
+                      )}
+                      {res.extras.map((x) => (
+                        <Fila key={x.label} label={x.label} valor={x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)} />
+                      ))}
+                      {res.desglose.map((d) => (
+                        <Fila
+                          key={d.label}
+                          label={d.label}
+                          valor={`${d.valor === null ? "—" : fmtNumero(d.valor, d.unidad)}${d.unidad !== "porcentaje" && d.crecimiento !== null ? ` (${fmtPct(d.crecimiento)})` : ""}`}
+                        />
+                      ))}
+                    </dl>
+                  )}
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {/* Acciones fijas en móvil */}
+      {!bloqueado && (
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">{acciones(true)}</div>
+      )}
+    </div>
+  );
+}
+
+function Fila({ label, valor }: { label: string; valor: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-ink-2">{label}</dt>
+      <dd className="text-right font-semibold tabular text-ink">{valor}</dd>
+    </div>
+  );
+}
+
+function Aviso({ tono, icon, titulo, children }: { tono: "ok" | "bad" | "neutral"; icon: React.ReactNode; titulo: string; children: React.ReactNode }) {
+  const t = {
+    ok: "border-ok/25 bg-ok-50 [&_.ic]:text-ok",
+    bad: "border-bad/25 bg-bad-50 [&_.ic]:text-bad",
+    neutral: "border-line bg-white [&_.ic]:text-brand",
+  }[tono];
+  return (
+    <div role="status" className={cx("flex gap-3 rounded-2xl border p-4", t)}>
+      <span className="ic mt-0.5 shrink-0">{icon}</span>
+      <div className="text-[14px]">
+        <p className="font-semibold text-ink">{titulo}</p>
+        <div className="mt-0.5 text-ink-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function agrupar(campos: Campo[]) {
+  const m = new Map<string, Campo[]>();
+  for (const c of campos) {
+    const g = c.grupo ?? "";
+    m.set(g, [...(m.get(g) ?? []), c]);
+  }
+  return [...m.entries()];
+}
+
+/** Campo numérico con unidad en segmento (S/, N.º, / 5). */
+function CampoInput({ id, campo, valor, onChange, disabled }: { id: string; campo: Campo; valor: string; onChange: (v: string) => void; disabled: boolean }) {
+  const prefijo = campo.unidad === "soles" ? "S/" : campo.unidad === "posicion" ? "N.º" : null;
+  const sufijo = campo.unidad === "rating" ? "de 5" : null;
+  const step = campo.unidad === "soles" ? "0.01" : campo.unidad === "rating" ? "0.1" : "1";
+  const lleno = valor.trim() !== "";
+  return (
+    <div>
+      <label htmlFor={id} className={labelCls}>
+        {campo.label}
+        {campo.opcional ? <span className="ml-1 font-normal text-muted">(si corresponde)</span> : <span className="text-bad"> *</span>}
+      </label>
+      <div
+        className={cx(
+          "flex h-11 overflow-hidden rounded-xl border-[1.5px] bg-field shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] transition-[border-color,box-shadow]",
+          "focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15",
+          disabled ? "border-line bg-tint shadow-none" : lleno ? "border-[#7d8e85] hover:border-brand-200" : "border-field-line hover:border-[#93a39a]",
+        )}
+      >
+        {prefijo && (
+          <span className="grid min-w-[48px] place-items-center border-r border-line bg-tint px-2 text-[13.5px] font-semibold text-ink-2">{prefijo}</span>
+        )}
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={campo.unidad === "posicion" ? 1 : 0}
+          max={campo.unidad === "rating" ? 5 : undefined}
+          step={step}
+          value={valor}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          placeholder="Sin dato"
+          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[15px] font-medium tabular text-ink outline-none placeholder:font-normal placeholder:text-muted disabled:text-ink-2"
+        />
+        {sufijo && <span className="grid place-items-center border-l border-line bg-tint px-3 text-[13px] text-ink-2">{sufijo}</span>}
+      </div>
+      {campo.ayuda && <p className="mt-1.5 text-[12.5px] text-muted">{campo.ayuda}</p>}
+    </div>
+  );
+}

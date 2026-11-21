@@ -1,0 +1,149 @@
+import Link from "next/link";
+import { History, Target, Users } from "lucide-react";
+import { requerirUsuario } from "@/lib/auth";
+import { obtenerCatalogo } from "@/lib/data";
+import { db } from "@/lib/supabase";
+import { param, type SearchParams } from "@/lib/periodo";
+import { fmtFecha, periodoLabel } from "@/lib/format";
+import { ROL_LABEL, gestionaMetas, gestionaUsuarios, veHistorial } from "@/lib/permisos";
+import { Card, PageHeader, cx } from "@/components/ui";
+import { UsuariosAdmin } from "./usuarios-admin";
+import { MetasAdmin } from "./metas-admin";
+import type { Usuario } from "@/lib/types";
+
+export const metadata = { title: "Configuración" };
+
+export default async function ConfiguracionPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const u = await requerirUsuario();
+  const cat = await obtenerCatalogo();
+
+  const tabs = [
+    { key: "usuarios", label: "Usuarios", icon: Users, ver: u.rol !== "area" },
+    { key: "metas", label: "Metas y semáforos", icon: Target, ver: true },
+    { key: "historial", label: "Historial", icon: History, ver: veHistorial(u) },
+  ].filter((t) => t.ver);
+  const tab = tabs.find((t) => t.key === param(sp, "tab"))?.key ?? tabs[0].key;
+
+  let usuarios: Usuario[] = [];
+  if (tab === "usuarios") {
+    const campos = "id, usuario, nombre, cargo, rol, area_id, activo, ultimo_acceso";
+    // "responsable" existe tras ejecutar database/05_responsable.sql
+    const conResp = await db().from("usuarios").select(`${campos}, responsable`).order("usuario");
+    const res = conResp.error ? await db().from("usuarios").select(campos).order("usuario") : conResp;
+    usuarios = (res.data ?? []) as Usuario[];
+  }
+
+  let historial: { id: number; accion: string; creado_en: string; usuario: string; detalle: Record<string, unknown> | null; ref: string }[] = [];
+  if (tab === "historial") {
+    const { data } = await db()
+      .from("auditoria")
+      .select("id, accion, creado_en, detalle, usuarios(nombre), registros(anio, mes, empresa_id, area_id)")
+      .order("creado_en", { ascending: false })
+      .limit(200);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- filas con relaciones embebidas de PostgREST
+    historial = (data ?? []).map((h: Record<string, any>) => ({
+      id: h.id,
+      accion: h.accion,
+      creado_en: h.creado_en,
+      detalle: h.detalle,
+      usuario: h.usuarios?.nombre ?? "—",
+      ref: h.registros
+        ? `${cat.areas.find((a) => a.id === h.registros.area_id)?.nombre} · ${cat.empresas.find((e) => e.id === h.registros.empresa_id)?.nombre} · ${periodoLabel(h.registros.anio, h.registros.mes)}`
+        : "",
+    }));
+  }
+
+  return (
+    <div className="mx-auto max-w-[1180px]">
+      <PageHeader title="Configuración" subtitle={`${u.nombre} · ${ROL_LABEL[u.rol]}`} />
+
+      <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1 shadow-card sm:inline-flex">
+        {tabs.map((t) => (
+          <Link
+            key={t.key}
+            href={`/configuracion?tab=${t.key}`}
+            className={cx(
+              "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13.5px] font-semibold transition",
+              tab === t.key ? "bg-brand text-white" : "text-ink-2 hover:bg-canvas",
+            )}
+          >
+            <t.icon className="h-4 w-4" /> {t.label}
+          </Link>
+        ))}
+      </div>
+
+
+      {tab === "usuarios" && <UsuariosAdmin usuarios={usuarios} areas={cat.areas} editable={gestionaUsuarios(u)} miId={u.id} />}
+
+      {tab === "metas" && (
+        <MetasAdmin
+          indicadores={cat.indicadores}
+          areas={cat.areas}
+          metas={cat.metas.filter((m) => m.empresa_id === null)}
+          editable={gestionaMetas(u)}
+        />
+      )}
+
+      {tab === "historial" && (
+        <Card>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-[12.5px]">
+              <thead>
+                <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                  <th className="px-5 py-2.5 font-semibold">Fecha</th>
+                  <th className="px-3 py-2.5 font-semibold">Usuario</th>
+                  <th className="px-3 py-2.5 font-semibold">Acción</th>
+                  <th className="px-3 py-2.5 font-semibold">Registro</th>
+                  <th className="px-3 py-2.5 font-semibold">Detalle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historial.map((h) => (
+                  <tr key={h.id} className="border-b border-line-2 align-top last:border-0">
+                    <td className="whitespace-nowrap px-5 py-2 text-ink-2">{fmtFecha(h.creado_en, true)}</td>
+                    <td className="px-3 py-2 font-medium text-ink">{h.usuario}</td>
+                    <td className="px-3 py-2 text-ink">{ACCIONES[h.accion] ?? h.accion}</td>
+                    <td className="px-3 py-2 text-ink-2">{h.ref}</td>
+                    <td className="max-w-[360px] px-3 py-2 text-muted">{resumenDetalle(h.detalle)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+const ACCIONES: Record<string, string> = {
+  inicio_sesion: "Inicio de sesión",
+  creado: "Creado",
+  guardado: "Guardado",
+  enviado: "Enviado",
+  validado: "Validado",
+  observado: "Observado",
+  reabierto: "Reabierto",
+  usuario: "Usuarios",
+  meta: "Metas",
+  responsable: "Responsable designado",
+};
+
+function resumenDetalle(d: Record<string, unknown> | null) {
+  if (!d) return "";
+  if (typeof d.motivo === "string") return `Motivo: ${d.motivo}`;
+  if (Array.isArray(d.cambios)) {
+    const c = d.cambios as { indicador: string; campo: string; antes: unknown; despues: unknown }[];
+    if (!c.length) return "Sin cambios en cifras";
+    return c
+      .slice(0, 3)
+      .map((x) => `${x.indicador} · ${x.campo}: ${x.antes ?? "vacío"} → ${x.despues ?? "vacío"}`)
+      .join(" | ") + (c.length > 3 ? ` | +${c.length - 3}` : "");
+  }
+  if ("despues" in d) return `${d.antes ?? "sin responsable"} → ${d.despues}`;
+  if (typeof d.evento === "string") return `${d.evento}${d.usuario ? `: ${d.usuario}` : ""}`;
+  if (d.demo) return "Dato de demostración";
+  if ("meta" in d) return `Meta ${d.operador} ${d.meta} · ${d.activo ? "activa" : "inactiva"}`;
+  return "";
+}

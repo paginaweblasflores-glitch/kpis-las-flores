@@ -1,0 +1,121 @@
+import { cache } from "react";
+import { db } from "./supabase";
+import { calcular, metaPara, serie, type Lector, type Resultado } from "./kpi";
+import { ultimosMeses } from "./format";
+import type { Catalogo, Empresa, Indicador, Registro, RegistroValor } from "./types";
+
+const PAGINA = 1000;
+
+/** Trae todas las filas de una consulta paginando (PostgREST limita a 1000). */
+async function todo<T>(consulta: (desde: number, hasta: number) => PromiseLike<{ data: T[] | null; error: unknown }>) {
+  const out: T[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    const { data, error } = await consulta(desde, desde + PAGINA - 1);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGINA) break;
+  }
+  return out;
+}
+
+export const obtenerCatalogo = cache(async (): Promise<Catalogo> => {
+  const s = db();
+  const [empresas, areas, indicadores, metas] = await Promise.all([
+    s.from("empresas").select("*").eq("activo", true).order("orden"),
+    s.from("areas").select("*").order("orden"),
+    s.from("indicadores").select("*").eq("activo", true).order("area_id").order("orden"),
+    s.from("metas").select("*"),
+  ]);
+  for (const r of [empresas, areas, indicadores, metas]) if (r.error) throw r.error;
+  return {
+    empresas: empresas.data!,
+    areas: areas.data!,
+    indicadores: indicadores.data!,
+    metas: (metas.data ?? []).map((m) => ({ ...m, meta: Number(m.meta), tolerancia: Number(m.tolerancia) })),
+  };
+});
+
+export interface Dataset {
+  registros: Registro[];
+  valores: RegistroValor[];
+  regPorClave: Map<string, Registro>;
+  valPorClave: Map<string, RegistroValor>;
+}
+
+const claveReg = (e: number, a: number, y: number, m: number) => `${e}|${a}|${y}|${m}`;
+
+function indexar(registros: Registro[], valores: RegistroValor[]): Dataset {
+  return {
+    registros,
+    valores,
+    regPorClave: new Map(registros.map((r) => [claveReg(r.empresa_id, r.area_id, r.anio, r.mes), r])),
+    valPorClave: new Map(valores.map((v) => [`${v.registro_id}|${v.indicador_id}`, v])),
+  };
+}
+
+/**
+ * Datos para paneles y reportes. Por defecto excluye borradores
+ * (solo lo enviado, observado o validado es visible para terceros).
+ */
+export const obtenerDataset = cache(async (incluirBorradores = false): Promise<Dataset> => {
+  const s = db();
+  const registros = await todo<Registro>((d, h) => {
+    let q = s.from("registros").select("*").order("anio").order("mes").range(d, h);
+    if (!incluirBorradores) q = q.neq("estado", "borrador");
+    return q;
+  });
+  const ids = new Set(registros.map((r) => r.id));
+  const valores = (
+    await todo<RegistroValor>((d, h) =>
+      s.from("registro_valores").select("registro_id, indicador_id, valores, evidencia, nota").range(d, h),
+    )
+  ).filter((v) => ids.has(v.registro_id));
+  return indexar(registros, valores);
+});
+
+export function registroDe(ds: Dataset, empresaId: number, areaId: number, anio: number, mes: number) {
+  return ds.regPorClave.get(claveReg(empresaId, areaId, anio, mes)) ?? null;
+}
+
+export function crearLector(cat: Catalogo, ds: Dataset, empresaId: number): Lector {
+  const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
+  return (codigo, anio, mes) => {
+    const ind = porCodigo.get(codigo);
+    if (!ind) return null;
+    const reg = registroDe(ds, empresaId, ind.area_id, anio, mes);
+    if (!reg) return null;
+    const val = ds.valPorClave.get(`${reg.id}|${ind.id}`);
+    if (!val) return null;
+    return { valores: val.valores ?? {}, estado: reg.estado, evidencia: val.evidencia };
+  };
+}
+
+export interface ResultadoIndicador {
+  indicador: Indicador;
+  resultado: Resultado;
+  serie: { anio: number; mes: number; valor: number | null }[];
+}
+
+export function resultadosEmpresa(
+  cat: Catalogo,
+  ds: Dataset,
+  empresa: Empresa,
+  indicadores: Indicador[],
+  anio: number,
+  mes: number,
+  meses = 12,
+): ResultadoIndicador[] {
+  const leer = crearLector(cat, ds, empresa.id);
+  const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
+  const periodo = ultimosMeses(anio, mes, meses);
+  return indicadores.map((ind) => ({
+    indicador: ind,
+    resultado: calcular(ind, leer, anio, mes, { porCodigo, meta: metaPara(cat.metas, ind.id, empresa.id) }),
+    serie: serie(ind, leer, periodo),
+  }));
+}
+
+export const nombresUsuarios = cache(async () => {
+  const { data } = await db().from("usuarios").select("id, nombre");
+  return new Map((data ?? []).map((u) => [u.id as string, u.nombre as string]));
+});

@@ -1,0 +1,61 @@
+"use client";
+
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
+import { ArrowRight } from "lucide-react";
+import { cambiarEmpresa } from "../actions";
+import { Card, EstadoBadge } from "@/components/ui";
+import type { EstadoRegistro } from "@/lib/types";
+
+/**
+ * Aparece solo cuando el menú está en "Toda la corporación": para registrar se
+ * necesita un negocio. La elección cambia el negocio activo del menú (un solo control).
+ */
+export function ElegirNegocio({
+  empresas,
+  periodo,
+}: {
+  empresas: { slug: string; nombre: string; icono: string | null; color: string; estado: EstadoRegistro | null }[];
+  periodo: string;
+}) {
+  const [pendiente, start] = useTransition();
+  const router = useRouter();
+
+  return (
+    <Card className="p-6 sm:p-8">
+      <h2 className="text-[20px] font-semibold text-ink">¿Para qué negocio vas a registrar?</h2>
+      <p className="mt-1 max-w-2xl text-[14px] text-ink-2">
+        Quedará como «Negocio activo» en el menú.
+      </p>
+      <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {empresas.map((e) => (
+          <button
+            key={e.slug}
+            disabled={pendiente}
+            onClick={() =>
+              start(async () => {
+                await cambiarEmpresa(e.slug);
+                router.refresh();
+              })
+            }
+            className="group flex flex-col items-start gap-4 rounded-2xl border-[1.5px] border-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brand hover:shadow-raise disabled:opacity-60"
+          >
+            <span className="grid h-14 w-14 place-items-center rounded-xl border border-line bg-white">
+              {e.icono && <Image src={e.icono} alt="" width={48} height={48} className="h-11 w-11 object-contain" />}
+            </span>
+            <span className="w-full">
+              <span className="block text-[16px] font-semibold text-ink">{e.nombre}</span>
+              <span className="mt-2 flex items-center justify-between gap-2 text-[12.5px] text-muted">
+                <span className="inline-flex items-center gap-2">
+                  {periodo} <EstadoBadge estado={e.estado} />
+                </span>
+                <ArrowRight className="h-4 w-4 text-brand transition group-hover:translate-x-0.5" />
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}

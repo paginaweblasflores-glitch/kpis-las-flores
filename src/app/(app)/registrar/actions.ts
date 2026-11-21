@@ -1,0 +1,219 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requerirUsuario } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { obtenerCatalogo } from "@/lib/data";
+import { puedeRegistrar } from "@/lib/permisos";
+import { camposFaltantes } from "@/lib/kpi";
+import type { Valores } from "@/lib/types";
+
+export interface BloqueEntrada {
+  valores: Valores;
+  evidencia: string;
+  nota: string;
+}
+
+export interface EntradaRegistro {
+  empresaId: number;
+  areaId: number;
+  anio: number;
+  mes: number;
+  responsable: string;
+  bloques: Record<number, BloqueEntrada>;
+  enviar: boolean;
+}
+
+export interface ResultadoAccion {
+  ok: boolean;
+  error?: string;
+  mensaje?: string;
+}
+
+export async function guardarRegistro(entrada: EntradaRegistro): Promise<ResultadoAccion> {
+  const u = await requerirUsuario();
+  if (!puedeRegistrar(u, entrada.areaId)) return { ok: false, error: "Solo puedes registrar datos de tu área." };
+
+  const { empresaId, areaId, anio, mes } = entrada;
+  if (!Number.isInteger(anio) || !Number.isInteger(mes) || mes < 1 || mes > 12) return { ok: false, error: "Periodo no válido." };
+
+  // No se permite registrar meses futuros
+  const ahora = new Date();
+  if (anio * 12 + mes > ahora.getFullYear() * 12 + ahora.getMonth() + 1) return { ok: false, error: "No se pueden registrar meses futuros." };
+
+  const cat = await obtenerCatalogo();
+  if (!cat.empresas.some((e) => e.id === empresaId)) return { ok: false, error: "Empresa no válida." };
+  const inds = cat.indicadores.filter((i) => i.area_id === areaId);
+
+  // Normaliza y valida valores
+  const limpios: Record<number, BloqueEntrada> = {};
+  const errores: string[] = [];
+  for (const ind of inds) {
+    const b = entrada.bloques[ind.id] ?? { valores: {}, evidencia: "", nota: "" };
+    const v: Valores = {};
+    for (const c of ind.campos) {
+      const raw = b.valores?.[c.key];
+      if (raw === null || raw === undefined || (typeof raw === "number" && Number.isNaN(raw))) {
+        v[c.key] = null;
+        continue;
+      }
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        errores.push(`${ind.nombre}: «${c.label}» debe ser un número mayor o igual a 0.`);
+        continue;
+      }
+      if (c.unidad === "rating" && n > 5) errores.push(`${ind.nombre}: la calificación debe estar entre 0 y 5.`);
+      if (c.unidad === "posicion" && (n < 1 || !Number.isInteger(n))) errores.push(`${ind.nombre}: la posición debe ser un entero desde 1.`);
+      if (c.unidad === "numero" && !Number.isInteger(n)) errores.push(`${ind.nombre}: «${c.label}» debe ser un número entero.`);
+      v[c.key] = Math.round(n * 100) / 100;
+    }
+    // logrado no puede superar el total (salvo presupuesto)
+    if (ind.calculo === "ratio" && !ind.permite_exceso) {
+      const grupos = new Map<string, { num?: number | null; den?: number | null }>();
+      for (const c of ind.campos) {
+        const g = grupos.get(c.grupo ?? "") ?? {};
+        if (c.rol === "num") g.num = v[c.key];
+        if (c.rol === "den") g.den = v[c.key];
+        grupos.set(c.grupo ?? "", g);
+      }
+      for (const [g, x] of grupos) {
+        if (typeof x.num === "number" && typeof x.den === "number" && x.num > x.den) {
+          errores.push(`${ind.nombre}${g ? ` (${g})` : ""}: el valor logrado no puede ser mayor que el total.`);
+        }
+      }
+    }
+    if (ind.calculo === "rating" && typeof v.total === "number" && typeof v.posicion === "number" && v.posicion > v.total) {
+      errores.push(`${ind.nombre}: la posición no puede ser mayor que el total de locales.`);
+    }
+    const enlaces = (b.evidencia ?? "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 10);
+    limpios[ind.id] = { valores: v, evidencia: enlaces.join("\n").slice(0, 3000), nota: (b.nota ?? "").trim().slice(0, 600) };
+  }
+
+  const responsable = (entrada.responsable ?? "").trim().slice(0, 120);
+  if (entrada.enviar) {
+    if (!responsable) errores.push("Indica el responsable del área.");
+    for (const ind of inds) {
+      const b = limpios[ind.id];
+      const tieneDatos = ind.campos.some((c) => typeof b.valores[c.key] === "number");
+      if (tieneDatos && !b.evidencia) errores.push(`${ind.nombre}: agrega la evidencia o enlace al origen del dato.`);
+    }
+    const algunDato = inds.some((ind) => ind.campos.some((c) => typeof limpios[ind.id].valores[c.key] === "number"));
+    if (!algunDato) errores.push("No hay datos para enviar.");
+  }
+  if (errores.length) return { ok: false, error: errores.join("\n") };
+
+  const s = db();
+  const { data: existente } = await s
+    .from("registros")
+    .select("*")
+    .eq("empresa_id", empresaId)
+    .eq("area_id", areaId)
+    .eq("anio", anio)
+    .eq("mes", mes)
+    .maybeSingle();
+
+  if (existente && (existente.estado === "validado" || existente.estado === "enviado")) {
+    return {
+      ok: false,
+      error:
+        existente.estado === "validado"
+          ? "Este mes ya fue validado. Las cifras aprobadas no se pueden modificar."
+          : "Este mes ya fue enviado y está en revisión de Administración.",
+    };
+  }
+
+  // Valores anteriores para el historial de cambios
+  let anteriores: { indicador_id: number; valores: Valores; evidencia: string | null }[] = [];
+  if (existente) {
+    const { data } = await s.from("registro_valores").select("indicador_id, valores, evidencia").eq("registro_id", existente.id);
+    anteriores = data ?? [];
+  }
+
+  const nuevoEstado = entrada.enviar ? "enviado" : existente?.estado === "observado" ? "observado" : "borrador";
+  const cabecera = {
+    empresa_id: empresaId,
+    area_id: areaId,
+    anio,
+    mes,
+    estado: nuevoEstado,
+    responsable: responsable || null,
+    fecha_envio: entrada.enviar ? new Date().toISOString() : existente?.fecha_envio ?? null,
+    actualizado_por: u.id,
+    ...(entrada.enviar ? { observacion: null } : {}),
+    ...(existente ? {} : { creado_por: u.id }),
+  };
+
+  // Primero los valores (con el registro aún editable), luego el estado.
+  let registroId = existente?.id as string | undefined;
+  if (!registroId) {
+    const { data, error } = await s
+      .from("registros")
+      .insert({ ...cabecera, estado: "borrador" })
+      .select("id")
+      .single();
+    if (error) return { ok: false, error: "No se pudo crear el registro." };
+    registroId = data.id;
+  }
+
+  const filas = inds.map((ind) => ({
+    registro_id: registroId!,
+    indicador_id: ind.id,
+    valores: limpios[ind.id].valores,
+    evidencia: limpios[ind.id].evidencia || null,
+    nota: limpios[ind.id].nota || null,
+  }));
+  const { error: errVal } = await s.from("registro_valores").upsert(filas, { onConflict: "registro_id,indicador_id" });
+  if (errVal) return { ok: false, error: "No se pudieron guardar los valores." };
+
+  const { error: errCab } = await s.from("registros").update(cabecera).eq("id", registroId);
+  if (errCab) return { ok: false, error: "No se pudo actualizar el registro." };
+
+  // Historial de cambios
+  const cambios: { indicador: string; campo: string; antes: number | null; despues: number | null }[] = [];
+  for (const ind of inds) {
+    const prev = anteriores.find((a) => a.indicador_id === ind.id)?.valores ?? {};
+    for (const c of ind.campos) {
+      const a = prev[c.key] ?? null;
+      const d = limpios[ind.id].valores[c.key] ?? null;
+      if (a !== d) cambios.push({ indicador: ind.nombre, campo: `${c.grupo ? c.grupo + " · " : ""}${c.label}`, antes: a, despues: d });
+    }
+  }
+  await s.from("auditoria").insert({
+    registro_id: registroId,
+    usuario_id: u.id,
+    accion: entrada.enviar ? "enviado" : existente ? "guardado" : "creado",
+    detalle: { cambios, pendientes: inds.filter((i) => camposFaltantes(i, limpios[i.id].valores).length > 0).map((i) => i.nombre) },
+  });
+
+  revalidatePath("/", "layout");
+  return {
+    ok: true,
+    mensaje: entrada.enviar ? "Reporte enviado a validación de Administración." : "Borrador guardado correctamente.",
+  };
+}
+
+/** Guarda la persona designada para llenar los datos del área (queda en la cuenta). */
+export async function guardarResponsable(nombre: string): Promise<ResultadoAccion> {
+  const u = await requerirUsuario();
+  if (!puedeRegistrar(u)) return { ok: false, error: "Tu cuenta no registra datos de un área." };
+  const limpio = (nombre ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+  if (limpio.length < 3) return { ok: false, error: "Escribe el nombre y apellido del responsable." };
+  const s = db();
+  const { data: previo } = await s.from("usuarios").select("responsable").eq("id", u.id).maybeSingle();
+  const { error } = await s.from("usuarios").update({ responsable: limpio, actualizado_en: new Date().toISOString() }).eq("id", u.id);
+  if (error) {
+    return {
+      ok: false,
+      error: error.message?.includes("responsable")
+        ? "Falta ejecutar database/05_responsable.sql en Supabase."
+        : "No se pudo guardar el responsable.",
+    };
+  }
+  await s.from("auditoria").insert({
+    usuario_id: u.id,
+    accion: "responsable",
+    detalle: { antes: previo?.responsable ?? null, despues: limpio },
+  });
+  revalidatePath("/registrar");
+  return { ok: true, mensaje: "Responsable guardado." };
+}

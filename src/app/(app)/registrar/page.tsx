@@ -1,0 +1,247 @@
+import Link from "next/link";
+import Image from "next/image";
+import { redirect } from "next/navigation";
+import { ChevronLeft, ChevronRight, History } from "lucide-react";
+import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
+import { crearLector, obtenerCatalogo, obtenerDataset, registroDe } from "@/lib/data";
+import { leerPeriodo, type SearchParams } from "@/lib/periodo";
+import { MESES, MESES_CORTOS, fmtFecha, periodoLabel, ultimosMeses } from "@/lib/format";
+import { puedeRegistrar } from "@/lib/permisos";
+import { db } from "@/lib/supabase";
+import { AreaIcon } from "@/components/iconos";
+import { Card, PageHeader, cx, estadoDot, estadoLabel } from "@/components/ui";
+import { RegistroForm, type Historico } from "./registro-form";
+import { ElegirNegocio } from "./elegir-negocio";
+import { MesVisible } from "./mes-visible";
+import type { Auditoria, Valores } from "@/lib/types";
+
+export const metadata = { title: "Registrar datos" };
+
+export default async function RegistrarPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const { anio, mes } = leerPeriodo(sp);
+  const u = await requerirUsuario();
+  if (!puedeRegistrar(u)) redirect("/");
+
+  const [cat, empresaSel, dsPropio, dsPublico] = await Promise.all([
+    obtenerCatalogo(),
+    empresaSeleccionada(),
+    obtenerDataset(true),
+    obtenerDataset(),
+  ]);
+  const area = cat.areas.find((a) => a.id === u.area_id)!;
+  const empresa = cat.empresas.find((e) => e.slug === empresaSel) ?? null;
+  const inds = cat.indicadores.filter((i) => i.area_id === area.id);
+
+  const ahora = new Date();
+  const limite = ahora.getFullYear() * 12 + ahora.getMonth() + 1;
+
+  const encabezado = (
+    <PageHeader
+      title="Registrar datos"
+      subtitle={
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <AreaIcon icono={area.icono} className="h-4 w-4 text-brand" /> {area.nombre}
+          </span>
+          <span className="text-faint">/</span>
+          <span>{periodoLabel(anio, mes)}</span>
+        </span>
+      }
+    />
+  );
+
+  // Sin negocio activo: se elige una sola vez y queda activo en todo el sistema.
+  if (!empresa) {
+    return (
+      <div className="mx-auto max-w-[1180px]">
+        {encabezado}
+        <ElegirNegocio
+          empresas={cat.empresas.map((e) => ({
+            slug: e.slug,
+            nombre: e.nombre,
+            icono: e.icono,
+            color: e.color,
+            estado: registroDe(dsPropio, e.id, area.id, anio, mes)?.estado ?? null,
+          }))}
+          periodo={periodoLabel(anio, mes)}
+        />
+      </div>
+    );
+  }
+
+  const registro = registroDe(dsPropio, empresa.id, area.id, anio, mes);
+  const valoresActuales: Record<number, { valores: Valores; evidencia: string; nota: string }> = {};
+  for (const ind of inds) {
+    const v = registro ? dsPropio.valPorClave.get(`${registro.id}|${ind.id}`) : undefined;
+    valoresActuales[ind.id] = { valores: v?.valores ?? {}, evidencia: v?.evidencia ?? "", nota: v?.nota ?? "" };
+  }
+
+  // Historial para la vista previa de cálculos (meses anteriores + indicadores de referencia)
+  const codigos = new Set(inds.map((i) => i.codigo));
+  for (const i of inds) if (i.referencia_codigo) codigos.add(i.referencia_codigo);
+  const historico: Historico = {};
+  const leerPropio = crearLector(cat, dsPropio, empresa.id);
+  const leerPublico = crearLector(cat, dsPublico, empresa.id);
+  for (const codigo of codigos) {
+    const esPropio = inds.some((i) => i.codigo === codigo);
+    historico[codigo] = {};
+    for (const m of ultimosMeses(anio, mes, 60)) {
+      if (esPropio && m.anio === anio && m.mes === mes) continue; // el mes actual viene del formulario
+      const pt = (esPropio ? leerPropio : leerPublico)(codigo, m.anio, m.mes);
+      if (pt) historico[codigo][`${m.anio}-${m.mes}`] = pt.valores;
+    }
+  }
+
+  let auditoria: (Auditoria & { usuario: string })[] = [];
+  if (registro) {
+    const { data } = await db()
+      .from("auditoria")
+      .select("*, usuarios(nombre)")
+      .eq("registro_id", registro.id)
+      .order("creado_en", { ascending: false })
+      .limit(20);
+    auditoria = (data ?? []).map((a) => ({ ...a, usuario: a.usuarios?.nombre ?? "—" }));
+  }
+
+  const editable = !registro || registro.estado === "borrador" || registro.estado === "observado";
+
+  // Persona designada para llenar los datos del área (columna opcional: database/05_responsable.sql)
+  const { data: cuenta, error: errCuenta } = await db().from("usuarios").select("responsable").eq("id", u.id).maybeSingle();
+  const designado: string = errCuenta ? "" : (cuenta?.responsable ?? "");
+  const futuro = anio * 12 + mes > limite;
+  const href = (a: number, m: number) => `/registrar?anio=${a}&mes=${m}`;
+
+  return (
+    <div className="mx-auto max-w-[1240px]">
+      {encabezado}
+
+      {/* Contexto: negocio activo (definido en el menú) + periodo */}
+      <Card className="mb-6 overflow-hidden">
+        <div className="flex items-center gap-3 px-5 py-4 sm:gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-line bg-white sm:h-12 sm:w-12">
+            {empresa.icono && <Image src={empresa.icono} alt="" width={40} height={40} className="h-8 w-8 object-contain sm:h-9 sm:w-9" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[16px] font-semibold leading-snug text-ink sm:text-[17px]">{empresa.nombre}</p>
+          </div>
+          {/* Año: control segmentado (no es un campo) */}
+          <div className="flex shrink-0 items-center" role="group" aria-label="Año">
+            <Link href={href(anio - 1, mes)} aria-label="Año anterior" className="grid h-9 w-9 place-items-center rounded-full text-brand hover:bg-brand-50">
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+            <span className="min-w-[52px] text-center text-[16px] font-bold tabular text-ink">{anio}</span>
+            <Link
+              href={anio + 1 > ahora.getFullYear() ? "#" : href(anio + 1, mes)}
+              aria-disabled={anio + 1 > ahora.getFullYear()}
+              aria-label="Año siguiente"
+              className={cx("grid h-9 w-9 place-items-center rounded-full text-brand hover:bg-brand-50", anio + 1 > ahora.getFullYear() && "pointer-events-none opacity-30")}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Meses como nichos del retablo: celdas hundidas; el mes elegido lleva un alféizar de oro */}
+        <nav
+          aria-label="Mes del reporte"
+          className="overflow-x-auto border-y border-line-2 bg-tint [mask-image:linear-gradient(to_right,transparent,black_28px,black_calc(100%-28px),transparent)] lg:[mask-image:none]"
+        >
+          <ol className="flex min-w-max divide-x divide-line-2 lg:grid lg:min-w-0 lg:grid-cols-12">
+            {MESES.map((nombre, i) => {
+              const m = i + 1;
+              const r = registroDe(dsPropio, empresa.id, area.id, anio, m);
+              const fut = anio * 12 + m > limite;
+              const activo = m === mes;
+              return (
+                <li key={m} className="w-[74px] shrink-0 lg:w-auto">
+                  <Link
+                    href={fut ? "#" : href(anio, m)}
+                    aria-current={activo ? "page" : undefined}
+                    aria-disabled={fut}
+                    title={fut ? "Mes futuro" : `${nombre}: ${estadoLabel(r?.estado ?? null)}`}
+                    className={cx(
+                      "relative flex flex-col items-center gap-1.5 py-3 transition",
+                      activo
+                        ? "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-line)]"
+                        : fut
+                          ? "pointer-events-none text-faint"
+                          : "text-ink-2 hover:bg-white/70",
+                    )}
+                  >
+                    <span className={cx("text-[13.5px]", activo ? "font-bold" : "font-medium")}>{MESES_CORTOS[i]}</span>
+                    {!fut ? <span className={cx("h-2 w-2 rounded-full", estadoDot(r?.estado ?? null))} /> : <span className="h-2 w-2" />}
+                    {activo && <span aria-hidden className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-gold" />}
+                  </Link>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
+        <MesVisible />
+        <div className="hidden flex-wrap gap-x-5 gap-y-1 px-5 py-2.5 text-[12.5px] text-muted sm:flex">
+          {(["validado", "enviado", "observado", "borrador", null] as const).map((e) => (
+            <span key={String(e)} className="inline-flex items-center gap-1.5">
+              <span className={cx("h-2 w-2 rounded-full", estadoDot(e))} /> {estadoLabel(e)}
+            </span>
+          ))}
+        </div>
+      </Card>
+
+      {futuro ? (
+        <Card className="p-10 text-center text-[14.5px] text-ink-2">No se pueden registrar meses futuros. Elige un mes anterior.</Card>
+      ) : (
+        <RegistroForm
+          key={`${empresa.id}-${anio}-${mes}`}
+          empresa={{ id: empresa.id, nombre: empresa.nombre, color: empresa.color }}
+          areaId={area.id}
+          anio={anio}
+          mes={mes}
+          indicadores={inds}
+          referencias={cat.indicadores.filter((i) => codigos.has(i.codigo) && i.area_id !== area.id)}
+          iniciales={valoresActuales}
+          historico={historico}
+          responsableInicial={editable ? designado || registro?.responsable || "" : registro?.responsable ?? ""}
+          responsableDesignado={designado}
+          estado={registro?.estado ?? null}
+          observacion={registro?.observacion ?? null}
+          fechaEnvio={registro?.fecha_envio ? fmtFecha(registro.fecha_envio, true) : null}
+          editable={editable}
+        />
+      )}
+
+      {auditoria.length > 0 && (
+        <Card className="mt-8">
+          <div className="flex items-center gap-2 border-b border-line-2 px-5 py-3.5">
+            <History className="h-4 w-4 text-brand" />
+            <h2 className="text-[15px] font-semibold text-ink">Historial de cambios y aprobación</h2>
+          </div>
+          <ul className="divide-y divide-line-2">
+            {auditoria.map((a) => {
+              const cambios = (a.detalle as { cambios?: { indicador: string; campo: string; antes: number | null; despues: number | null }[] } | null)?.cambios ?? [];
+              const motivo = (a.detalle as { motivo?: string } | null)?.motivo;
+              return (
+                <li key={a.id} className="px-5 py-3 text-[13.5px]">
+                  <p className="text-ink">
+                    <span className="font-semibold capitalize">{a.accion.replace("_", " ")}</span> · {a.usuario}{" "}
+                    <span className="text-muted">· {fmtFecha(a.creado_en, true)}</span>
+                  </p>
+                  {motivo && <p className="mt-0.5 text-ink-2">Motivo: {motivo}</p>}
+                  {cambios.length > 0 && (
+                    <p className="mt-0.5 text-[12.5px] text-muted">
+                      {cambios
+                        .slice(0, 6)
+                        .map((c) => `${c.indicador} · ${c.campo}: ${c.antes ?? "vacío"} → ${c.despues ?? "vacío"}`)
+                        .join(" | ")}
+                      {cambios.length > 6 ? ` | +${cambios.length - 6} cambios` : ""}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
+    </div>
+  );
+}

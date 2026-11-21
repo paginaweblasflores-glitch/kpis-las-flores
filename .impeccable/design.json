@@ -1,0 +1,463 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-21T00:00:00Z",
+  "title": "Design System: KPIs Las Flores",
+  "extensions": {
+    "colorMeta": {
+      "frame-eucalyptus": {
+        "role": "primary",
+        "displayName": "Eucalyptus Frame",
+        "canonical": "#1a2c27",
+        "tonalRamp": [
+          "#1a2c27",
+          "#213731",
+          "#2a443c",
+          "#2e5e4e",
+          "#a9bdb4",
+          "#abc8ba",
+          "#d1e2d9",
+          "#e8efec"
+        ]
+      },
+      "eucalyptus": {
+        "role": "primary",
+        "displayName": "Eucalyptus Action",
+        "canonical": "#2e5e4e",
+        "tonalRamp": [
+          "#1a2c27",
+          "#1c3b31",
+          "#254c3f",
+          "#2e5e4e",
+          "#abc8ba",
+          "#d1e2d9",
+          "#e7f0eb",
+          "#f8f8f5"
+        ]
+      },
+      "retama": {
+        "role": "secondary",
+        "displayName": "Retama (broom-yellow)",
+        "canonical": "#e2a81e",
+        "tonalRamp": [
+          "#3d2a00",
+          "#5f4200",
+          "#835d00",
+          "#b07f0c",
+          "#e2a81e",
+          "#efc75e",
+          "#f8e3a6",
+          "#fdf5e0"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "Validated Green",
+        "canonical": "#2f7a43",
+        "tonalRamp": [
+          "#00170a",
+          "#0a3a1c",
+          "#1a5a30",
+          "#2f7a43",
+          "#5a9a69",
+          "#89bb94",
+          "#b9dbc1",
+          "#e6f3ea"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Review Orange",
+        "canonical": "#b85a0c",
+        "tonalRamp": [
+          "#2a0e00",
+          "#4f2200",
+          "#7a3a00",
+          "#b85a0c",
+          "#d17d3c",
+          "#e6a273",
+          "#f4c9a9",
+          "#fcede0"
+        ]
+      },
+      "cochinilla": {
+        "role": "tertiary",
+        "displayName": "Cochinilla (cochineal red)",
+        "canonical": "#a51c30",
+        "tonalRamp": [
+          "#2a0007",
+          "#520010",
+          "#7a0e20",
+          "#a51c30",
+          "#c64b58",
+          "#e07c84",
+          "#f1b0b5",
+          "#fbe9ec"
+        ]
+      },
+      "company-las-flores": {
+        "role": "data",
+        "displayName": "Las Flores Crimson (company series only)",
+        "canonical": "#b3122e",
+        "tonalRamp": [
+          "#2b0000",
+          "#560003",
+          "#830017",
+          "#b4142f",
+          "#d25157",
+          "#ee7f80",
+          "#ffacaa",
+          "#ffd9d6"
+        ]
+      },
+      "company-umaru": {
+        "role": "data",
+        "displayName": "Umaru Ochre (company series only)",
+        "canonical": "#a0561c",
+        "tonalRamp": [
+          "#1e0100",
+          "#411600",
+          "#683000",
+          "#914c14",
+          "#b46f3f",
+          "#d3956d",
+          "#f1bc9b",
+          "#ffe5ca"
+        ]
+      },
+      "company-mamina": {
+        "role": "data",
+        "displayName": "Mamina Wine (company series only)",
+        "canonical": "#5b2333",
+        "tonalRamp": [
+          "#1f0008",
+          "#411120",
+          "#642e3c",
+          "#82505c",
+          "#a1747e",
+          "#bf9aa1",
+          "#dec0c6",
+          "#fde9ec"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Eucalyptus Ink",
+        "canonical": "#18211e",
+        "tonalRamp": [
+          "#18211e",
+          "#44504b",
+          "#5d6964",
+          "#7d8e85",
+          "#93a39a",
+          "#a2ada7",
+          "#bac5be",
+          "#c2cac5"
+        ]
+      },
+      "raw-wool": {
+        "role": "neutral",
+        "displayName": "Raw Wool",
+        "canonical": "#f4f3ee",
+        "tonalRamp": [
+          "#dde1db",
+          "#ebede7",
+          "#f4f3ee",
+          "#f8f8f5",
+          "#ffffff"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#dde1db",
+        "tonalRamp": [
+          "#7d8e85",
+          "#93a39a",
+          "#bac5be",
+          "#c2cac5",
+          "#dde1db",
+          "#ebede7",
+          "#f8f8f5"
+        ]
+      },
+      "eucalyptus-wash": {
+        "role": "primary",
+        "displayName": "Eucalyptus wash (chart cursor)",
+        "canonical": "rgba(46,94,78,0.07)"
+      },
+      "login-glow": {
+        "role": "primary",
+        "displayName": "Login glow",
+        "canonical": "rgb(46 94 78 / 0.5)"
+      },
+      "login-shadow": {
+        "role": "neutral",
+        "displayName": "Login niche shadow",
+        "canonical": "rgb(8 18 15 / 0.7)"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display figure",
+        "purpose": "The single headline figure of the dashboard status band."
+      },
+      "headline": {
+        "displayName": "Page title",
+        "purpose": "PageHeader titles; 26px on the login niche."
+      },
+      "figure": {
+        "displayName": "KPI figure",
+        "purpose": "Main computed result of a KPI (26/22/20px by context); drops to 16-18px semibold muted when there is no value."
+      },
+      "title": {
+        "displayName": "Niche title",
+        "purpose": "Card headers (16px), section titles (17px), report block titles (16.5px)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Inputs and reading text; 13-14.5px in tables, nav and notices."
+      },
+      "label": {
+        "displayName": "Field label",
+        "purpose": "Field labels and fieldset legends (legends in Eucalyptus Action)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Helper text, legends, alert metadata; badges at 12px semibold."
+      },
+      "column-head": {
+        "displayName": "Column head",
+        "purpose": "Table column headers only, uppercase with 0.05em tracking, muted."
+      }
+    },
+    "shadows": [
+      {
+        "name": "niche",
+        "value": "0 1px 2px rgb(24 33 30 / 0.05), 0 2px 6px -2px rgb(24 33 30 / 0.06)",
+        "purpose": "Every card / niche at rest."
+      },
+      {
+        "name": "raise",
+        "value": "0 6px 18px -6px rgb(26 44 39 / 0.22)",
+        "purpose": "Primary button; business-choice cards on hover."
+      },
+      {
+        "name": "pop",
+        "value": "0 16px 40px -12px rgb(26 44 39 / 0.35)",
+        "purpose": "Business selector popover and chart tooltips."
+      },
+      {
+        "name": "sunken-field",
+        "value": "inset 0 1px 2px rgb(24 33 30 / 0.06)",
+        "purpose": "Every input and segmented number field; removed when disabled."
+      },
+      {
+        "name": "ok-button",
+        "value": "0 6px 18px -8px rgb(47 122 67 / 0.5)",
+        "purpose": "Approve / validate button."
+      },
+      {
+        "name": "login-niche",
+        "value": "0 30px 80px -20px rgb(8 18 15 / 0.7)",
+        "purpose": "Login card over the eucalyptus backdrop."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control",
+        "value": "150ms ease",
+        "purpose": "Buttons: background, border, color, shadow, plus a 1px press nudge."
+      },
+      {
+        "name": "drawer",
+        "value": "300ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Mobile sidebar slide-in."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "All animations and transitions collapse under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one main action on a screen (Enviar a validación).",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Enviar a validación</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; font: 600 14px/1 Onest, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms, color 150ms, box-shadow 150ms, transform 150ms; } .ds-btn:active { transform: translateY(1px); } .ds-btn:focus-visible { outline: 2px solid #2e5e4e; outline-offset: 2px; } .ds-btn-primary { background: #2e5e4e; color: #fff; box-shadow: 0 6px 18px -6px rgb(26 44 39 / 0.22); } .ds-btn-primary:hover { background: #254c3f; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Alternative action (Guardar borrador): tinted eucalyptus fill, not an outline.",
+      "html": "<button class=\"ds-btn2\">Guardar borrador</button>",
+      "css": ".ds-btn2 { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #e7f0eb; color: #2e5e4e; font: 600 14px/1 Onest, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-btn2:hover { background: #d1e2d9; } .ds-btn2:active { transform: translateY(1px); } .ds-btn2:focus-visible { outline: 2px solid #2e5e4e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Tertiary action, text only.",
+      "html": "<button class=\"ds-btn-ghost\">Cancelar</button>",
+      "css": ".ds-btn-ghost { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: transparent; color: #44504b; font: 600 14px/1 Onest, ui-sans-serif, system-ui, sans-serif; cursor: pointer; transition: background-color 150ms, color 150ms; } .ds-btn-ghost:hover { background: #ebede7; color: #18211e; } .ds-btn-ghost:focus-visible { outline: 2px solid #2e5e4e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Ok Button",
+      "kind": "button",
+      "refersTo": "button-ok",
+      "description": "Approve / validate a monthly close.",
+      "html": "<button class=\"ds-btn-ok\">Validar</button>",
+      "css": ".ds-btn-ok { display: inline-flex; align-items: center; height: 44px; padding: 0 18px; border: 0; border-radius: 12px; background: #2f7a43; color: #fff; font: 600 14px/1 Onest, ui-sans-serif, system-ui, sans-serif; box-shadow: 0 6px 18px -8px rgb(47 122 67 / 0.5); cursor: pointer; transition: filter 150ms; } .ds-btn-ok:hover { filter: brightness(0.95); } .ds-btn-ok:focus-visible { outline: 2px solid #2e5e4e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented Number Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Sunken numeric field with the unit as a tinted segment; empty shows 'Sin dato' (pending), never 0. A filled field holds the darker field-filled border.",
+      "html": "<label class=\"ds-label\" for=\"ds-n\">Ventas del mes <span style=\"color:#a51c30\">*</span></label><div class=\"ds-field\"><span class=\"ds-unit\">S/</span><input id=\"ds-n\" type=\"text\" inputmode=\"decimal\" placeholder=\"Sin dato\"></div>",
+      "css": ".ds-label { display: block; margin-bottom: 6px; font: 600 13.5px/1.4 Onest, ui-sans-serif, system-ui, sans-serif; color: #18211e; } .ds-field { display: flex; height: 44px; overflow: hidden; border: 1.5px solid #bac5be; border-radius: 12px; background: #fff; box-shadow: inset 0 1px 2px rgb(24 33 30 / 0.06); transition: border-color 150ms, box-shadow 150ms; } .ds-field:hover { border-color: #93a39a; } .ds-field:focus-within { border-color: #2e5e4e; box-shadow: 0 0 0 4px rgb(46 94 78 / 0.15); } .ds-unit { display: grid; place-items: center; min-width: 48px; padding: 0 8px; border-right: 1px solid #dde1db; background: #f8f8f5; font: 600 13.5px Onest, sans-serif; color: #44504b; } .ds-field input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; padding: 0 14px; font: 500 15px Onest, sans-serif; font-variant-numeric: tabular-nums; color: #18211e; caret-color: #2e5e4e; } .ds-field input::placeholder { font-weight: 400; color: #5d6964; } .ds-field.is-filled { border-color: #7d8e85; } .ds-field.is-filled:hover { border-color: #abc8ba; }"
+    },
+    {
+      "name": "Sidebar Frame",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "The dark eucalyptus retablo frame with retama top edge, active item on a lifted step with retama marker and retama icon.",
+      "html": "<nav class=\"ds-side\"><a class=\"ds-item ds-on\" href=\"#\"><span class=\"ds-mark\"></span><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\"/></svg><span>Panel principal</span></a><a class=\"ds-item\" href=\"#\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/></svg><span>Comparativo</span></a></nav>",
+      "css": ".ds-side { width: 232px; padding: 16px 12px; background: #1a2c27; border-top: 3px solid #e2a81e; font-family: Onest, ui-sans-serif, system-ui, sans-serif; } .ds-item { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; color: #a9bdb4; font-size: 14.5px; text-decoration: none; transition: background-color 150ms, color 150ms; } .ds-item:hover { background: rgb(255 255 255 / 0.06); color: #fff; } .ds-item:focus-visible { outline: 2px solid #e2a81e; outline-offset: 2px; } .ds-on { background: #2a443c; color: #fff; font-weight: 600; } .ds-on svg { color: #e2a81e; } .ds-mark { position: absolute; left: -12px; top: 50%; width: 3px; height: 24px; transform: translateY(-50%); border-radius: 0 3px 3px 0; background: #e2a81e; }"
+    },
+    {
+      "name": "Niche Card",
+      "kind": "card",
+      "refersTo": "niche-card",
+      "description": "White niche on raw wool with medallion header and ruled rows.",
+      "html": "<section class=\"ds-niche\"><header class=\"ds-nh\"><span class=\"ds-med\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"M7 15l4-4 3 3 5-6\"/></svg></span><div><h2>Ventas</h2><p>Ingresos y ticket promedio</p></div></header><div class=\"ds-row\"><span>Ventas totales</span><b>S/ 182 450</b></div><div class=\"ds-row\"><span>Ticket promedio</span><b class=\"ds-empty\">Esperando datos</b></div></section>",
+      "css": ".ds-niche { background: #fff; border: 1px solid #dde1db; border-radius: 16px; box-shadow: 0 1px 2px rgb(24 33 30 / 0.05), 0 2px 6px -2px rgb(24 33 30 / 0.06); font-family: Onest, ui-sans-serif, system-ui, sans-serif; overflow: hidden; } .ds-nh { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #ebede7; } .ds-nh h2 { margin: 0; font-size: 16px; font-weight: 600; color: #18211e; } .ds-nh p { margin: 2px 0 0; font-size: 13px; color: #5d6964; } .ds-med { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #e7f0eb; color: #2e5e4e; box-shadow: inset 0 0 0 1px #d1e2d9; } .ds-row { display: flex; justify-content: space-between; padding: 10px 20px; border-top: 1px solid #ebede7; font-size: 13px; color: #18211e; transition: background-color 150ms; } .ds-row:hover { background: #f8f8f5; } .ds-row b { font-variant-numeric: tabular-nums; } .ds-empty { font-weight: 500; color: #5d6964; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Report state pill with dot: Sin enviar, Borrador, En revisión, Observado, Validado. Borrador and Sin enviar stay neutral so a draft never reads as validated.",
+      "html": "<span class=\"ds-badge ds-val\"><i></i>Validado</span> <span class=\"ds-badge ds-rev\"><i></i>En revisión</span> <span class=\"ds-badge ds-obs\"><i></i>Observado</span> <span class=\"ds-badge ds-bor\"><i></i>Borrador</span> <span class=\"ds-badge ds-pen\"><i></i>Sin enviar</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font: 600 12px/1 Onest, ui-sans-serif, system-ui, sans-serif; white-space: nowrap; } .ds-badge i { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; } .ds-val { background: #e6f3ea; color: #2f7a43; } .ds-rev { background: #fcede0; color: #b85a0c; } .ds-obs { background: #fbe9ec; color: #a51c30; } .ds-pen { background: #ebede7; color: #44504b; } .ds-pen i { background: #a2ada7; } .ds-bor { background: #ebede7; color: #18211e; box-shadow: inset 0 0 0 1px #dde1db; } .ds-bor i { background: #44504b; }"
+    },
+    {
+      "name": "Month Niches",
+      "kind": "custom",
+      "refersTo": "month-niches",
+      "description": "Tinted strip of month cells with status dots; the selected month is a white cell with a retama sill.",
+      "html": "<ol class=\"ds-months\"><li><a href=\"#\">Ago<i class=\"ok\"></i></a></li><li><a href=\"#\">Sep<i class=\"rev\"></i></a></li><li><a href=\"#\" class=\"on\" aria-current=\"page\">Oct<i class=\"pen\"></i></a></li><li><a class=\"fut\">Nov<i></i></a></li></ol>",
+      "css": ".ds-months { display: flex; margin: 0; padding: 0; list-style: none; background: #f8f8f5; border-top: 1px solid #ebede7; border-bottom: 1px solid #ebede7; font-family: Onest, ui-sans-serif, system-ui, sans-serif; } .ds-months li { width: 74px; border-right: 1px solid #ebede7; } .ds-months a { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; font-size: 13.5px; font-weight: 500; color: #44504b; text-decoration: none; transition: background-color 150ms; } .ds-months a:hover { background: rgb(255 255 255 / 0.7); } .ds-months a:focus-visible { outline: 2px solid #2e5e4e; outline-offset: -2px; } .ds-months i { width: 8px; height: 8px; border-radius: 9999px; } .ds-months i.ok { background: #2f7a43; } .ds-months i.rev { background: #b85a0c; } .ds-months i.pen { background: #a2ada7; } .ds-months a.on { background: #fff; color: #18211e; font-weight: 700; box-shadow: inset 0 0 0 1px #dde1db; } .ds-months a.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: #e2a81e; } .ds-months a.fut { color: #a2ada7; pointer-events: none; }"
+    },
+    {
+      "name": "Status Band",
+      "kind": "custom",
+      "refersTo": "banda-estado",
+      "description": "Dashboard band: sent/total figure and a segmented bar of validated, in review, observed, not sent.",
+      "html": "<div class=\"ds-band\"><p><b>18</b><s> / 27</s> reportes enviados</p><div class=\"ds-bar\"><span style=\"width:40%;background:#2f7a43\"></span><span style=\"width:18%;background:#b85a0c\"></span><span style=\"width:9%;background:#a51c30\"></span><span style=\"width:33%;background:#dde1db\"></span></div></div>",
+      "css": ".ds-band { padding: 20px; background: #fff; border: 1px solid #dde1db; border-radius: 16px; box-shadow: 0 1px 2px rgb(24 33 30 / 0.05), 0 2px 6px -2px rgb(24 33 30 / 0.06); font-family: Onest, ui-sans-serif, system-ui, sans-serif; } .ds-band p { margin: 0; font-size: 15px; color: #44504b; } .ds-band b { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: #18211e; font-variant-numeric: tabular-nums; } .ds-band s { text-decoration: none; font-size: 18px; font-weight: 600; color: #5d6964; } .ds-bar { display: flex; height: 12px; margin-top: 16px; overflow: hidden; border-radius: 9999px; background: #ebede7; } .ds-bar span { height: 100%; border-right: 2px solid #fff; } .ds-bar span:last-child { border-right: 0; }"
+    },
+    {
+      "name": "Tu reporte progress",
+      "kind": "custom",
+      "refersTo": "tu-reporte",
+      "description": "One pill per block: ok complete, warn orange partial (never retama), line empty.",
+      "html": "<div class=\"ds-prog\"><span class=\"c\"></span><span class=\"c\"></span><span class=\"p\"></span><span></span></div>",
+      "css": ".ds-prog { display: flex; gap: 6px; width: 260px; } .ds-prog span { flex: 1; height: 8px; border-radius: 9999px; background: #dde1db; } .ds-prog .c { background: #2f7a43; } .ds-prog .p { background: #b85a0c; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Data Retablo, dyed with Ayacucho's tints",
+    "overview": "The app is built as an Ayacucho retablo dyed with the region's three natural dyes. The application itself is the box: a deep eucalyptus frame that holds the navigation and the single business selector; every area, company and report block sits inside it as a white niche set on raw-wool ground. Retama (broom-yellow) is the gilding: it marks what is selected or active and edges the frame, and does nothing else. Cochinilla (cochineal red) is the alarm: it appears only for observed / negative status and alerts, and as the red flower of the corporation, which stays a seal (the round corporate logo in the frame, the full logo on the login niche), never interface chrome.\n\nDensity is that of an office tool read by area heads once a month and by Gerencia constantly: generous niches (20px internal padding, 16px corners) holding compact, ruled content (rows divided by hairlines, tabular figures, 13–15px text). Hierarchy comes from figure size and weight, not from color; color is reserved for state (ok / warn / bad) and for telling the three companies apart. The system refuses the generic dashboard of identical stat cards and refuses the crimson and charcoal of the corporation's Logística system, so the KPI system has a color of its own.\n\nFields are visibly fields: a marked 1.5px border and a faint inner shadow make an input read as a hollow to fill, distinct from the flat niches that hold read-only results. An empty field is \"pending\", a typed 0 is a verified zero, and the interface says so in its copy (\"Sin dato\", \"Esperando datos\", \"No calculable\").",
+    "keyCharacteristics": [
+      "Dark eucalyptus frame (sidebar, mobile top bar, login backdrop) around white niches on raw wool.",
+      "Eucalyptus is also the one action color: primary buttons, links, focus, single-series charts.",
+      "Retama only for selection and active markers, plus the frame's dyed edge.",
+      "Cochinilla only for alerts, observed / negative status and the red-flower seal.",
+      "Onest throughout, tabular figures for every number.",
+      "Ruled rows inside niches instead of grids of equal cards.",
+      "Fields sunken and bordered; results flat and tinted."
+    ],
+    "rules": [
+      {
+        "name": "The Retama Rule",
+        "body": "Retama marks the selected thing (active nav item, chosen month, chosen business) and edges the eucalyptus frame. It is never a button, never a fill behind text, never text on white, and never a status: partial / in-review is warn orange, not retama.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cochinilla Rule",
+        "body": "Cochineal red means alarm: observed, unfavorable, off goal, error, required. Besides that it lives only in the red-flower seal. It never paints chrome, buttons, the menu or headers.",
+        "section": "colors"
+      },
+      {
+        "name": "The Company Color Rule",
+        "body": "Company colors appear only to tell companies apart: as series in multi-company charts and as small identity dots. A single-series chart uses Eucalyptus Action. Company colors never paint buttons, borders, checkboxes, headers or any other chrome.",
+        "section": "colors"
+      },
+      {
+        "name": "The Signal Rule",
+        "body": "Green, orange and cochineal mean validated / in review / observed (or favorable / near / off goal). Unsubmitted states (Sin enviar, Borrador) stay neutral grey, never eucalyptus, so a draft can't be mistaken for validated green. Signal colors are never decorative, and a semáforo is shown only when Gerencia has approved the goal.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every number (results, counts, badges, month figures, years) is set with tabular figures so values align across rows and months.",
+        "section": "typography"
+      },
+      {
+        "name": "The Empty Is Not Zero Rule",
+        "body": "A missing value is never rendered as 0 or 0 %. Number fields show the placeholder \"Sin dato\"; results show \"Esperando datos\", \"Faltan datos\" or \"No calculable\" in muted, smaller type; series cells show an em dash.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sunken Field Rule",
+        "body": "Anything the user types into is sunken (1.5px border plus inner shadow); anything the system computes is flat on tint. A result panel never gets a field border.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep the eucalyptus frame (frame-eucalyptus) as the only dark surface; all content sits in white niches on Raw Wool.",
+      "**Do** use Eucalyptus Action for the one primary action, links, focus and any single-series chart.",
+      "**Do** reserve retama for the active nav marker, the selected month sill, the chosen business, the selector hover border and the frame's top edge.",
+      "**Do** use warn orange (#b85a0c) for in-review and partial progress, so status never borrows retama.",
+      "**Do** keep Borrador and Sin enviar neutral (line-2 / ink, ink-2 dot) so a draft never reads as validated green.",
+      "**Do** reserve cochinilla for observed / negative status, alerts, errors, required marks and the red-flower seal.",
+      "**Do** set every number with tabular figures and render missing values as \"Sin dato\", \"Esperando datos\", \"No calculable\" or an em dash, never as 0.",
+      "**Do** make inputs sunken (1.5px field-line border plus inner shadow), give a filled number field the field-filled border, and keep computed results flat on tint.",
+      "**Do** list KPIs as ruled rows inside one niche (line-2 hairlines) rather than as a grid of equal stat cards.",
+      "**Do** use company colors only as series colors in multi-company charts and as 8px identity dots."
+    ],
+    "donts": [
+      "**Don't** use crimson or charcoal as interface color; that is the Logística system's world, and the red flower stays a seal.",
+      "**Don't** use cochinilla for chrome, buttons, the menu, headers or decoration.",
+      "**Don't** paint buttons, borders, checkboxes or headers with a company color, and don't color a single-company chart with its company color.",
+      "**Don't** use retama as a button fill, as text on white, as a status color, or to mean anything other than selected / active.",
+      "**Don't** color a status badge with eucalyptus; next to leaf-green Validado it reads as approved.",
+      "**Don't** use green, orange or cochineal decoratively, or show a semáforo for a goal Gerencia has not approved.",
+      "**Don't** add a second context control; the \"Negocio activo\" selector governs the whole app.",
+      "**Don't** set figures at 800 weight; Onest is loaded at 400–700 and heavier weights are synthesized."
+    ]
+  }
+}

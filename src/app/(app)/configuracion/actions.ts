@@ -1,0 +1,107 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requerirUsuario } from "@/lib/auth";
+import { db } from "@/lib/supabase";
+import { gestionaMetas, gestionaUsuarios } from "@/lib/permisos";
+import type { Rol } from "@/lib/types";
+
+export interface Respuesta {
+  ok: boolean;
+  error?: string;
+  mensaje?: string;
+}
+
+const PASS_MIN = 8;
+
+function validarPassword(p: string) {
+  if (p.length < PASS_MIN) return `La contraseña debe tener al menos ${PASS_MIN} caracteres.`;
+  if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return "La contraseña debe combinar letras y números.";
+  return null;
+}
+
+export interface DatosUsuario {
+  id?: string;
+  usuario: string;
+  nombre: string;
+  cargo: string;
+  rol: Rol;
+  area_id: number | null;
+  activo: boolean;
+  password?: string;
+}
+
+export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
+  const u = await requerirUsuario();
+  if (!gestionaUsuarios(u)) return { ok: false, error: "Solo Sistemas administra usuarios." };
+  const usuario = d.usuario.trim();
+  const nombre = d.nombre.trim();
+  if (!usuario || !nombre) return { ok: false, error: "Usuario y nombre son obligatorios." };
+  if (d.rol !== "gerencia" && !d.area_id) return { ok: false, error: "Asigna un área al usuario." };
+  if (d.id === u.id && (!d.activo || d.rol !== "sistemas")) return { ok: false, error: "No puedes desactivarte ni quitarte el rol de Sistemas." };
+
+  const s = db();
+  const base = {
+    usuario,
+    nombre,
+    cargo: d.cargo.trim() || null,
+    rol: d.rol,
+    area_id: d.rol === "gerencia" ? null : d.area_id,
+    activo: d.activo,
+    actualizado_en: new Date().toISOString(),
+  };
+
+  if (d.id) {
+    const { error } = await s.from("usuarios").update(base).eq("id", d.id);
+    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo guardar." };
+    if (d.password) {
+      const err = validarPassword(d.password);
+      if (err) return { ok: false, error: err };
+      await s.rpc("fn_cambiar_password", { p_usuario_id: d.id, p_password: d.password });
+    }
+  } else {
+    const err = validarPassword(d.password ?? "");
+    if (err) return { ok: false, error: err };
+    const { data: hash } = await s.rpc("fn_hash_password", { p_password: d.password });
+    const { error } = await s.from("usuarios").insert({ ...base, password_hash: hash });
+    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo crear el usuario." };
+  }
+
+  await s.from("auditoria").insert({
+    usuario_id: u.id,
+    accion: "usuario",
+    detalle: { evento: d.id ? "usuario actualizado" : "usuario creado", usuario, password_restablecida: Boolean(d.id && d.password) },
+  });
+  revalidatePath("/configuracion");
+  return { ok: true, mensaje: d.id ? "Usuario actualizado." : "Usuario creado." };
+}
+
+export interface DatosMeta {
+  indicador_id: number;
+  operador: ">=" | "<=";
+  meta: number;
+  tolerancia: number;
+  activo: boolean;
+}
+
+export async function guardarMeta(d: DatosMeta): Promise<Respuesta> {
+  const u = await requerirUsuario();
+  if (!gestionaMetas(u)) return { ok: false, error: "Solo Gerencia aprueba metas." };
+  if (!Number.isFinite(d.meta) || !Number.isFinite(d.tolerancia) || d.tolerancia < 0) return { ok: false, error: "Valores no válidos." };
+  const s = db();
+  const { data: actual } = await s.from("metas").select("id, activo").eq("indicador_id", d.indicador_id).is("empresa_id", null).maybeSingle();
+  const fila = {
+    indicador_id: d.indicador_id,
+    empresa_id: null,
+    operador: d.operador,
+    meta: d.meta,
+    tolerancia: d.tolerancia,
+    activo: d.activo,
+    ...(d.activo ? { aprobado_por: u.id, aprobado_en: new Date().toISOString() } : {}),
+  };
+  const { error } = actual ? await s.from("metas").update(fila).eq("id", actual.id) : await s.from("metas").insert(fila);
+  if (error) return { ok: false, error: "No se pudo guardar la meta." };
+  await s.from("auditoria").insert({ usuario_id: u.id, accion: "meta", detalle: { ...fila, aprobado_por: undefined } });
+  revalidatePath("/", "layout");
+  return { ok: true, mensaje: d.activo ? "Meta aprobada y semáforo activo." : "Meta guardada (semáforo inactivo)." };
+}

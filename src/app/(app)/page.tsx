@@ -1,0 +1,333 @@
+import Link from "next/link";
+import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardPen, Gauge, LayoutGrid } from "lucide-react";
+import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
+import { obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
+import { alcance, calcularAlertas, TIPO_ALERTA_LABEL } from "@/lib/alertas";
+import { aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
+import { MESES_CORTOS, fmtCompacto, fmtNumero, periodoLabel } from "@/lib/format";
+import { puedeRegistrar, veTodo } from "@/lib/permisos";
+import { PeriodoSelector } from "@/components/periodo-selector";
+import { textoCambio, textoPrincipal } from "@/components/kpi-card";
+import { AreaIcon } from "@/components/iconos";
+import { Card, CardHeader, EmpresaChip, EstadoBadge, PageHeader, SectionTitle, SemaforoBadge, Tendencia, btn, cx } from "@/components/ui";
+import type { Empresa } from "@/lib/types";
+
+export const metadata = { title: "Panel principal" };
+
+/** Indicadores destacados para Gerencia. */
+const DESTACADOS = ["ventas_generadas", "satisfaccion_postventa", "costo_personal", "gastos_operativos", "seguidores_redes"];
+
+export default async function PanelPage({ searchParams }: { searchParams: SearchParams }) {
+  const sp = await searchParams;
+  const { anio, mes } = leerPeriodo(sp);
+  const u = await requerirUsuario();
+  const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
+  const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
+  const { empresas, areas } = alcance(u, cat, empresaSel);
+  const global = empresaSel === "global";
+  const qs = `anio=${anio}&mes=${mes}`;
+
+  const alertas = calcularAlertas(cat, ds, dsPropio, u, empresas, areas, anio, mes);
+
+  // Estado de reportes del mes
+  const celdas = empresas.flatMap((e) =>
+    areas.map((a) => {
+      const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mes);
+      return { e, a, estado: reg?.estado ?? null };
+    }),
+  );
+  const total = celdas.length;
+  const enviados = celdas.filter((c) => c.estado && c.estado !== "borrador").length;
+  const validados = celdas.filter((c) => c.estado === "validado").length;
+  const observados = celdas.filter((c) => c.estado === "observado").length;
+
+  const subtitulo = (
+    <>
+      <span className="font-semibold text-ink">
+        {global ? "CORPORACIÓN LAS FLORES S.A.C. · Vista corporativa" : `${empresas[0].ruc ? empresas[0].ruc + " – " : ""}${empresas[0].razon_social ?? ""} (${empresas[0].nombre})`}
+      </span>{" "}
+      · {periodoLabel(anio, mes)}
+    </>
+  );
+
+  return (
+    <div className="mx-auto max-w-[1400px]">
+      <PageHeader title="Panel principal" subtitle={subtitulo}>
+        <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
+        {puedeRegistrar(u) && (
+          <Link href={`/registrar?${qs}`} className={btn.primary}>
+            <ClipboardPen className="h-4 w-4" /> Registrar {periodoLabel(anio, mes)}
+          </Link>
+        )}
+      </PageHeader>
+
+      {/* Estado del reporte: un solo nicho con la banda segmentada */}
+      <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
+      <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+
+      {/* Destacados (Gerencia / Administración) */}
+      {veTodo(u) && (
+        <>
+          <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {periodoLabel(anio, mes)}</SectionTitle>
+          {global ? (
+            <Destacadosglobal cat={cat} ds={ds} empresas={empresas} anio={anio} mes={mes} />
+          ) : (
+            <Card className="divide-y divide-line-2">
+              {resultadosEmpresa(
+                cat,
+                ds,
+                empresas[0],
+                DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean),
+                anio,
+                mes,
+              ).map((x) => {
+                const area = cat.areas.find((a) => a.id === x.indicador.area_id)!;
+                const r = x.resultado;
+                const extra = r.extras.find((q) => q.unidad === "porcentaje");
+                return (
+                  <Link
+                    key={x.indicador.id}
+                    href={`/areas/${area.slug}?${qs}`}
+                    className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-4 transition hover:bg-tint sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_200px_minmax(0,1.3fr)]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[15px] font-semibold text-ink">{x.indicador.nombre}</p>
+                      <p className="text-[12.5px] text-muted">{area.nombre}</p>
+                    </div>
+                    <div>
+                      <p className={cx("text-[22px] font-bold tracking-[-0.01em] tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
+                        {textoPrincipal(r)}
+                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+                        {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
+                        {extra && extra.valor !== null && <span>{fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}</span>}
+                      </div>
+                    </div>
+                    <dl className="hidden grid-cols-6 gap-1 lg:grid">
+                      {x.serie.slice(-6).map((s) => (
+                        <div key={`${s.anio}-${s.mes}`} className="rounded-lg bg-tint px-1.5 py-1.5 text-center">
+                          <dt className="text-[11.5px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
+                          <dd className="truncate text-[12px] font-semibold tabular text-ink-2">{s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </Link>
+                );
+              })}
+            </Card>
+          )}
+        </>
+      )}
+
+      <div className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[1fr_380px]">
+        {/* Áreas */}
+        <div>
+          <SectionTitle icon={<LayoutGrid className="h-4 w-4" />}>{veTodo(u) ? "Resultados por área" : "Mis indicadores"}</SectionTitle>
+          <div className="space-y-4">
+            {areas.map((a) => {
+              const inds = cat.indicadores.filter((i) => i.area_id === a.id);
+              return (
+                <Card key={a.id}>
+                  <CardHeader
+                    icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
+                    title={a.nombre}
+                    subtitle={a.descripcion}
+                    right={
+                      <Link href={`/areas/${a.slug}?${qs}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+                        Ver detalle <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    }
+                  />
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-[13px]">
+                      <thead>
+                        <tr className="text-left text-[11.5px] uppercase tracking-wider text-muted">
+                          <th className="px-5 py-2.5 font-semibold">Indicador</th>
+                          {empresas.map((e) => (
+                            <th key={e.id} className="px-3 py-2.5 font-semibold">
+                              {global ? <span className="normal-case tracking-normal"><EmpresaChip empresa={e} className="text-[12px]" /></span> : "Resultado"}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {inds.map((ind) => (
+                          <tr key={ind.id} className="border-t border-line-2">
+                            <td className="px-5 py-2.5 font-medium text-ink">{ind.nombre}</td>
+                            {empresas.map((e) => {
+                              const r = resultadosEmpresa(cat, ds, e, [ind], anio, mes, 1)[0].resultado;
+                              return (
+                                <td key={e.id} className="px-3 py-2.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className={cx("font-bold tabular", r.principal === null ? "font-medium text-muted" : "text-ink")}>{textoPrincipal(r)}</span>
+                                    {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
+                                    <SemaforoBadge s={r.semaforo} punto />
+                                  </div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                        <tr className="border-t border-line-2 bg-tint">
+                          <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
+                          {empresas.map((e) => {
+                            const c = celdas.find((x) => x.e.id === e.id && x.a.id === a.id);
+                            return (
+                              <td key={e.id} className="px-3 py-2">
+                                <EstadoBadge estado={c?.estado ?? null} />
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Alertas */}
+        <div>
+          <SectionTitle
+            icon={<AlertTriangle className="h-4 w-4" />}
+            right={
+              <Link href={`/avisos?${qs}`} className="text-[12.5px] font-semibold text-brand hover:underline">
+                Ver todas ({alertas.length})
+              </Link>
+            }
+          >
+            Alertas
+          </SectionTitle>
+          <Card className="divide-y divide-line-2">
+            {alertas.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted">Sin alertas para {periodoLabel(anio, mes)}.</p>}
+            {alertas.slice(0, 9).map((al, i) => (
+              <Link key={i} href={al.href} className="flex gap-3 px-4 py-3 transition hover:bg-tint">
+                <span
+                  className={cx(
+                    "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                    al.severidad === "alta" ? "bg-bad" : al.severidad === "media" ? "bg-warn" : "bg-faint",
+                  )}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-semibold text-ink">{al.titulo}</p>
+                  <p className="line-clamp-2 text-[12.5px] text-ink-2">{al.detalle}</p>
+                  <p className="mt-0.5 text-[12px] text-muted">
+                    {TIPO_ALERTA_LABEL[al.tipo]} · {al.empresa.nombre}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function BandaEstado({ total, validados, porValidar, observados }: { total: number; validados: number; porValidar: number; observados: number }) {
+  const sinEnviar = Math.max(0, total - validados - porValidar - observados);
+  const partes = [
+    { label: "Validados", n: validados, cls: "bg-ok" },
+    { label: "En revisión", n: porValidar, cls: "bg-warn" },
+    { label: "Observados", n: observados, cls: "bg-bad" },
+    { label: "Sin enviar", n: sinEnviar, cls: "bg-line" },
+  ];
+  const enviados = total - sinEnviar;
+  return (
+    <Card className="p-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <p className="text-[15px] text-ink-2">
+          <span className="text-[30px] font-bold tracking-[-0.02em] tabular text-ink">{enviados}</span>
+          <span className="text-[18px] font-semibold tabular text-muted"> / {total}</span>
+          <span className="ml-2">reportes enviados</span>
+        </p>
+        <p className="text-[13px] text-muted">{total ? Math.round((validados / total) * 100) : 0} % ya validado por Administración</p>
+      </div>
+      <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-line-2" role="img" aria-label={partes.map((p) => `${p.label}: ${p.n}`).join(", ")}>
+        {partes.map((p) => p.n > 0 && <span key={p.label} className={cx("h-full border-r-2 border-white last:border-r-0", p.cls)} style={{ width: `${(p.n / Math.max(total, 1)) * 100}%` }} />)}
+      </div>
+      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:divide-x sm:divide-line-2">
+        {partes.map((p) => (
+          <div key={p.label} className="sm:px-4 sm:first:pl-0">
+            <dt className="flex items-center gap-2 text-[13px] text-ink-2">
+              <span className={cx("h-2.5 w-2.5 rounded-full", p.cls)} /> {p.label}
+            </dt>
+            <dd className="mt-0.5 text-[20px] font-semibold tabular text-ink">{p.n}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
+function Destacadosglobal({
+  cat,
+  ds,
+  empresas,
+  anio,
+  mes,
+}: {
+  cat: Awaited<ReturnType<typeof obtenerCatalogo>>;
+  ds: Awaited<ReturnType<typeof obtenerDataset>>;
+  empresas: Empresa[];
+  anio: number;
+  mes: number;
+}) {
+  const inds = DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean);
+  return (
+    <Card>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-[13px]">
+          <thead>
+            <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
+              <th className="px-5 py-3 font-semibold">Indicador</th>
+              {empresas.map((e) => (
+                <th key={e.id} className="px-4 py-3 font-semibold normal-case tracking-normal">
+                  <EmpresaChip empresa={e} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {inds.map((ind) => (
+              <tr key={ind.id} className="border-b border-line-2 last:border-0">
+                <td className="px-5 py-3">
+                  <p className="font-semibold text-ink">{ind.nombre}</p>
+                  <p className="text-[11.5px] text-muted">{cat.areas.find((a) => a.id === ind.area_id)?.nombre}</p>
+                </td>
+                {empresas.map((e) => {
+                  const x = resultadosEmpresa(cat, ds, e, [ind], anio, mes, 6)[0];
+                  const r = x.resultado;
+                  const extra = r.extras.find((q) => q.unidad === "porcentaje");
+                  return (
+                    <td key={e.id} className="px-4 py-3 align-top">
+                      <p className={cx("text-[17px] font-bold tabular", r.principal === null ? "text-[15px] font-semibold text-muted" : "text-ink")}>
+                        {textoPrincipal(r)}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
+                        {extra && extra.valor !== null && (
+                          <span className="text-[11.5px] text-muted">
+                            {fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted">
+                        {x.serie
+                          .slice(-4, -1)
+                          .map((s) => `${MESES_CORTOS[s.mes - 1]}: ${s.valor === null ? "—" : fmtNumero(s.valor, r.unidad)}`)
+                          .join(" · ")}
+                      </p>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}

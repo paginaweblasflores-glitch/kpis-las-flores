@@ -1,0 +1,129 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Target } from "lucide-react";
+import { Card, CardHeader, btnSm, cx, inputSmCls } from "@/components/ui";
+import { guardarMeta } from "./actions";
+import type { Area, Indicador, Meta } from "@/lib/types";
+
+interface Fila {
+  operador: ">=" | "<=";
+  meta: string;
+  tolerancia: string;
+  activo: boolean;
+}
+
+const UNIDAD: Record<string, string> = { porcentaje: "%", soles: "S/", numero: "", rating: "/ 5" };
+
+export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadores: Indicador[]; areas: Area[]; metas: Meta[]; editable: boolean }) {
+  const [filas, setFilas] = useState<Record<number, Fila>>(() =>
+    Object.fromEntries(
+      indicadores.map((i) => {
+        const m = metas.find((x) => x.indicador_id === i.id);
+        return [
+          i.id,
+          {
+            operador: m?.operador ?? (i.sentido === "menor" ? "<=" : ">="),
+            meta: m ? String(m.meta) : "",
+            tolerancia: m ? String(m.tolerancia) : "5",
+            activo: m?.activo ?? false,
+          },
+        ];
+      }),
+    ),
+  );
+  const [msg, setMsg] = useState<Record<number, { ok: boolean; t: string }>>({});
+  const [pendiente, start] = useTransition();
+  const router = useRouter();
+
+  const guardar = (id: number) => {
+    const f = filas[id];
+    if (f.meta.trim() === "") {
+      setMsg((m) => ({ ...m, [id]: { ok: false, t: "Ingresa la meta" } }));
+      return;
+    }
+    start(async () => {
+      const r = await guardarMeta({ indicador_id: id, operador: f.operador, meta: Number(f.meta), tolerancia: Number(f.tolerancia || 0), activo: f.activo });
+      setMsg((m) => ({ ...m, [id]: { ok: r.ok, t: r.ok ? r.mensaje! : r.error! } }));
+      if (r.ok) router.refresh();
+    });
+  };
+
+  const set = (id: number, p: Partial<Fila>) => setFilas((f) => ({ ...f, [id]: { ...f[id], ...p } }));
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Target className="h-[18px] w-[18px]" />}
+        title="Metas y semáforos"
+        subtitle={editable ? "Verde: cumple · Amarillo: dentro de la tolerancia · Rojo: fuera de meta" : "Solo lectura"}
+      />
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[860px] text-[13px]">
+          <thead>
+            <tr className="border-b border-line-2 text-left text-[11px] uppercase tracking-wider text-muted">
+              <th className="px-5 py-2.5 font-semibold">Área / indicador</th>
+              <th className="px-3 py-2.5 font-semibold">Se evalúa sobre</th>
+              <th className="px-3 py-2.5 font-semibold">Condición</th>
+              <th className="px-3 py-2.5 font-semibold">Meta</th>
+              <th className="px-3 py-2.5 font-semibold">Tolerancia</th>
+              <th className="px-3 py-2.5 font-semibold">Semáforo</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {areas.map((a) =>
+              indicadores
+                .filter((i) => i.area_id === a.id)
+                .map((i, k) => {
+                  const f = filas[i.id];
+                  return (
+                    <tr key={i.id} className={cx("border-b border-line-2", k === 0 && "border-t-2 border-t-line")}>
+                      <td className="px-5 py-2">
+                        <p className="font-semibold text-ink">{i.nombre}</p>
+                        <p className="text-[12.5px] text-muted">{a.nombre}</p>
+                      </td>
+                      <td className="px-3 py-2 text-[12px] text-ink-2">
+                        {i.calculo === "saldo" ? "% de resolución" : i.calculo === "ratio" ? "% de cumplimiento" : i.calculo === "rating" ? "Calificación" : "Valor del mes"}
+                      </td>
+                      <td className="px-3 py-2">
+                        <select disabled={!editable} value={f.operador} onChange={(e) => set(i.id, { operador: e.target.value as ">=" | "<=" })} className={cx(inputSmCls, "w-[92px]")}>
+                          <option value=">=">≥ mín.</option>
+                          <option value="<=">≤ máx.</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <input disabled={!editable} type="number" step="any" value={f.meta} onChange={(e) => set(i.id, { meta: e.target.value })} className={cx(inputSmCls, "w-[100px] tabular")} />
+                          <span className="text-[12px] text-muted">{UNIDAD[i.unidad]}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <input disabled={!editable} type="number" step="any" min={0} value={f.tolerancia} onChange={(e) => set(i.id, { tolerancia: e.target.value })} className={cx(inputSmCls, "w-[80px] tabular")} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <label className="inline-flex cursor-pointer items-center gap-2">
+                          <input disabled={!editable} type="checkbox" checked={f.activo} onChange={(e) => set(i.id, { activo: e.target.checked })} className="peer sr-only" />
+                          <span className="relative h-5 w-9 rounded-full bg-line transition peer-checked:bg-ok after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4" />
+                          <span className="text-[12px] font-semibold text-ink-2">{f.activo ? "Aprobada" : "Propuesta"}</span>
+                        </label>
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {editable && (
+                          <button onClick={() => guardar(i.id)} disabled={pendiente} className={btnSm.secondary}>
+                            Guardar
+                          </button>
+                        )}
+                        {msg[i.id] && <p className={cx("mt-1 text-[11.5px]", msg[i.id].ok ? "text-ok" : "text-bad")}>{msg[i.id].t}</p>}
+                      </td>
+                    </tr>
+                  );
+                }),
+            )}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
