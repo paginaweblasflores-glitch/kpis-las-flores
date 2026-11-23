@@ -10,9 +10,6 @@ export async function proxy(req: NextRequest) {
   if (!sesion && !esLogin) {
     return NextResponse.redirect(new URL("/login", req.nextUrl));
   }
-  if (sesion && esLogin) {
-    return NextResponse.redirect(new URL("/", req.nextUrl));
-  }
   return NextResponse.next();
 }
 

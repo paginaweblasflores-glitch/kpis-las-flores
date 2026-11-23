@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
@@ -112,13 +112,10 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     .eq("mes", mes)
     .maybeSingle();
 
-  if (existente && (existente.estado === "validado" || existente.estado === "enviado")) {
+  if (existente?.estado === "validado") {
     return {
       ok: false,
-      error:
-        existente.estado === "validado"
-          ? "Este mes ya fue validado. Las cifras aprobadas no se pueden modificar."
-          : "Este mes ya fue enviado y está en revisión de Administración.",
+      error: "Este mes ya fue validado. Las cifras aprobadas no se pueden modificar.",
     };
   }
 
@@ -129,7 +126,14 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     anteriores = data ?? [];
   }
 
-  const nuevoEstado = entrada.enviar ? "enviado" : existente?.estado === "observado" ? "observado" : "borrador";
+  const nuevoEstado =
+    entrada.enviar
+      ? "enviado"
+      : existente?.estado === "observado"
+        ? "observado"
+        : existente?.estado === "enviado"
+          ? "enviado"
+          : "borrador";
   const cabecera = {
     empresa_id: empresaId,
     area_id: areaId,
@@ -186,6 +190,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
   });
 
   revalidatePath("/", "layout");
+  revalidateTag("datos-kpis", "max");
   return {
     ok: true,
     mensaje: entrada.enviar ? "Reporte enviado a validación de Administración." : "Borrador guardado correctamente.",

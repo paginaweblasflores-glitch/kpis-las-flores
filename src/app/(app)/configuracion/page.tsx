@@ -54,6 +54,14 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
     }));
   }
 
+  const areasMetas = u.rol === "gerencia"
+    ? cat.areas
+    : u.area_id
+      ? cat.areas.filter((a) => a.id === u.area_id)
+      : [];
+  const idsAreasMetas = new Set(areasMetas.map((a) => a.id));
+  const indicadoresMetas = cat.indicadores.filter((i) => idsAreasMetas.has(i.area_id));
+
   return (
     <div className="mx-auto max-w-[1180px]">
       <PageHeader title="Configuración" subtitle={`${u.nombre} · ${ROL_LABEL[u.rol]}`} />
@@ -78,8 +86,8 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
 
       {tab === "metas" && (
         <MetasAdmin
-          indicadores={cat.indicadores}
-          areas={cat.areas}
+          indicadores={indicadoresMetas}
+          areas={areasMetas}
           metas={cat.metas.filter((m) => m.empresa_id === null)}
           editable={gestionaMetas(u)}
         />

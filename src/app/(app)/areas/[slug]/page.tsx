@@ -26,10 +26,10 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const sp = await searchParams;
   const { anio, mes } = leerPeriodo(sp);
   const u = await requerirUsuario();
-  const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
-
+  const cat = await obtenerCatalogo();
   const area = cat.areas.find((a) => a.slug === slug);
   if (!area) notFound();
+  const [empresaSel, ds] = await Promise.all([empresaSeleccionada(), obtenerDataset(false, area.id)]);
   if (!puedeVerArea(u, area.id)) redirect("/");
 
   const global = empresaSel === "global";

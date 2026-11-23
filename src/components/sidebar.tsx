@@ -33,8 +33,8 @@ export interface SidebarProps {
   empresaSel: string;
   areas: Area[];
   permisos: { registrar: boolean; comparativo: boolean; validacion: boolean };
-  pendientesValidacion: number;
-  avisos: number;
+  pendientesValidacion?: number;
+  avisos?: number;
 }
 
 export function Sidebar(props: SidebarProps) {
@@ -130,9 +130,10 @@ function LogoEmpresa({ empresa, size = 28 }: { empresa: Empresa | null; size?: n
 function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }) {
   const [abierto, setAbierto] = useState(false);
   const [pendiente, start] = useTransition();
+  const [seleccionLocal, setSeleccionLocal] = useState(sel);
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
-  const actual = empresas.find((e) => e.slug === sel) ?? null;
+  const actual = empresas.find((e) => e.slug === seleccionLocal) ?? null;
 
   useEffect(() => {
     const cerrar = (e: MouseEvent) => {
@@ -149,7 +150,8 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
 
   const elegir = (slug: string) => {
     setAbierto(false);
-    if (slug === sel) return;
+    if (slug === seleccionLocal) return;
+    setSeleccionLocal(slug);
     start(async () => {
       await cambiarEmpresa(slug);
       router.refresh();
@@ -250,6 +252,7 @@ function Grupo({ icon: Icon, label, base, areas }: { icon: React.ComponentType<{
   const pathname = usePathname();
   const dentro = pathname.startsWith(base);
   const [manual, setManual] = useState<boolean | null>(null);
+  const [navegando, setNavegando] = useState<string | null>(null);
   const abierto = manual ?? dentro;
 
   if (areas.length === 1) {
@@ -272,11 +275,13 @@ function Grupo({ icon: Icon, label, base, areas }: { icon: React.ComponentType<{
               <Link
                 key={a.id}
                 href={href}
+                onClick={() => setNavegando(href)}
                 aria-current={activo ? "page" : undefined}
                 className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] transition-colors ${activo ? itemOn : itemOff}`}
               >
                 <AreaIcon icono={a.icono} className={`h-4 w-4 ${activo ? "text-gold" : "opacity-80"}`} />
-                {a.nombre}
+                <span className="flex-1">{a.nombre}</span>
+                {navegando === href && pathname !== href && <span className="h-2 w-2 animate-pulse rounded-full bg-gold" />}
               </Link>
             );
           })}

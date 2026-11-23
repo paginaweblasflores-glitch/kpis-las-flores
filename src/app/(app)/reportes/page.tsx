@@ -8,6 +8,7 @@ import { veTodo } from "@/lib/permisos";
 import { SelectorUrl } from "@/components/selector-url";
 import { textoPrincipal } from "@/components/kpi-card";
 import { Card, EstadoBadge, PageHeader, Vacio, cx, estadoLabel } from "@/components/ui";
+import { AreaIcon } from "@/components/iconos";
 import { Exportar, type FilaReporte } from "./exportar";
 import type { EstadoRegistro } from "@/lib/types";
 
@@ -146,44 +147,61 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
         {filas.length === 0 ? (
           <Vacio icon={<FileSpreadsheet className="h-5 w-5" />} titulo="Sin datos" texto="No hay registros con los filtros seleccionados." />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1080px] text-[12.5px]">
-              <thead>
-                <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
-                  <th className="px-4 py-2.5 font-semibold">Empresa</th>
-                  <th className="px-3 py-2.5 font-semibold">Área</th>
-                  <th className="px-3 py-2.5 font-semibold">Periodo</th>
-                  <th className="px-3 py-2.5 font-semibold">Indicador</th>
-                  <th className="px-3 py-2.5 font-semibold">Datos registrados</th>
-                  <th className="px-3 py-2.5 font-semibold">Resultado</th>
-                  <th className="px-3 py-2.5 font-semibold">Variación</th>
-                  <th className="px-3 py-2.5 font-semibold">Crec.</th>
-                  <th className="px-3 py-2.5 font-semibold">Estado</th>
-                  <th className="px-3 py-2.5 font-semibold">Responsable</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filas.slice(0, 600).map((f, i) => (
-                  <tr key={i} className="border-b border-line-2 align-top last:border-0">
-                    <td className="px-4 py-2 font-medium text-ink">{f.empresa}</td>
-                    <td className="px-3 py-2 text-ink-2">{f.area}</td>
-                    <td className="px-3 py-2 whitespace-nowrap text-ink-2">{f.periodo}</td>
-                    <td className="px-3 py-2 font-semibold text-ink">{f.indicador}</td>
-                    <td className="max-w-[300px] px-3 py-2 text-ink-2">{f.datos}</td>
-                    <td className={cx("px-3 py-2 whitespace-nowrap font-bold tabular", f.resultadoNum === null ? "text-muted" : "text-ink")}>
-                      {f.resultado}
-                      {f.complemento && <p className="mt-0.5 whitespace-normal text-[11px] font-normal text-muted">{f.complemento}</p>}
-                    </td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.variacion}</td>
-                    <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.crecimiento}</td>
-                    <td className="px-3 py-2">
-                      <EstadoBadge estado={f.estadoClave} />
-                    </td>
-                    <td className="px-3 py-2 text-ink-2">{f.responsable}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div>
+            {areasPermitidas.map((a) => {
+              const filasArea = filas.slice(0, 600).filter((f) => f.area === a.nombre);
+              if (!filasArea.length) return null;
+              return (
+                <section key={a.id} className="border-b border-line-2 last:border-0">
+                  <div className="flex items-center gap-3 border-b border-line-2 bg-tint px-5 py-3">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-brand-50 text-brand">
+                      <AreaIcon icono={a.icono} className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-[14.5px] font-bold text-ink">{a.nombre}</h3>
+                      <p className="text-[12px] text-muted">{filasArea.length} indicador(es)</p>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[1080px] text-[12.5px]">
+                      <thead>
+                        <tr className="border-b border-line-2 text-left text-[11px] uppercase tracking-wider text-muted">
+                          <th className="px-4 py-2.5 font-semibold">Empresa</th>
+                          <th className="px-3 py-2.5 font-semibold">Periodo</th>
+                          <th className="px-3 py-2.5 font-semibold">Indicador</th>
+                          <th className="px-3 py-2.5 font-semibold">Datos registrados</th>
+                          <th className="px-3 py-2.5 font-semibold">Resultado</th>
+                          <th className="px-3 py-2.5 font-semibold">Variación</th>
+                          <th className="px-3 py-2.5 font-semibold">Crec.</th>
+                          <th className="px-3 py-2.5 font-semibold">Estado</th>
+                          <th className="px-3 py-2.5 font-semibold">Responsable</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filasArea.map((f, i) => (
+                          <tr key={i} className="border-b border-line-2 align-top last:border-0">
+                            <td className="px-4 py-2 font-medium text-ink">{f.empresa}</td>
+                            <td className="px-3 py-2 whitespace-nowrap text-ink-2">{f.periodo}</td>
+                            <td className="px-3 py-2 font-semibold text-ink">{f.indicador}</td>
+                            <td className="max-w-[300px] px-3 py-2 text-ink-2">{f.datos}</td>
+                            <td className={cx("px-3 py-2 whitespace-nowrap font-bold tabular", f.resultadoNum === null ? "text-muted" : "text-ink")}>
+                              {f.resultado}
+                              {f.complemento && <p className="mt-0.5 whitespace-normal text-[11px] font-normal text-muted">{f.complemento}</p>}
+                            </td>
+                            <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.variacion}</td>
+                            <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.crecimiento}</td>
+                            <td className="px-3 py-2">
+                              <EstadoBadge estado={f.estadoClave} />
+                            </td>
+                            <td className="px-3 py-2 text-ink-2">{f.responsable}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              );
+            })}
             {filas.length > 600 && <p className="px-5 py-3 text-[12px] text-muted">Mostrando 600 de {filas.length} filas. La descarga incluye todas.</p>}
           </div>
         )}

@@ -3,6 +3,7 @@ import { db } from "./supabase";
 import { calcular, metaPara, serie, type Lector, type Resultado } from "./kpi";
 import { ultimosMeses } from "./format";
 import type { Catalogo, Empresa, Indicador, Registro, RegistroValor } from "./types";
+import { unstable_cache } from "next/cache";
 
 const PAGINA = 1000;
 
@@ -18,7 +19,7 @@ async function todo<T>(consulta: (desde: number, hasta: number) => PromiseLike<{
   return out;
 }
 
-export const obtenerCatalogo = cache(async (): Promise<Catalogo> => {
+async function cargarCatalogo(): Promise<Catalogo> {
   const s = db();
   const [empresas, areas, indicadores, metas] = await Promise.all([
     s.from("empresas").select("*").eq("activo", true).order("orden"),
@@ -33,7 +34,10 @@ export const obtenerCatalogo = cache(async (): Promise<Catalogo> => {
     indicadores: indicadores.data!,
     metas: (metas.data ?? []).map((m) => ({ ...m, meta: Number(m.meta), tolerancia: Number(m.tolerancia) })),
   };
-});
+}
+
+const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v1"], { revalidate: 300, tags: ["catalogo-kpis"] });
+export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
 
 export interface Dataset {
   registros: Registro[];
@@ -53,23 +57,39 @@ function indexar(registros: Registro[], valores: RegistroValor[]): Dataset {
   };
 }
 
-/**
- * Datos para paneles y reportes. Por defecto excluye borradores
- * (solo lo enviado, observado o validado es visible para terceros).
- */
-export const obtenerDataset = cache(async (incluirBorradores = false): Promise<Dataset> => {
+async function cargarDataset(incluirBorradores: boolean, areaId?: number): Promise<{ registros: Registro[]; valores: RegistroValor[] }> {
   const s = db();
   const registros = await todo<Registro>((d, h) => {
     let q = s.from("registros").select("*").order("anio").order("mes").range(d, h);
     if (!incluirBorradores) q = q.neq("estado", "borrador");
+    if (areaId !== undefined) q = q.eq("area_id", areaId);
     return q;
   });
   const ids = new Set(registros.map((r) => r.id));
-  const valores = (
-    await todo<RegistroValor>((d, h) =>
-      s.from("registro_valores").select("registro_id, indicador_id, valores, evidencia, nota").range(d, h),
-    )
-  ).filter((v) => ids.has(v.registro_id));
+  const valores: RegistroValor[] = [];
+  const idsLista = [...ids];
+  for (let inicio = 0; inicio < idsLista.length; inicio += 100) {
+    const bloque = idsLista.slice(inicio, inicio + 100);
+    if (!bloque.length) break;
+    const filas = await todo<RegistroValor>((d, h) =>
+      s
+        .from("registro_valores")
+        .select("registro_id, indicador_id, valores, evidencia, nota")
+        .in("registro_id", bloque)
+        .range(d, h),
+    );
+    valores.push(...filas);
+  }
+  return { registros, valores };
+}
+
+/**
+ * Datos para paneles y reportes. Por defecto excluye borradores
+ * (solo lo enviado, observado o validado es visible para terceros).
+ */
+export const obtenerDataset = cache(async (incluirBorradores = false, areaId?: number): Promise<Dataset> => {
+  const consultor = unstable_cache(cargarDataset, ["dataset-kpis-v1"], { revalidate: 30, tags: ["datos-kpis"] });
+  const { registros, valores } = await consultor(incluirBorradores, areaId);
   return indexar(registros, valores);
 });
 

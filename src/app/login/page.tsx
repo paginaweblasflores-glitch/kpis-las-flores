@@ -35,14 +35,7 @@ export default async function LoginPage() {
 
         <LoginForm usuarios={lista} errorConexion={error} />
 
-        <div className="mt-7 flex items-center justify-center gap-5 border-t border-line-2 pt-5">
-          <Image src="/logos/las-flores-black.png" alt="Restaurante Las Flores" width={86} height={30} className="h-[26px] w-auto object-contain opacity-80" />
-          <span className="h-5 w-px bg-line" />
-          <Image src="/logos/umaru-color.png" alt="Hotel Umaru" width={40} height={32} className="h-[30px] w-auto object-contain opacity-90" />
-          <span className="h-5 w-px bg-line" />
-          <Image src="/logos/mamina-color.png" alt="Restobar Mamina" width={70} height={34} className="h-[28px] w-auto object-contain opacity-90" />
-        </div>
-        <p className="mt-4 text-center text-[12px] text-muted">Corporación Las Flores S.A.C. · Huamanga, Ayacucho © {anio}</p>
+        <p className="mt-7 border-t border-line-2 pt-5 text-center text-[12px] text-muted">Corporación Las Flores S.A.C. · Huamanga, Ayacucho © {anio}</p>
       </div>
     </main>
   );

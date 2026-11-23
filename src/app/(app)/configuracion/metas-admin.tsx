@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Target } from "lucide-react";
 import { Card, CardHeader, btnSm, cx, inputSmCls } from "@/components/ui";
+import { AreaIcon } from "@/components/iconos";
 import { guardarMeta } from "./actions";
 import type { Area, Indicador, Meta } from "@/lib/types";
 
@@ -53,36 +54,46 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
   const set = (id: number, p: Partial<Fila>) => setFilas((f) => ({ ...f, [id]: { ...f[id], ...p } }));
 
   return (
-    <Card>
-      <CardHeader
-        icon={<Target className="h-[18px] w-[18px]" />}
-        title="Metas y semáforos"
-        subtitle={editable ? "Verde: cumple · Amarillo: dentro de la tolerancia · Rojo: fuera de meta" : "Solo lectura"}
-      />
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-[13px]">
-          <thead>
-            <tr className="border-b border-line-2 text-left text-[11px] uppercase tracking-wider text-muted">
-              <th className="px-5 py-2.5 font-semibold">Área / indicador</th>
-              <th className="px-3 py-2.5 font-semibold">Se evalúa sobre</th>
-              <th className="px-3 py-2.5 font-semibold">Condición</th>
-              <th className="px-3 py-2.5 font-semibold">Meta</th>
-              <th className="px-3 py-2.5 font-semibold">Tolerancia</th>
-              <th className="px-3 py-2.5 font-semibold">Semáforo</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {areas.map((a) =>
-              indicadores
-                .filter((i) => i.area_id === a.id)
-                .map((i, k) => {
+    <div className="space-y-5">
+      <Card>
+        <CardHeader
+          icon={<Target className="h-[18px] w-[18px]" />}
+          title="Metas y semáforos"
+          subtitle={editable ? "Verde: cumple · Amarillo: dentro de la tolerancia · Rojo: fuera de meta" : "Solo lectura"}
+        />
+      </Card>
+
+      {areas.map((a) => {
+        const indicadoresArea = indicadores.filter((i) => i.area_id === a.id);
+        if (!indicadoresArea.length) return null;
+
+        return (
+          <Card key={a.id} className="overflow-hidden">
+            <CardHeader
+              icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
+              title={a.nombre}
+              subtitle={`${indicadoresArea.length} indicador${indicadoresArea.length === 1 ? "" : "es"}`}
+            />
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[860px] text-[13px]">
+                <thead>
+                  <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                    <th className="px-5 py-2.5 font-semibold">Indicador</th>
+                    <th className="px-3 py-2.5 font-semibold">Se evalúa sobre</th>
+                    <th className="px-3 py-2.5 font-semibold">Condición</th>
+                    <th className="px-3 py-2.5 font-semibold">Meta</th>
+                    <th className="px-3 py-2.5 font-semibold">Tolerancia</th>
+                    <th className="px-3 py-2.5 font-semibold">Semáforo</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {indicadoresArea.map((i) => {
                   const f = filas[i.id];
                   return (
-                    <tr key={i.id} className={cx("border-b border-line-2", k === 0 && "border-t-2 border-t-line")}>
+                    <tr key={i.id} className="border-b border-line-2 last:border-0">
                       <td className="px-5 py-2">
                         <p className="font-semibold text-ink">{i.nombre}</p>
-                        <p className="text-[12.5px] text-muted">{a.nombre}</p>
                       </td>
                       <td className="px-3 py-2 text-[12px] text-ink-2">
                         {i.calculo === "saldo" ? "% de resolución" : i.calculo === "ratio" ? "% de cumplimiento" : i.calculo === "rating" ? "Calificación" : "Valor del mes"}
@@ -119,11 +130,13 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
                       </td>
                     </tr>
                   );
-                }),
-            )}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        );
+      })}
+    </div>
   );
 }
