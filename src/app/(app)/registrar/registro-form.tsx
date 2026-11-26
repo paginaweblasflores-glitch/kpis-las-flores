@@ -2,11 +2,12 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, Link2, Lock, MessageSquareWarning, Plus, Save, Send, UserCheck, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, Lock, MessageSquareWarning, Save, Send, UserCheck } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
+import { esPdfDeArea, nombreEvidencia } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
-import { guardarRegistro, guardarResponsable } from "./actions";
+import { guardarRegistro, guardarResponsable, subirEvidencia } from "./actions";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
 
 /** codigo → "anio-mes" → valores */
@@ -14,13 +15,9 @@ export type Historico = Record<string, Record<string, Valores>>;
 
 interface BloqueForm {
   valores: Record<string, string>;
-  evidencias: string[];
+  evidencia: string;
   nota: string;
 }
-
-/** Varios enlaces de evidencia se guardan separados por salto de línea. */
-const partir = (s: string) => s.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-const unir = (l: string[]) => l.map((x) => x.trim()).filter(Boolean).join("\n");
 
 type Avance = "completo" | "parcial" | "vacio";
 
@@ -56,13 +53,14 @@ export function RegistroForm(props: {
   const [respMsg, setRespMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [guardandoResp, startResp] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [subiendo, setSubiendo] = useState<Record<number, boolean>>({});
   const [bloques, setBloques] = useState<Record<number, BloqueForm>>(() => {
     const o: Record<number, BloqueForm> = {};
     for (const ind of props.indicadores) {
       const ini = props.iniciales[ind.id];
       o[ind.id] = {
         valores: Object.fromEntries(ind.campos.map((c) => [c.key, aTexto(ini?.valores?.[c.key])])),
-        evidencias: partir(ini?.evidencia ?? "").length ? partir(ini?.evidencia ?? "") : [""],
+        evidencia: ini?.evidencia && esPdfDeArea(ini.evidencia, props.areaId) ? ini.evidencia : "",
         nota: ini?.nota ?? "",
       };
     }
@@ -90,7 +88,7 @@ export function RegistroForm(props: {
   const avance = (ind: Indicador): { estado: Avance; faltan: number } => {
     const req = ind.campos.filter((c) => !c.opcional);
     const llenos = req.filter((c) => valoresNum[ind.id][c.key] !== null).length;
-    const ev = bloques[ind.id].evidencias.some((x) => x.trim()) ? 1 : 0;
+    const ev = bloques[ind.id].evidencia ? 1 : 0;
     const total = req.length + 1;
     const hechos = llenos + ev;
     if (hechos === total) return { estado: "completo", faltan: 0 };
@@ -100,9 +98,29 @@ export function RegistroForm(props: {
   const avances = props.indicadores.map(avance);
   const completos = avances.filter((a) => a.estado === "completo").length;
 
-  const setEvidencias = (id: number, f: (l: string[]) => string[]) => {
+  const cargarEvidencia = (id: number, archivo: File | undefined) => {
+    if (!archivo) return;
     setMsg(null);
-    setBloques((b) => ({ ...b, [id]: { ...b[id], evidencias: f(b[id].evidencias) } }));
+    const formData = new FormData();
+    formData.set("areaId", String(props.areaId));
+    formData.set("archivo", archivo);
+    setSubiendo((estado) => ({ ...estado, [id]: true }));
+    start(async () => {
+      try {
+        const resultado = await subirEvidencia(formData);
+        if (!resultado.ok || !resultado.ruta) {
+          setMsg({ ok: false, texto: resultado.error ?? "No se pudo cargar el PDF." });
+          return;
+        }
+        const ruta = resultado.ruta;
+        setBloques((estado) => ({ ...estado, [id]: { ...estado[id], evidencia: ruta } }));
+        setMsg({ ok: true, texto: "PDF cargado correctamente." });
+      } catch (error) {
+        setMsg({ ok: false, texto: error instanceof Error ? error.message : "No se pudo cargar el PDF." });
+      } finally {
+        setSubiendo((estado) => ({ ...estado, [id]: false }));
+      }
+    });
   };
 
   const normal = (x: string) => x.trim().replace(/\s+/g, " ");
@@ -134,6 +152,7 @@ export function RegistroForm(props: {
       )
         return;
     }
+    if (Object.values(subiendo).some(Boolean)) return;
     setAccion(enviarAValidacion ? "enviar" : "guardar");
     start(async () => {
       const r = await guardarRegistro({
@@ -144,7 +163,7 @@ export function RegistroForm(props: {
         responsable,
         enviar: enviarAValidacion,
         bloques: Object.fromEntries(
-          props.indicadores.map((i) => [i.id, { valores: valoresNum[i.id], evidencia: unir(bloques[i.id].evidencias), nota: bloques[i.id].nota }]),
+          props.indicadores.map((i) => [i.id, { valores: valoresNum[i.id], evidencia: bloques[i.id].evidencia, nota: bloques[i.id].nota }]),
         ),
       });
       setMsg({ ok: r.ok, texto: r.ok ? r.mensaje! : r.error! });
@@ -158,10 +177,10 @@ export function RegistroForm(props: {
 
   const acciones = (fila = false) => !bloqueado && (
     <div className={fila ? "grid grid-cols-2 gap-2" : "flex flex-col gap-2"}>
-      <button type="button" onClick={() => enviar(true)} disabled={pendiente} className={cx(btn.primary, "w-full")}>
+      <button type="button" onClick={() => enviar(true)} disabled={pendiente || Object.values(subiendo).some(Boolean)} className={cx(btn.primary, "w-full")}>
         <Send className="h-4 w-4" /> {accion === "enviar" ? "Enviando…" : fila ? "Enviar" : "Enviar a validación"}
       </button>
-      <button type="button" onClick={() => enviar(false)} disabled={pendiente} className={cx(btn.secondary, "w-full")}>
+      <button type="button" onClick={() => enviar(false)} disabled={pendiente || Object.values(subiendo).some(Boolean)} className={cx(btn.secondary, "w-full")}>
         <Save className="h-4 w-4" /> {accion === "guardar" ? "Guardando…" : fila ? "Borrador" : "Guardar borrador"}
       </button>
     </div>
@@ -325,42 +344,28 @@ export function RegistroForm(props: {
 
                   <div className="grid grid-cols-1 gap-4 border-t border-dashed border-line pt-4 sm:grid-cols-2">
                     <div>
-                      <label htmlFor={`${ind.id}-ev-0`} className={labelCls}>
-                        Evidencia u origen del dato <span className="text-bad">*</span>
+                      <label htmlFor={`${ind.id}-ev`} className={labelCls}>
+                        Documento de evidencia (PDF) <span className="text-bad">*</span>
                       </label>
-                      <div className="space-y-2">
-                        {bloques[ind.id].evidencias.map((ev, k, lista) => (
-                          <div key={k} className="flex gap-2">
-                            <div className="relative min-w-0 flex-1">
-                              <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
-                              <input
-                                id={`${ind.id}-ev-${k}`}
-                                value={ev}
-                                onChange={(e) => setEvidencias(ind.id, (l) => l.map((x, j) => (j === k ? e.target.value : x)))}
-                                disabled={bloqueado}
-                                placeholder="Enlace de Drive, CRM, POS…"
-                                aria-label={`Enlace ${k + 1}`}
-                                className={cx(inputCls, "pl-10")}
-                              />
-                            </div>
-                            {!bloqueado && lista.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => setEvidencias(ind.id, (l) => l.filter((_, j) => j !== k))}
-                                aria-label={`Quitar enlace ${k + 1}`}
-                                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                        {!bloqueado && bloques[ind.id].evidencias.length < 10 && (
-                          <button type="button" onClick={() => setEvidencias(ind.id, (l) => [...l, ""])} className={btnSm.ghost}>
-                            <Plus className="h-4 w-4" /> Agregar enlace
-                          </button>
-                        )}
-                      </div>
+                      <input
+                        id={`${ind.id}-ev`}
+                        type="file"
+                        accept=".pdf,application/pdf"
+                        disabled={bloqueado || pendiente || subiendo[ind.id]}
+                        onChange={(e) => {
+                          cargarEvidencia(ind.id, e.currentTarget.files?.[0]);
+                          e.currentTarget.value = "";
+                        }}
+                        aria-label={`Cargar evidencia PDF para ${ind.nombre}`}
+                        className={cx(inputCls, "h-auto cursor-pointer py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand")}
+                      />
+                      <p className="mt-1 text-[12px] text-muted">Solo PDF, máximo 20 MB. Se conserva el contenido del documento.</p>
+                      {bloques[ind.id].evidencia && (
+                        <p className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ok">
+                          <CheckCircle2 className="h-4 w-4" />
+                          {subiendo[ind.id] ? "Cargando…" : nombreEvidencia(bloques[ind.id].evidencia)}
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label htmlFor={`${ind.id}-nota`} className={labelCls}>

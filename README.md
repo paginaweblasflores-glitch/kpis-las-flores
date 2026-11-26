@@ -15,6 +15,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/02b_usuarios.sql`: usuarios y contraseñas. **No está en el repositorio.** Créalo copiando `database/02b_usuarios.ejemplo.sql` y reemplaza cada `CAMBIAR_CONTRASENA` por la contraseña real
    - `database/03_datos_demo.sql`: *(opcional)* datos de ejemplo de enero a octubre de 2026
    - `database/05_responsable.sql`: responsable designado por área (si ya tenías la base creada antes de este cambio)
+   - `database/07_evidencias.sql`: bucket privado para cargar evidencias PDF
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
@@ -31,6 +32,20 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    npm run dev
    ```
    Abre http://localhost:3000
+
+## Evidencias PDF
+
+Cada indicador permite cargar un solo archivo PDF de hasta 20 MB. Otros formatos y enlaces externos no se aceptan como evidencia nueva. Si ya hay registros con enlaces antiguos, estos siguen visibles en sus reportes, pero al volver a enviar los datos se debe cargar el PDF.
+
+El bucket privado `evidencias` se crea con `database/07_evidencias.sql`; ejecútalo en Supabase antes de habilitar cargas.
+
+Para reducir el tamaño sin recomprimir imágenes ni modificar el contenido, instala [qpdf](https://qpdf.sourceforge.io/) y ejecuta:
+
+```powershell
+npm run comprimir:pdf -- "C:\ruta\documento.pdf"
+```
+
+El comando genera `documento-optimizado.pdf` solo si queda más pequeño. La compresión es sin pérdida; el original no se modifica. qpdf reescribe la estructura del PDF, por lo que las firmas digitales existentes pueden dejar de ser válidas.
 
 ## Usuarios y roles
 
