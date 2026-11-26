@@ -14,3 +14,29 @@ export function nombreEvidencia(ruta: string) {
     return nombre;
   }
 }
+
+/** Máximo de evidencias (PDF + enlaces) por bloque. */
+export const MAX_EVIDENCIAS = 10;
+
+/** La evidencia se guarda como texto: una entrada por línea (rutas de PDF o enlaces). */
+export function partirEvidencias(texto: string | null | undefined) {
+  return (texto ?? "")
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+export function unirEvidencias(lista: string[]) {
+  return lista.map((x) => x.trim()).filter(Boolean).join("\n");
+}
+
+export const esPdfEvidencia = (x: string) => x.startsWith(EVIDENCIAS_PREFIX);
+
+export function esEnlaceValido(x: string) {
+  return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(x) && x.length <= 600;
+}
+
+/** Una entrada vale si es un PDF cargado para el área o un enlace http(s). */
+export function esEvidenciaValida(x: string, areaId: number) {
+  return esPdfEvidencia(x) ? esPdfDeArea(x, areaId) : esEnlaceValido(x);
+}

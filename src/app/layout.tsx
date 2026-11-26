@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Onest } from "next/font/google";
+import { Suspense } from "react";
 import "./globals.css";
+import { BarraCarga } from "@/components/barra-carga";
 
 const onest = Onest({
   variable: "--font-onest",
@@ -28,6 +30,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="es" className={`${onest.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full font-sans">
         <div hidden dangerouslySetInnerHTML={{ __html: `<!--${CONTRATO}-->` }} />
+        <Suspense fallback={null}>
+          <BarraCarga />
+        </Suspense>
         {children}
       </body>
     </html>

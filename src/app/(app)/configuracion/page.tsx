@@ -5,7 +5,7 @@ import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { param, type SearchParams } from "@/lib/periodo";
 import { fmtFecha, periodoLabel } from "@/lib/format";
-import { ROL_LABEL, gestionaMetas, gestionaUsuarios, veHistorial } from "@/lib/permisos";
+import { gestionaMetas, gestionaUsuarios, veHistorial, veTodo } from "@/lib/permisos";
 import { Card, PageHeader, cx } from "@/components/ui";
 import { UsuariosAdmin } from "./usuarios-admin";
 import { MetasAdmin } from "./metas-admin";
@@ -31,7 +31,8 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
     // "responsable" existe tras ejecutar database/05_responsable.sql
     const conResp = await db().from("usuarios").select(`${campos}, responsable`).order("usuario");
     const res = conResp.error ? await db().from("usuarios").select(campos).order("usuario") : conResp;
-    usuarios = (res.data ?? []) as Usuario[];
+    // La fecha se formatea en el servidor para que el navegador muestre exactamente el mismo texto
+    usuarios = ((res.data ?? []) as Usuario[]).map((x) => ({ ...x, ultimo_acceso: x.ultimo_acceso ? fmtFecha(x.ultimo_acceso, true) : null }));
   }
 
   let historial: { id: number; accion: string; creado_en: string; usuario: string; detalle: Record<string, unknown> | null; ref: string }[] = [];
@@ -54,7 +55,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
     }));
   }
 
-  const areasMetas = u.rol === "gerencia"
+  const areasMetas = veTodo(u)
     ? cat.areas
     : u.area_id
       ? cat.areas.filter((a) => a.id === u.area_id)
@@ -64,7 +65,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
 
   return (
     <div className="mx-auto max-w-[1180px]">
-      <PageHeader title="Configuración" subtitle={`${u.nombre} · ${ROL_LABEL[u.rol]}`} />
+      <PageHeader title="Configuración" />
 
       <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1 shadow-card sm:inline-flex">
         {tabs.map((t) => (

@@ -4,8 +4,8 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Users, X } from "lucide-react";
 import { Card, CardHeader, btn, cx, inputCls } from "@/components/ui";
-import { fmtFecha } from "@/lib/format";
 import { ROL_LABEL } from "@/lib/permisos";
+import { Desplegable } from "@/components/desplegable";
 import { guardarUsuario, type DatosUsuario } from "./actions";
 import type { Area, Rol, Usuario } from "@/lib/types";
 
@@ -73,7 +73,7 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                   <td className="px-3 py-2.5 text-ink-2">{ROL_LABEL[u.rol]}</td>
                   <td className="px-3 py-2.5 text-ink-2">{areas.find((a) => a.id === u.area_id)?.nombre ?? "Todas"}</td>
                   <td className="px-3 py-2.5 text-ink-2">{u.responsable ?? <span className="text-muted">—</span>}</td>
-                  <td className="px-3 py-2.5 text-ink-2">{fmtFecha(u.ultimo_acceso, true)}</td>
+                  <td className="px-3 py-2.5 text-ink-2">{u.ultimo_acceso ?? "—"}</td>
                   <td className="px-3 py-2.5">
                     <span className={cx("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", u.activo ? "bg-ok-50 text-ok" : "bg-line-2 text-muted")}>
                       {u.activo ? "Activo" : "Inactivo"}
@@ -130,24 +130,22 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                 <input className={inputCls} value={form.cargo} onChange={(e) => setForm({ ...form, cargo: e.target.value })} />
               </Campo>
               <Campo label="Rol">
-                <select className={inputCls} value={form.rol} onChange={(e) => setForm({ ...form, rol: e.target.value as Rol })} disabled={form.id === miId}>
-                  {(Object.keys(ROL_LABEL) as Rol[]).map((r) => (
-                    <option key={r} value={r}>
-                      {ROL_LABEL[r]}
-                    </option>
-                  ))}
-                </select>
+                <Desplegable
+                  ariaLabel="Rol"
+                  value={form.rol}
+                  onChange={(v) => setForm({ ...form, rol: v as Rol })}
+                  disabled={form.id === miId}
+                  opciones={(Object.keys(ROL_LABEL) as Rol[]).map((r) => ({ value: r, label: ROL_LABEL[r] }))}
+                />
               </Campo>
               {form.rol !== "gerencia" && (
                 <Campo label="Área">
-                  <select className={inputCls} value={form.area_id ?? ""} onChange={(e) => setForm({ ...form, area_id: e.target.value ? Number(e.target.value) : null })}>
-                    <option value="">Selecciona…</option>
-                    {areas.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.nombre}
-                      </option>
-                    ))}
-                  </select>
+                  <Desplegable
+                    ariaLabel="Área"
+                    value={form.area_id ? String(form.area_id) : ""}
+                    onChange={(v) => setForm({ ...form, area_id: v ? Number(v) : null })}
+                    opciones={areas.map((a) => ({ value: String(a.id), label: a.nombre }))}
+                  />
                 </Campo>
               )}
               <Campo label={form.id ? "Nueva contraseña (dejar vacío para no cambiar)" : "Contraseña"}>

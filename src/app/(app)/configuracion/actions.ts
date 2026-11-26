@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { gestionaMetas, gestionaUsuarios } from "@/lib/permisos";
@@ -102,6 +102,7 @@ export async function guardarMeta(d: DatosMeta): Promise<Respuesta> {
   const { error } = actual ? await s.from("metas").update(fila).eq("id", actual.id) : await s.from("metas").insert(fila);
   if (error) return { ok: false, error: "No se pudo guardar la meta." };
   await s.from("auditoria").insert({ usuario_id: u.id, accion: "meta", detalle: { ...fila, aprobado_por: undefined } });
+  updateTag("catalogo-kpis"); // las metas viven en el catálogo cacheado
   revalidatePath("/", "layout");
   return { ok: true, mensaje: d.activo ? "Meta aprobada y semáforo activo." : "Meta guardada (semáforo inactivo)." };
 }

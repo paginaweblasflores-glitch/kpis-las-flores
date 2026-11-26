@@ -1,12 +1,12 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
 import { camposFaltantes } from "@/lib/kpi";
-import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, esPdfDeArea } from "@/lib/evidencia";
+import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Valores } from "@/lib/types";
 
 export interface BloqueEntrada {
@@ -114,11 +114,11 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     if (ind.calculo === "rating" && typeof v.total === "number" && typeof v.posicion === "number" && v.posicion > v.total) {
       errores.push(`${ind.nombre}: la posición no puede ser mayor que el total de locales.`);
     }
-    const evidencia = (b.evidencia ?? "").trim();
-    if (evidencia && !esPdfDeArea(evidencia, areaId)) {
-      errores.push(`${ind.nombre}: la evidencia debe ser un PDF cargado para esta área.`);
-    }
-    limpios[ind.id] = { valores: v, evidencia, nota: (b.nota ?? "").trim().slice(0, 600) };
+    const entradas = partirEvidencias(b.evidencia);
+    if (entradas.length > MAX_EVIDENCIAS) errores.push(`${ind.nombre}: máximo ${MAX_EVIDENCIAS} evidencias.`);
+    const invalidas = entradas.filter((x) => !esEvidenciaValida(x, areaId));
+    if (invalidas.length) errores.push(`${ind.nombre}: cada evidencia debe ser un PDF cargado o un enlace que empiece con https://.`);
+    limpios[ind.id] = { valores: v, evidencia: entradas.slice(0, MAX_EVIDENCIAS).join("\n"), nota: (b.nota ?? "").trim().slice(0, 600) };
   }
 
   const responsable = (entrada.responsable ?? "").trim().slice(0, 120);
@@ -127,7 +127,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     for (const ind of inds) {
       const b = limpios[ind.id];
       const tieneDatos = ind.campos.some((c) => typeof b.valores[c.key] === "number");
-      if (tieneDatos && !b.evidencia) errores.push(`${ind.nombre}: carga la evidencia en formato PDF.`);
+      if (tieneDatos && !b.evidencia) errores.push(`${ind.nombre}: agrega al menos una evidencia (PDF o enlace).`);
     }
     const algunDato = inds.some((ind) => ind.campos.some((c) => typeof limpios[ind.id].valores[c.key] === "number"));
     if (!algunDato) errores.push("No hay datos para enviar.");
@@ -144,10 +144,13 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     .eq("mes", mes)
     .maybeSingle();
 
-  if (existente?.estado === "validado") {
+  if (existente && (existente.estado === "validado" || existente.estado === "enviado")) {
     return {
       ok: false,
-      error: "Este mes ya fue validado. Las cifras aprobadas no se pueden modificar.",
+      error:
+        existente.estado === "validado"
+          ? "Este mes ya fue validado. Las cifras aprobadas no se pueden modificar."
+          : "Este mes ya fue enviado y está en revisión de Administración.",
     };
   }
 
@@ -158,14 +161,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     anteriores = data ?? [];
   }
 
-  const nuevoEstado =
-    entrada.enviar
-      ? "enviado"
-      : existente?.estado === "observado"
-        ? "observado"
-        : existente?.estado === "enviado"
-          ? "enviado"
-          : "borrador";
+  const nuevoEstado = entrada.enviar ? "enviado" : existente?.estado === "observado" ? "observado" : "borrador";
   const cabecera = {
     empresa_id: empresaId,
     area_id: areaId,
@@ -222,7 +218,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
   });
 
   revalidatePath("/", "layout");
-  revalidateTag("datos-kpis", "max");
+  updateTag("datos-kpis");
   return {
     ok: true,
     mensaje: entrada.enviar ? "Reporte enviado a validación de Administración." : "Borrador guardado correctamente.",

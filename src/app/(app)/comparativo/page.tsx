@@ -39,7 +39,6 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
     <div className="mx-auto max-w-[1400px]">
       <PageHeader
         title="Comparativo corporativo"
-        subtitle="Las tres empresas lado a lado; los valores no se suman."
       >
         <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
         <SelectorUrl

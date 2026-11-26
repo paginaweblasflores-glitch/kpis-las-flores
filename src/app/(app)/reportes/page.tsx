@@ -1,4 +1,4 @@
-import { FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Lock } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { crearLector, obtenerCatalogo, obtenerDataset } from "@/lib/data";
 import { param, aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
@@ -26,9 +26,12 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
   const fAnio = Number(param(sp, "anio") ?? def.anio);
   const fMes = param(sp, "mes") ?? String(def.mes); // "" = todos los meses
   const fEstado = (param(sp, "estado") ?? "") as EstadoRegistro | "";
-  const fResp = param(sp, "responsable") ?? "";
-
-  const responsables = [...new Set(ds.registros.map((r) => r.responsable).filter(Boolean) as string[])].sort();
+  // Solo responsables de las áreas que el usuario puede ver (un área no ve nombres de otras áreas)
+  const responsables = [
+    ...new Set(ds.registros.filter((r) => areasPermitidas.some((a) => a.id === r.area_id)).map((r) => r.responsable).filter(Boolean) as string[]),
+  ].sort();
+  const pedido = param(sp, "responsable") ?? "";
+  const fResp = responsables.includes(pedido) ? pedido : "";
   const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
 
   const regs = ds.registros
@@ -104,6 +107,14 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
               opciones={[{ value: "", label: "Todas las áreas" }, ...cat.areas.map((a) => ({ value: a.slug, label: a.nombre }))]}
             />
           )}
+          {!veTodo(u) && areasPermitidas[0] && (
+            // Las áreas solo ven sus propios datos: el área queda fija
+            <div className="flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-tint px-3.5 text-[14px] font-medium text-ink-2" title="Solo puedes ver los datos de tu área">
+              <AreaIcon icono={areasPermitidas[0].icono} className="h-4 w-4 text-brand" />
+              {areasPermitidas[0].nombre}
+              <Lock className="ml-auto h-3.5 w-3.5 text-muted" />
+            </div>
+          )}
           <SelectorUrl
             nombre="responsable"
             valor={fResp}
@@ -127,7 +138,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
             opciones={[
               { value: "", label: "Todos los estados" },
               { value: "validado", label: "Validados" },
-              { value: "enviado", label: "Enviados" },
+              { value: "enviado", label: "En revisión" },
               { value: "observado", label: "Observados" },
             ]}
           />
@@ -145,7 +156,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
           <Exportar filas={filas} titulo={titulo} usuario={u.nombre} />
         </div>
         {filas.length === 0 ? (
-          <Vacio icon={<FileSpreadsheet className="h-5 w-5" />} titulo="Sin datos" texto="No hay registros con los filtros seleccionados." />
+          <Vacio icon={<FileSpreadsheet className="h-5 w-5" />} titulo="Sin datos" />
         ) : (
           <div>
             {areasPermitidas.map((a) => {
@@ -202,7 +213,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
                 </section>
               );
             })}
-            {filas.length > 600 && <p className="px-5 py-3 text-[12px] text-muted">Mostrando 600 de {filas.length} filas. La descarga incluye todas.</p>}
+            {filas.length > 600 && <p className="px-5 py-3 text-[12px] text-muted">600 de {filas.length} filas · la descarga incluye todas</p>}
           </div>
         )}
       </Card>

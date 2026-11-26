@@ -16,8 +16,8 @@ export const ROL_LABEL: Record<Rol, string> = {
   area: "Responsable de área",
 };
 
-/** Solo Gerencia puede visualizar todas las áreas y comparar indicadores corporativos. */
-export const veTodo = (u: UsuarioSesion) => u.rol === "gerencia";
+/** Gerencia y Administración (que valida los cierres de todas las áreas) visualizan todas las áreas. */
+export const veTodo = (u: UsuarioSesion) => u.rol === "gerencia" || u.rol === "administracion";
 
 /** Solo se registran datos del área propia. Gerencia no registra. */
 export const puedeRegistrar = (u: UsuarioSesion, areaId?: number) =>

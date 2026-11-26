@@ -26,6 +26,7 @@ export function KpiCard({
   href,
   compacto,
   etiqueta,
+  sinTitulo,
 }: {
   indicador: Indicador;
   resultado: Resultado;
@@ -34,6 +35,8 @@ export function KpiCard({
   href?: string;
   compacto?: boolean;
   etiqueta?: string;
+  /** Oculta el nombre cuando la tarjeta ya está bajo un encabezado con el mismo nombre */
+  sinTitulo?: boolean;
 }) {
   const r = resultado;
   const sinValor = r.principal === null;
@@ -41,7 +44,7 @@ export function KpiCard({
     <div className={cx("flex h-full flex-col rounded-2xl border border-line bg-card p-4 shadow-card transition", href && "hover:border-brand-200 hover:shadow-md")}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14.5px] font-semibold leading-snug text-ink">{indicador.nombre}</h3>
+          {!sinTitulo && <h3 className="text-[14.5px] font-semibold leading-snug text-ink">{indicador.nombre}</h3>}
           {etiqueta && <p className="text-[12.5px] text-muted">{etiqueta}</p>}
         </div>
         <SemaforoBadge s={r.semaforo} />

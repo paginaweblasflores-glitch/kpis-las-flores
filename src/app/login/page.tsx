@@ -19,23 +19,20 @@ export default async function LoginPage() {
   const anio = new Date().getFullYear();
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-side px-4 py-10">
+    <main className="relative flex h-dvh items-center justify-center overflow-hidden bg-side px-4 py-4">
       {/* Fondo corporativo */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_45%,rgb(46_94_78/0.5),transparent_70%)]" />
-      <div className="pointer-events-none absolute inset-3 rounded-[28px] border border-gold/30 sm:inset-5" />
-      <div className="pointer-events-none absolute inset-5 rounded-[24px] border border-gold/15 sm:inset-7" />
 
-      <div className="relative w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white px-8 pb-7 pt-9 shadow-[0_30px_80px_-20px_rgb(8_18_15/0.7)]">
+      <div className="relative max-h-full w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white px-8 pb-6 pt-8 shadow-[0_30px_80px_-20px_rgb(8_18_15/0.7)] [@media(max-height:640px)]:pb-5 [@media(max-height:640px)]:pt-6">
         <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gold" />
         <div className="flex flex-col items-center text-center">
-          <Image src="/logos/corporacion.png" alt="Corporación Las Flores" width={92} height={92} priority className="h-[92px] w-[92px] object-contain" />
-          <h1 className="mt-4 text-[26px] font-bold tracking-[-0.02em] text-ink">KPIs Las Flores</h1>
-          <p className="mt-1 text-[13.5px] text-ink-2">Sistema de reporte mensual · Corporación Las Flores</p>
+          <Image src="/logos/corporacion.png" alt="Corporación Las Flores" width={92} height={92} priority className="h-20 w-20 object-contain [@media(max-height:640px)]:h-14 [@media(max-height:640px)]:w-14" />
+          <h1 className="mt-3 text-[26px] font-bold tracking-[-0.02em] text-ink [@media(max-height:640px)]:mt-2 [@media(max-height:640px)]:text-[22px]">KPIs Las Flores</h1>
         </div>
 
         <LoginForm usuarios={lista} errorConexion={error} />
 
-        <p className="mt-7 border-t border-line-2 pt-5 text-center text-[12px] text-muted">Corporación Las Flores S.A.C. · Huamanga, Ayacucho © {anio}</p>
+        <p className="mt-6 border-t border-line-2 pt-4 text-center text-[12px] text-muted [@media(max-height:640px)]:mt-4 [@media(max-height:640px)]:pt-3">Corporación Las Flores S.A.C. · Huamanga, Ayacucho © {anio}</p>
       </div>
     </main>
   );

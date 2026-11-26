@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { puedeValidar } from "@/lib/permisos";
@@ -42,6 +42,6 @@ export async function decidirRegistro(registroId: string, decision: DecisionVali
   });
 
   revalidatePath("/", "layout");
-  revalidateTag("datos-kpis", "max");
+  updateTag("datos-kpis");
   return { ok: true };
 }

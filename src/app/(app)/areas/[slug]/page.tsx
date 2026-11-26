@@ -29,7 +29,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const cat = await obtenerCatalogo();
   const area = cat.areas.find((a) => a.slug === slug);
   if (!area) notFound();
-  const [empresaSel, ds] = await Promise.all([empresaSeleccionada(), obtenerDataset(false, area.id)]);
+  const [empresaSel, ds] = await Promise.all([empresaSeleccionada(), obtenerDataset()]);
   if (!puedeVerArea(u, area.id)) redirect("/");
 
   const global = empresaSel === "global";
@@ -79,7 +79,6 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-[16.5px] font-bold text-ink">{ind.nombre}</h2>
-                <p className="text-[12.5px] text-muted">{ind.dato}</p>
               </div>
             </div>
 
@@ -153,7 +152,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
       <>
         <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)]">
           <div className="p-4">
-            <KpiCard indicador={ind} resultado={x.resultado} />
+            <KpiCard indicador={ind} resultado={x.resultado} sinTitulo />
           </div>
           <div className="border-t border-line-2 p-4 lg:border-l lg:border-t-0">
             <GraficoTendencia

@@ -27,7 +27,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
     obtenerCatalogo(),
     empresaSeleccionada(),
     obtenerDataset(true, u.area_id ?? undefined),
-    obtenerDataset(false, u.area_id ?? undefined),
+    obtenerDataset(), // todas las áreas: «% sobre ventas» y «% sobre insumos» usan datos de Ventas y Logística
   ]);
   const area = cat.areas.find((a) => a.id === u.area_id)!;
   const empresa = cat.empresas.find((e) => e.slug === empresaSel) ?? null;
@@ -104,7 +104,8 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
     auditoria = (data ?? []).map((a) => ({ ...a, usuario: a.usuarios?.nombre ?? "—" }));
   }
 
-  const editable = !registro || registro.estado === "borrador" || registro.estado === "observado" || registro.estado === "enviado";
+  // Un reporte enviado queda bloqueado mientras Administración lo revisa; solo se edita si lo observan.
+  const editable = !registro || registro.estado === "borrador" || registro.estado === "observado";
 
   // Persona designada para llenar los datos del área (columna opcional: database/05_responsable.sql)
   const { data: cuenta, error: errCuenta } = await db().from("usuarios").select("responsable").eq("id", u.id).maybeSingle();

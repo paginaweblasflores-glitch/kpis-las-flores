@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 import { ArrowRight } from "lucide-react";
 import { cambiarEmpresa } from "../actions";
+import { iniciarCarga, terminarCarga } from "@/components/barra-carga";
 import { Card, EstadoBadge } from "@/components/ui";
 import type { EstadoRegistro } from "@/lib/types";
 
@@ -21,13 +22,12 @@ export function ElegirNegocio({
 }) {
   const [pendiente, start] = useTransition();
   const router = useRouter();
+  // Al elegir, esta pantalla se reemplaza por el formulario: ahí termina la carga
+  useEffect(() => () => void terminarCarga(), []);
 
   return (
     <Card className="p-6 sm:p-8">
       <h2 className="text-[20px] font-semibold text-ink">¿Para qué negocio vas a registrar?</h2>
-      <p className="mt-1 max-w-2xl text-[14px] text-ink-2">
-        Quedará como «Negocio activo» en el menú.
-      </p>
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {empresas.map((e) => (
           <button
@@ -35,6 +35,7 @@ export function ElegirNegocio({
             disabled={pendiente}
             onClick={() =>
               start(async () => {
+                iniciarCarga();
                 await cambiarEmpresa(e.slug);
                 router.refresh();
               })

@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   BarChart3,
-  Bell,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -24,6 +23,8 @@ import {
 import { cambiarEmpresa } from "@/app/(app)/actions";
 import { cerrarSesion } from "@/app/login/actions";
 import { AreaIcon } from "./iconos";
+import { AvisosCampana } from "./avisos-campana";
+import { iniciarCarga, terminarCarga } from "./barra-carga";
 import { iniciales } from "@/lib/format";
 import type { Area, Empresa } from "@/lib/types";
 
@@ -68,7 +69,7 @@ export function Sidebar(props: SidebarProps) {
           </button>
         </div>
 
-        <SelectorNegocio empresas={props.empresas} sel={props.empresaSel} />
+        <SelectorNegocio key={props.empresaSel} empresas={props.empresas} sel={props.empresaSel} />
 
         <nav className="scroll-fino mt-4 flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-4" aria-label="Principal">
           <Item href="/" icon={LayoutDashboard} label="Panel principal" exacto />
@@ -81,7 +82,7 @@ export function Sidebar(props: SidebarProps) {
         </nav>
 
         <div className="border-t border-white/10 px-2.5 pb-3 pt-2.5">
-          <Item href="/avisos" icon={Bell} label="Avisos" badge={props.avisos} />
+          <AvisosCampana claseItem={`${itemBase} ${itemOff}`} />
           <div className="mt-2 flex items-center gap-2.5 rounded-xl bg-side-2 px-2.5 py-2">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-side-3 text-[13px] font-bold text-white ring-1 ring-white/20">
               {iniciales(props.usuario.nombre)}
@@ -134,6 +135,10 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
   const actual = empresas.find((e) => e.slug === seleccionLocal) ?? null;
+  // Terminó de recargar con el nuevo negocio: se completa la barra de carga
+  useEffect(() => {
+    if (!pendiente) terminarCarga();
+  }, [pendiente]);
 
   useEffect(() => {
     const cerrar = (e: MouseEvent) => {
@@ -152,6 +157,7 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
     setAbierto(false);
     if (slug === seleccionLocal) return;
     setSeleccionLocal(slug);
+    iniciarCarga();
     start(async () => {
       await cambiarEmpresa(slug);
       router.refresh();

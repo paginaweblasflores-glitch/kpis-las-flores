@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, Lock, MessageSquareWarning, Save, Send, UserCheck } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, UserCheck, X } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
-import { esPdfDeArea, nombreEvidencia } from "@/lib/evidencia";
-import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
+import { MAX_EVIDENCIAS, esEvidenciaValida, esPdfEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
+import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { guardarRegistro, guardarResponsable, subirEvidencia } from "./actions";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
@@ -15,7 +15,8 @@ export type Historico = Record<string, Record<string, Valores>>;
 
 interface BloqueForm {
   valores: Record<string, string>;
-  evidencia: string;
+  /** PDF cargados (rutas del almacenamiento) y enlaces, en el orden en que se agregaron */
+  evidencias: string[];
   nota: string;
 }
 
@@ -60,7 +61,7 @@ export function RegistroForm(props: {
       const ini = props.iniciales[ind.id];
       o[ind.id] = {
         valores: Object.fromEntries(ind.campos.map((c) => [c.key, aTexto(ini?.valores?.[c.key])])),
-        evidencia: ini?.evidencia && esPdfDeArea(ini.evidencia, props.areaId) ? ini.evidencia : "",
+        evidencias: partirEvidencias(ini?.evidencia).filter((x) => esEvidenciaValida(x, props.areaId)),
         nota: ini?.nota ?? "",
       };
     }
@@ -88,7 +89,7 @@ export function RegistroForm(props: {
   const avance = (ind: Indicador): { estado: Avance; faltan: number } => {
     const req = ind.campos.filter((c) => !c.opcional);
     const llenos = req.filter((c) => valoresNum[ind.id][c.key] !== null).length;
-    const ev = bloques[ind.id].evidencia ? 1 : 0;
+    const ev = bloques[ind.id].evidencias.some((x) => esEvidenciaValida(x.trim(), props.areaId)) ? 1 : 0;
     const total = req.length + 1;
     const hechos = llenos + ev;
     if (hechos === total) return { estado: "completo", faltan: 0 };
@@ -98,29 +99,41 @@ export function RegistroForm(props: {
   const avances = props.indicadores.map(avance);
   const completos = avances.filter((a) => a.estado === "completo").length;
 
-  const cargarEvidencia = (id: number, archivo: File | undefined) => {
-    if (!archivo) return;
+  const [errorEv, setErrorEv] = useState<Record<number, string | null>>({});
+  const setEvidencias = (id: number, f: (l: string[]) => string[]) => {
     setMsg(null);
-    const formData = new FormData();
-    formData.set("areaId", String(props.areaId));
-    formData.set("archivo", archivo);
+    setBloques((b) => ({ ...b, [id]: { ...b[id], evidencias: f(b[id].evidencias) } }));
+  };
+
+  /** Sube uno o varios PDF, uno por uno, y los agrega a la lista del bloque. */
+  const cargarEvidencias = async (id: number, archivos: File[]) => {
+    if (!archivos.length) return;
+    setMsg(null);
+    setErrorEv((e) => ({ ...e, [id]: null }));
+    const libres = MAX_EVIDENCIAS - bloques[id].evidencias.length;
+    if (archivos.length > libres) {
+      setErrorEv((e) => ({ ...e, [id]: `Máximo ${MAX_EVIDENCIAS} evidencias por bloque.` }));
+      archivos = archivos.slice(0, Math.max(0, libres));
+    }
     setSubiendo((estado) => ({ ...estado, [id]: true }));
-    start(async () => {
-      try {
+    try {
+      for (const archivo of archivos) {
+        const formData = new FormData();
+        formData.set("areaId", String(props.areaId));
+        formData.set("archivo", archivo);
         const resultado = await subirEvidencia(formData);
         if (!resultado.ok || !resultado.ruta) {
-          setMsg({ ok: false, texto: resultado.error ?? "No se pudo cargar el PDF." });
-          return;
+          setErrorEv((e) => ({ ...e, [id]: `${archivo.name}: ${resultado.error ?? "no se pudo cargar."}` }));
+          continue;
         }
         const ruta = resultado.ruta;
-        setBloques((estado) => ({ ...estado, [id]: { ...estado[id], evidencia: ruta } }));
-        setMsg({ ok: true, texto: "PDF cargado correctamente." });
-      } catch (error) {
-        setMsg({ ok: false, texto: error instanceof Error ? error.message : "No se pudo cargar el PDF." });
-      } finally {
-        setSubiendo((estado) => ({ ...estado, [id]: false }));
+        setEvidencias(id, (l) => [...l, ruta]);
       }
-    });
+    } catch (error) {
+      setErrorEv((e) => ({ ...e, [id]: error instanceof Error ? error.message : "No se pudo cargar el PDF." }));
+    } finally {
+      setSubiendo((estado) => ({ ...estado, [id]: false }));
+    }
   };
 
   const normal = (x: string) => x.trim().replace(/\s+/g, " ");
@@ -163,7 +176,7 @@ export function RegistroForm(props: {
         responsable,
         enviar: enviarAValidacion,
         bloques: Object.fromEntries(
-          props.indicadores.map((i) => [i.id, { valores: valoresNum[i.id], evidencia: bloques[i.id].evidencia, nota: bloques[i.id].nota }]),
+          props.indicadores.map((i) => [i.id, { valores: valoresNum[i.id], evidencia: unirEvidencias(bloques[i.id].evidencias), nota: bloques[i.id].nota }]),
         ),
       });
       setMsg({ ok: r.ok, texto: r.ok ? r.mensaje! : r.error! });
@@ -196,9 +209,6 @@ export function RegistroForm(props: {
               <p className="text-[15px] font-semibold text-ink">Tu reporte</p>
               <EstadoBadge estado={props.estado ?? null} />
             </div>
-            <p className="mt-1 text-[13px] text-muted">
-              {props.empresa.nombre} · {periodoLabel(props.anio, props.mes)}
-            </p>
 
             <div className="mt-4">
               <div className="flex items-baseline justify-between text-[13px]">
@@ -277,7 +287,7 @@ export function RegistroForm(props: {
               </p>
             )}
             <div className="hidden lg:block">{acciones()}</div>
-            {!bloqueado && <p className="hidden text-[12.5px] leading-relaxed text-muted lg:block">Vacío = pendiente de reporte. Escribe 0 solo si el valor comprobado es cero.</p>}
+            {!bloqueado && <p className="hidden text-[12.5px] leading-relaxed text-muted lg:block">Vacío = pendiente · 0 = valor real cero</p>}
           </div>
         </div>
       </aside>
@@ -286,14 +296,14 @@ export function RegistroForm(props: {
       <div className="min-w-0 space-y-5">
         {props.estado === "observado" && props.observacion && (
           <Aviso tono="bad" icon={<MessageSquareWarning className="h-5 w-5" />} titulo="Administración observó este registro">
-            {props.observacion} Corrige los datos y vuelve a enviarlo.
+            {props.observacion}
           </Aviso>
         )}
         {bloqueado && (
           <Aviso tono="neutral" icon={<Lock className="h-5 w-5" />} titulo={props.estado === "validado" ? "Mes validado" : "En revisión"}>
             {props.estado === "validado"
-              ? "Administración validó este mes. Las cifras aprobadas no se pueden modificar."
-              : "Enviaste este reporte y Administración lo está revisando. Podrás editarlo si lo observan."}
+              ? "Cifras aprobadas, no se pueden modificar."
+              : "Bloqueado mientras Administración lo revisa."}
           </Aviso>
         )}
         {msg && (
@@ -343,29 +353,72 @@ export function RegistroForm(props: {
                   ))}
 
                   <div className="grid grid-cols-1 gap-4 border-t border-dashed border-line pt-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor={`${ind.id}-ev`} className={labelCls}>
-                        Documento de evidencia (PDF) <span className="text-bad">*</span>
-                      </label>
-                      <input
-                        id={`${ind.id}-ev`}
-                        type="file"
-                        accept=".pdf,application/pdf"
-                        disabled={bloqueado || pendiente || subiendo[ind.id]}
-                        onChange={(e) => {
-                          cargarEvidencia(ind.id, e.currentTarget.files?.[0]);
-                          e.currentTarget.value = "";
-                        }}
-                        aria-label={`Cargar evidencia PDF para ${ind.nombre}`}
-                        className={cx(inputCls, "h-auto cursor-pointer py-2 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:font-semibold file:text-brand")}
-                      />
-                      <p className="mt-1 text-[12px] text-muted">Solo PDF, máximo 20 MB. Se conserva el contenido del documento.</p>
-                      {bloques[ind.id].evidencia && (
-                        <p className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-ok">
-                          <CheckCircle2 className="h-4 w-4" />
-                          {subiendo[ind.id] ? "Cargando…" : nombreEvidencia(bloques[ind.id].evidencia)}
-                        </p>
+                    <div className="sm:col-span-2">
+                      <p className={labelCls}>
+                        Evidencia <span className="text-bad">*</span>
+                        <span className="ml-1 font-normal text-muted">(PDF o enlace)</span>
+                      </p>
+                      {bloques[ind.id].evidencias.length > 0 && (
+                        <ul className="mb-2 space-y-2">
+                          {bloques[ind.id].evidencias.map((ev, k) => (
+                            <li key={k} className="flex items-center gap-2">
+                              {esPdfEvidencia(ev) ? (
+                                <span className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3.5 text-[14px]">
+                                  <FileText className="h-4 w-4 shrink-0 text-bad" />
+                                  <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
+                                  <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
+                                </span>
+                              ) : (
+                                <span className="relative min-w-0 flex-1">
+                                  <Link2 className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+                                  <input
+                                    value={ev}
+                                    onChange={(e) => setEvidencias(ind.id, (l) => l.map((x, j) => (j === k ? e.target.value : x)))}
+                                    disabled={bloqueado}
+                                    placeholder="https://… (Drive, CRM, POS)"
+                                    aria-label={`Enlace de evidencia ${k + 1}`}
+                                    className={cx(inputCls, "pl-10", ev.trim() && !esEvidenciaValida(ev.trim(), props.areaId) && "border-bad")}
+                                  />
+                                </span>
+                              )}
+                              {!bloqueado && (
+                                <button
+                                  type="button"
+                                  onClick={() => setEvidencias(ind.id, (l) => l.filter((_, j) => j !== k))}
+                                  aria-label={`Quitar evidencia ${k + 1}`}
+                                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
                       )}
+                      {!bloqueado && bloques[ind.id].evidencias.length < MAX_EVIDENCIAS && (
+                        <div className="flex flex-wrap gap-2">
+                          <label className={cx(btnSm.secondary, "cursor-pointer", (pendiente || subiendo[ind.id]) && "pointer-events-none opacity-55")}>
+                            <Upload className="h-4 w-4" /> {subiendo[ind.id] ? "Subiendo…" : "Subir PDF"}
+                            <input
+                              type="file"
+                              accept=".pdf,application/pdf"
+                              multiple
+                              className="sr-only"
+                              disabled={pendiente || subiendo[ind.id]}
+                              onChange={(e) => {
+                                const archivos = Array.from(e.currentTarget.files ?? []);
+                                e.currentTarget.value = "";
+                                void cargarEvidencias(ind.id, archivos);
+                              }}
+                              aria-label={`Subir PDF de evidencia para ${ind.nombre}`}
+                            />
+                          </label>
+                          <button type="button" onClick={() => setEvidencias(ind.id, (l) => [...l, ""])} className={btnSm.ghost}>
+                            <Plus className="h-4 w-4" /> Agregar enlace
+                          </button>
+                        </div>
+                      )}
+                      {errorEv[ind.id] && <p className="mt-1.5 text-[12.5px] text-bad">{errorEv[ind.id]}</p>}
                     </div>
                     <div>
                       <label htmlFor={`${ind.id}-nota`} className={labelCls}>

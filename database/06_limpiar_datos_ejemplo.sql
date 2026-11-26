@@ -1,5 +1,10 @@
--- Limpieza operativa conservando catálogo, usuarios y configuración.
--- Elimina registros mensuales, valores, auditoría y datos de demostración.
+-- =====================================================================
+-- ⚠ ATENCIÓN: BORRA TODOS LOS REPORTES, VALORES E HISTORIAL. NO SE PUEDE DESHACER.
+-- Úsalo UNA sola vez, para quitar los datos de demostración antes de empezar
+-- a registrar datos reales. Si ya hay datos reales, también los borra.
+-- Conserva empresas, áreas, indicadores, metas, usuarios y responsables.
+-- (Los PDF de evidencia del almacenamiento no se borran con este script.)
+-- =====================================================================
 
 begin;
 

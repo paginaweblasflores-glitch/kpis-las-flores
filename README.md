@@ -35,7 +35,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
 
 ## Evidencias PDF
 
-Cada indicador permite cargar un solo archivo PDF de hasta 20 MB. Otros formatos y enlaces externos no se aceptan como evidencia nueva. Si ya hay registros con enlaces antiguos, estos siguen visibles en sus reportes, pero al volver a enviar los datos se debe cargar el PDF.
+Cada indicador acepta hasta 10 evidencias: archivos PDF (máximo 20 MB cada uno) y/o enlaces `https://` (Drive, CRM, POS…). Se exige al menos una evidencia para enviar los datos de un bloque.
 
 El bucket privado `evidencias` se crea con `database/07_evidencias.sql`; ejecútalo en Supabase antes de habilitar cargas.
 

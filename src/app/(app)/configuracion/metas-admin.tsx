@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Target } from "lucide-react";
 import { Card, CardHeader, btnSm, cx, inputSmCls } from "@/components/ui";
 import { AreaIcon } from "@/components/iconos";
+import { Desplegable } from "@/components/desplegable";
 import { guardarMeta } from "./actions";
 import type { Area, Indicador, Meta } from "@/lib/types";
 
@@ -72,7 +73,6 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
             <CardHeader
               icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
               title={a.nombre}
-              subtitle={`${indicadoresArea.length} indicador${indicadoresArea.length === 1 ? "" : "es"}`}
             />
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] text-[13px]">
@@ -99,10 +99,19 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
                         {i.calculo === "saldo" ? "% de resolución" : i.calculo === "ratio" ? "% de cumplimiento" : i.calculo === "rating" ? "Calificación" : "Valor del mes"}
                       </td>
                       <td className="px-3 py-2">
-                        <select disabled={!editable} value={f.operador} onChange={(e) => set(i.id, { operador: e.target.value as ">=" | "<=" })} className={cx(inputSmCls, "w-[92px]")}>
-                          <option value=">=">≥ mín.</option>
-                          <option value="<=">≤ máx.</option>
-                        </select>
+                        <Desplegable
+                          variante="campoSm"
+                          ariaLabel={`Condición de ${i.nombre}`}
+                          disabled={!editable}
+                          value={f.operador}
+                          onChange={(v) => set(i.id, { operador: v as ">=" | "<=" })}
+                          opciones={[
+                            { value: ">=", label: "≥ mín." },
+                            { value: "<=", label: "≤ máx." },
+                          ]}
+                          className="w-[104px]"
+                          anchoMin={120}
+                        />
                       </td>
                       <td className="px-3 py-2">
                         <div className="flex items-center gap-1.5">

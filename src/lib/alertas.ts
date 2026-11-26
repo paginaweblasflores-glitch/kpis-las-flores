@@ -14,6 +14,10 @@ export interface Alerta {
   empresa: Empresa;
   area: Area;
   href: string;
+  /** Código del indicador, si el aviso es de un indicador */
+  indicador?: string;
+  /** Identificador estable: permite recordar si el usuario ya vio o abrió el aviso */
+  clave: string;
 }
 
 export const TIPO_ALERTA_LABEL: Record<TipoAlerta, string> = {
@@ -40,7 +44,7 @@ export function calcularAlertas(
   anio: number,
   mes: number,
 ): Alerta[] {
-  const out: Alerta[] = [];
+  const out: Omit<Alerta, "clave">[] = [];
   const periodo = periodoLabel(anio, mes);
   const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
   const params = `anio=${anio}&mes=${mes}`;
@@ -60,7 +64,7 @@ export function calcularAlertas(
           tipo: "pendiente",
           severidad: "media",
           titulo: `${a.nombre} no ha enviado ${periodo}`,
-          detalle: reg ? "Hay un borrador guardado sin enviar." : "Aún no se registraron datos para este mes.",
+          detalle: reg ? "Borrador sin enviar" : "Sin datos",
           empresa: e,
           area: a,
           href: propia ? hrefRegistrar : hrefArea,
@@ -72,7 +76,7 @@ export function calcularAlertas(
           tipo: "observado",
           severidad: "alta",
           titulo: `${a.nombre}: registro observado`,
-          detalle: reg.observacion ?? "Administración solicitó correcciones.",
+          detalle: reg.observacion ?? "Requiere corrección",
           empresa: e,
           area: a,
           href: propia ? hrefRegistrar : `/validacion/${reg.id}`,
@@ -83,7 +87,7 @@ export function calcularAlertas(
           tipo: "por_validar",
           severidad: "media",
           titulo: `${a.nombre} envió ${periodo}`,
-          detalle: "Revisa la evidencia y valida el cierre.",
+          detalle: "",
           empresa: e,
           area: a,
           href: `/validacion/${reg.id}`,
@@ -96,9 +100,10 @@ export function calcularAlertas(
         if (r.disponibilidad === "parcial") {
           out.push({
             tipo: "incompleto",
+            indicador: ind.codigo,
             severidad: "baja",
             titulo: `${ind.nombre}: faltan datos`,
-            detalle: "Hay campos obligatorios vacíos (pendientes de reporte).",
+            detalle: "Campos vacíos",
             empresa: e,
             area: a,
             href: hrefArea,
@@ -107,9 +112,10 @@ export function calcularAlertas(
         if (ind.calculo === "ratio" && !ind.permite_exceso && r.principal !== null && r.principal > 100) {
           out.push({
             tipo: "inconsistencia",
+            indicador: ind.codigo,
             severidad: "alta",
             titulo: `${ind.nombre}: supera el 100 %`,
-            detalle: `El valor logrado es mayor que el total (${r.detalle}). Revisar el dato.`,
+            detalle: `Logrado mayor que el total (${r.detalle})`,
             empresa: e,
             area: a,
             href: hrefArea,
@@ -118,9 +124,10 @@ export function calcularAlertas(
         if (r.semaforo === "rojo" && r.meta) {
           out.push({
             tipo: "meta",
+            indicador: ind.codigo,
             severidad: "alta",
             titulo: `${ind.nombre}: ${fmtNumero(r.principal, r.unidad)}`,
-            detalle: `Meta ${r.meta.operador} ${fmtNumero(r.meta.meta, r.unidad)}.`,
+            detalle: `Meta ${r.meta.operador} ${fmtNumero(r.meta.meta, r.unidad)}`,
             empresa: e,
             area: a,
             href: hrefArea,
@@ -134,9 +141,10 @@ export function calcularAlertas(
           if (caida) {
             out.push({
               tipo: "tendencia",
+              indicador: ind.codigo,
               severidad: "media",
               titulo: `${ind.nombre}: ${r.unidad === "porcentaje" ? fmtVariacion(r.variacion, r.unidad) : fmtPct(r.crecimiento)}`,
-              detalle: `Cambio desfavorable frente al mes anterior (${fmtNumero(r.anterior, r.unidad)} → ${fmtNumero(r.principal, r.unidad)}).`,
+              detalle: `${fmtNumero(r.anterior, r.unidad)} → ${fmtNumero(r.principal, r.unidad)}`,
               empresa: e,
               area: a,
               href: hrefArea,
@@ -148,7 +156,9 @@ export function calcularAlertas(
   }
 
   const orden = { alta: 0, media: 1, baja: 2 };
-  return out.sort((x, y) => orden[x.severidad] - orden[y.severidad]);
+  return out
+    .map((x) => ({ ...x, clave: [x.tipo, x.empresa.slug, x.area.slug, x.indicador ?? "", `${anio}-${mes}`].join("|") }))
+    .sort((x, y) => orden[x.severidad] - orden[y.severidad]);
 }
 
 /** Empresas y áreas que le corresponden al usuario según su rol y el selector de negocio. */

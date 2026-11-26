@@ -9,6 +9,7 @@ import { puedeRegistrar, veTodo } from "@/lib/permisos";
 import { PeriodoSelector } from "@/components/periodo-selector";
 import { textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { AreaIcon } from "@/components/iconos";
+import { BotonVerAvisos } from "@/components/avisos-campana";
 import { Card, CardHeader, EmpresaChip, EstadoBadge, PageHeader, SectionTitle, SemaforoBadge, Tendencia, btn, cx } from "@/components/ui";
 import type { Empresa } from "@/lib/types";
 
@@ -43,10 +44,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
 
   const subtitulo = (
     <>
-      <span className="font-semibold text-ink">
-        {global ? "CORPORACIÓN LAS FLORES S.A.C. · Vista corporativa" : `${empresas[0].ruc ? empresas[0].ruc + " – " : ""}${empresas[0].razon_social ?? ""} (${empresas[0].nombre})`}
-      </span>{" "}
-      · {periodoLabel(anio, mes)}
+      <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {periodoLabel(anio, mes)}
     </>
   );
 
@@ -131,7 +129,6 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                   <CardHeader
                     icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
                     title={a.nombre}
-                    subtitle={a.descripcion}
                     right={
                       <Link href={`/areas/${a.slug}?${qs}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
                         Ver detalle <ArrowRight className="h-3.5 w-3.5" />
@@ -193,15 +190,13 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           <SectionTitle
             icon={<AlertTriangle className="h-4 w-4" />}
             right={
-              <Link href={`/avisos?${qs}`} className="text-[12.5px] font-semibold text-brand hover:underline">
-                Ver todas ({alertas.length})
-              </Link>
+              <BotonVerAvisos className="text-[12.5px] font-semibold text-brand hover:underline">Ver avisos</BotonVerAvisos>
             }
           >
             Alertas
           </SectionTitle>
           <Card className="divide-y divide-line-2">
-            {alertas.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted">Sin alertas para {periodoLabel(anio, mes)}.</p>}
+            {alertas.length === 0 && <p className="px-5 py-8 text-center text-[13px] text-muted">Sin alertas</p>}
             {alertas.slice(0, 9).map((al, i) => (
               <Link key={i} href={al.href} className="flex gap-3 px-4 py-3 transition hover:bg-tint">
                 <span
@@ -212,9 +207,9 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13.5px] font-semibold text-ink">{al.titulo}</p>
-                  <p className="line-clamp-2 text-[12.5px] text-ink-2">{al.detalle}</p>
+                  {al.detalle && <p className="line-clamp-2 text-[12.5px] text-ink-2">{al.detalle}</p>}
                   <p className="mt-0.5 text-[12px] text-muted">
-                    {TIPO_ALERTA_LABEL[al.tipo]} · {al.empresa.nombre}
+                    {TIPO_ALERTA_LABEL[al.tipo]}{global ? ` · ${al.empresa.nombre}` : ""}
                   </p>
                 </div>
               </Link>
@@ -243,7 +238,7 @@ function BandaEstado({ total, validados, porValidar, observados }: { total: numb
           <span className="text-[18px] font-semibold tabular text-muted"> / {total}</span>
           <span className="ml-2">reportes enviados</span>
         </p>
-        <p className="text-[13px] text-muted">{total ? Math.round((validados / total) * 100) : 0} % ya validado por Administración</p>
+        <p className="text-[13px] text-muted">{total ? Math.round((validados / total) * 100) : 0} % validado</p>
       </div>
       <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-line-2" role="img" aria-label={partes.map((p) => `${p.label}: ${p.n}`).join(", ")}>
         {partes.map((p) => p.n > 0 && <span key={p.label} className={cx("h-full border-r-2 border-white last:border-r-0", p.cls)} style={{ width: `${(p.n / Math.max(total, 1)) * 100}%` }} />)}

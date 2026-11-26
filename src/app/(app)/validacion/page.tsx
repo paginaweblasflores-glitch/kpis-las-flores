@@ -60,7 +60,7 @@ export default async function ValidacionPage({ searchParams }: { searchParams: S
 
       <Card>
         {registros.length === 0 ? (
-          <Vacio icon={<ShieldCheck className="h-5 w-5" />} titulo="Nada por aquí" texto="No hay registros en este estado." />
+          <Vacio icon={<ShieldCheck className="h-5 w-5" />} titulo="Sin registros" />
         ) : (
           <ul className="divide-y divide-line-2">
             {registros.map((r) => {

@@ -9,6 +9,7 @@ create extension if not exists pgcrypto with schema extensions;
 -- ---------------------------------------------------------------------
 -- Limpieza (permite re-ejecutar el script desde cero)
 -- ---------------------------------------------------------------------
+drop table if exists avisos_vistos cascade;
 drop table if exists auditoria cascade;
 drop table if exists metas cascade;
 drop table if exists registro_valores cascade;
@@ -179,6 +180,15 @@ create table auditoria (
 create index on auditoria(registro_id);
 create index on auditoria(creado_en desc);
 
+-- Avisos que cada usuario ya vio / abrió (campana de avisos)
+create table avisos_vistos (
+  usuario_id uuid not null references usuarios(id) on delete cascade,
+  clave      text not null,
+  visto_en   timestamptz not null default now(),
+  abierto_en timestamptz,
+  primary key (usuario_id, clave)
+);
+
 -- ---------------------------------------------------------------------
 -- Seguridad: RLS activo y sin políticas públicas.
 -- Solo el servidor de Next.js (service_role) accede a los datos;
@@ -192,6 +202,7 @@ alter table registros        enable row level security;
 alter table registro_valores enable row level security;
 alter table metas            enable row level security;
 alter table auditoria        enable row level security;
+alter table avisos_vistos    enable row level security;
 
 -- Privilegios explícitos: los proyectos nuevos de Supabase ya no los otorgan por defecto.
 revoke all on all tables    in schema public from anon, authenticated;
