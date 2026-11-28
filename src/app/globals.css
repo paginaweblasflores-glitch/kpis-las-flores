@@ -102,8 +102,13 @@ input[type="number"] {
   scrollbar-width: thin;
   scrollbar-color: #c2cac5 transparent;
 }
+/* Menú lateral: se puede desplazar en pantallas bajas, pero sin mostrar la barra */
 .scroll-fino {
-  scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-fino::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

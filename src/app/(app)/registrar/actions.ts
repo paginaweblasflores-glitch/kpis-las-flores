@@ -6,7 +6,7 @@ import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
 import { camposFaltantes } from "@/lib/kpi";
-import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
+import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias, tipoPorNombre } from "@/lib/evidencia";
 import type { Valores } from "@/lib/types";
 
 export interface BloqueEntrada {
@@ -31,6 +31,24 @@ export interface ResultadoAccion {
   mensaje?: string;
 }
 
+/** Comprueba la firma real del archivo (no solo la extensión). */
+function firmaValida(bytes: Uint8Array, mime: string) {
+  const empieza = (...b: number[]) => b.every((v, k) => bytes[k] === v);
+  switch (mime) {
+    case "application/pdf":
+      return new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 1024))).includes("%PDF-");
+    case "image/jpeg":
+      return empieza(0xff, 0xd8, 0xff);
+    case "image/png":
+      return empieza(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case "image/webp":
+      return new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP";
+    default:
+      return false;
+  }
+}
+
+/** Sube un archivo de evidencia (PDF o imagen JPG, PNG, WebP) al almacenamiento privado. */
 export async function subirEvidencia(formData: FormData): Promise<{ ok: boolean; ruta?: string; error?: string }> {
   const u = await requerirUsuario();
   const areaId = Number(formData.get("areaId"));
@@ -38,24 +56,30 @@ export async function subirEvidencia(formData: FormData): Promise<{ ok: boolean;
   if (!Number.isInteger(areaId) || !puedeRegistrar(u, areaId)) {
     return { ok: false, error: "Solo puedes cargar evidencia para tu área." };
   }
-  if (!(archivo instanceof File)) return { ok: false, error: "Selecciona un archivo PDF." };
+  if (!(archivo instanceof File)) return { ok: false, error: "Selecciona un archivo." };
   if (archivo.size === 0 || archivo.size > MAX_EVIDENCIA_BYTES) {
-    return { ok: false, error: "El PDF no puede estar vacío y debe pesar como máximo 20 MB." };
+    return { ok: false, error: "El archivo no puede estar vacío y debe pesar como máximo 20 MB." };
   }
-  if (!archivo.name.toLowerCase().endsWith(".pdf") || (archivo.type && archivo.type !== "application/pdf")) {
-    return { ok: false, error: "Solo se permiten archivos PDF." };
+  const tipo = tipoPorNombre(archivo.name);
+  if (!tipo || (archivo.type && archivo.type !== tipo.mime)) {
+    return { ok: false, error: "Solo se permiten PDF o imágenes JPG, PNG o WebP." };
   }
   const bytes = new Uint8Array(await archivo.arrayBuffer());
-  const encabezadoPdf = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 1024)));
-  if (!encabezadoPdf.includes("%PDF-")) return { ok: false, error: "El archivo seleccionado no es un PDF válido." };
+  if (!firmaValida(bytes, tipo.mime)) {
+    return { ok: false, error: tipo.tipo === "pdf" ? "El archivo no es un PDF válido." : "El archivo no es una imagen válida." };
+  }
 
   const nombre = archivo.name.replace(/^.*[\\/]/, "").replace(/[^a-zA-Z0-9._-]/g, "_");
-  const ruta = `${EVIDENCIAS_PREFIX}${areaId}/${crypto.randomUUID()}/${nombre || "evidencia.pdf"}`;
-  const { error } = await db().storage.from(EVIDENCIAS_BUCKET).upload(ruta, bytes, {
-    contentType: "application/pdf",
-    upsert: false,
-  });
-  if (error) return { ok: false, error: "No se pudo guardar el PDF. Inténtalo nuevamente." };
+  const ruta = `${EVIDENCIAS_PREFIX}${areaId}/${crypto.randomUUID()}/${nombre || `evidencia${tipo.ext[0]}`}`;
+  const { error } = await db().storage.from(EVIDENCIAS_BUCKET).upload(ruta, bytes, { contentType: tipo.mime, upsert: false });
+  if (error) {
+    return {
+      ok: false,
+      error: /mime|type/i.test(error.message)
+        ? "El almacenamiento aún no acepta imágenes: ejecuta database/09_evidencias_imagenes.sql."
+        : "No se pudo guardar el archivo. Inténtalo nuevamente.",
+    };
+  }
   return { ok: true, ruta };
 }
 
@@ -117,7 +141,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     const entradas = partirEvidencias(b.evidencia);
     if (entradas.length > MAX_EVIDENCIAS) errores.push(`${ind.nombre}: máximo ${MAX_EVIDENCIAS} evidencias.`);
     const invalidas = entradas.filter((x) => !esEvidenciaValida(x, areaId));
-    if (invalidas.length) errores.push(`${ind.nombre}: cada evidencia debe ser un PDF cargado o un enlace que empiece con https://.`);
+    if (invalidas.length) errores.push(`${ind.nombre}: cada evidencia debe ser un archivo cargado (PDF o imagen) o un enlace que empiece con https://.`);
     limpios[ind.id] = { valores: v, evidencia: entradas.slice(0, MAX_EVIDENCIAS).join("\n"), nota: (b.nota ?? "").trim().slice(0, 600) };
   }
 
@@ -127,7 +151,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
     for (const ind of inds) {
       const b = limpios[ind.id];
       const tieneDatos = ind.campos.some((c) => typeof b.valores[c.key] === "number");
-      if (tieneDatos && !b.evidencia) errores.push(`${ind.nombre}: agrega al menos una evidencia (PDF o enlace).`);
+      if (tieneDatos && !b.evidencia) errores.push(`${ind.nombre}: agrega al menos una evidencia (archivo o enlace).`);
     }
     const algunDato = inds.some((ind) => ind.campos.some((c) => typeof limpios[ind.id].valores[c.key] === "number"));
     if (!algunDato) errores.push("No hay datos para enviar.");

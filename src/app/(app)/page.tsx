@@ -34,7 +34,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   const celdas = empresas.flatMap((e) =>
     areas.map((a) => {
       const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mes);
-      return { e, a, estado: reg?.estado ?? null };
+      return { e, a, estado: reg?.estado ?? null, observacion: reg?.observacion ?? null };
     }),
   );
   const total = celdas.length;
@@ -60,8 +60,38 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       </PageHeader>
 
       {/* Estado del reporte: un solo nicho con la banda segmentada */}
-      <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
-      <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+      {veTodo(u) ? (
+        <>
+          {/* Administración y Gerencia: avance del cierre de todas las áreas */}
+          <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
+          <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+        </>
+      ) : (
+        <>
+          {/* Áreas: solo el estado de su propio reporte, con acceso directo */}
+          <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Tu reporte de {periodoLabel(anio, mes)}</SectionTitle>
+          <Card className="divide-y divide-line-2">
+            {celdas.map((c) => {
+              const editable = !c.estado || c.estado === "borrador" || c.estado === "observado";
+              return (
+                <div key={`${c.e.id}-${c.a.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                  <EmpresaChip empresa={c.e} className="min-w-[190px]" />
+                  <EstadoBadge estado={c.estado} />
+                  {c.estado === "observado" && c.observacion && (
+                    <span className="min-w-0 flex-1 basis-full text-[13px] text-bad sm:basis-auto">Observación: {c.observacion}</span>
+                  )}
+                  <Link
+                    href={`/ir?empresa=${c.e.slug}&to=${encodeURIComponent(`/registrar?${qs}`)}`}
+                    className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
+                  >
+                    {editable ? "Registrar" : "Ver"} <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              );
+            })}
+          </Card>
+        </>
+      )}
 
       {/* Destacados (Gerencia / Administración) */}
       {veTodo(u) && (
@@ -165,17 +195,20 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                             })}
                           </tr>
                         ))}
-                        <tr className="border-t border-line-2 bg-tint">
-                          <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
-                          {empresas.map((e) => {
-                            const c = celdas.find((x) => x.e.id === e.id && x.a.id === a.id);
-                            return (
-                              <td key={e.id} className="px-3 py-2">
-                                <EstadoBadge estado={c?.estado ?? null} />
-                              </td>
-                            );
-                          })}
-                        </tr>
+                        {/* Las áreas ya ven su estado arriba, en «Tu reporte» */}
+                        {veTodo(u) && (
+                          <tr className="border-t border-line-2 bg-tint">
+                            <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
+                            {empresas.map((e) => {
+                              const c = celdas.find((x) => x.e.id === e.id && x.a.id === a.id);
+                              return (
+                                <td key={e.id} className="px-3 py-2">
+                                  <EstadoBadge estado={c?.estado ?? null} />
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        )}
                       </tbody>
                     </table>
                   </div>

@@ -2,9 +2,9 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, UserCheck, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, ImageIcon, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, UserCheck, X } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
-import { MAX_EVIDENCIAS, esEvidenciaValida, esPdfEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
+import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { guardarRegistro, guardarResponsable, subirEvidencia } from "./actions";
@@ -15,7 +15,7 @@ export type Historico = Record<string, Record<string, Valores>>;
 
 interface BloqueForm {
   valores: Record<string, string>;
-  /** PDF cargados (rutas del almacenamiento) y enlaces, en el orden en que se agregaron */
+  /** Archivos cargados (PDF o imagen) y enlaces, en el orden en que se agregaron */
   evidencias: string[];
   nota: string;
 }
@@ -105,7 +105,7 @@ export function RegistroForm(props: {
     setBloques((b) => ({ ...b, [id]: { ...b[id], evidencias: f(b[id].evidencias) } }));
   };
 
-  /** Sube uno o varios PDF, uno por uno, y los agrega a la lista del bloque. */
+  /** Sube uno o varios archivos (PDF o imagen), uno por uno, y los agrega a la lista del bloque. */
   const cargarEvidencias = async (id: number, archivos: File[]) => {
     if (!archivos.length) return;
     setMsg(null);
@@ -130,7 +130,7 @@ export function RegistroForm(props: {
         setEvidencias(id, (l) => [...l, ruta]);
       }
     } catch (error) {
-      setErrorEv((e) => ({ ...e, [id]: error instanceof Error ? error.message : "No se pudo cargar el PDF." }));
+      setErrorEv((e) => ({ ...e, [id]: error instanceof Error ? error.message : "No se pudo cargar el archivo." }));
     } finally {
       setSubiendo((estado) => ({ ...estado, [id]: false }));
     }
@@ -356,15 +356,15 @@ export function RegistroForm(props: {
                     <div className="sm:col-span-2">
                       <p className={labelCls}>
                         Evidencia <span className="text-bad">*</span>
-                        <span className="ml-1 font-normal text-muted">(PDF o enlace)</span>
+                        <span className="ml-1 font-normal text-muted">(PDF, imagen o enlace)</span>
                       </p>
                       {bloques[ind.id].evidencias.length > 0 && (
                         <ul className="mb-2 space-y-2">
                           {bloques[ind.id].evidencias.map((ev, k) => (
                             <li key={k} className="flex items-center gap-2">
-                              {esPdfEvidencia(ev) ? (
+                              {esArchivoEvidencia(ev) ? (
                                 <span className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3.5 text-[14px]">
-                                  <FileText className="h-4 w-4 shrink-0 text-bad" />
+                                  {esImagenEvidencia(ev) ? <ImageIcon className="h-4 w-4 shrink-0 text-brand" /> : <FileText className="h-4 w-4 shrink-0 text-bad" />}
                                   <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
                                   <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
                                 </span>
@@ -398,10 +398,10 @@ export function RegistroForm(props: {
                       {!bloqueado && bloques[ind.id].evidencias.length < MAX_EVIDENCIAS && (
                         <div className="flex flex-wrap gap-2">
                           <label className={cx(btnSm.secondary, "cursor-pointer", (pendiente || subiendo[ind.id]) && "pointer-events-none opacity-55")}>
-                            <Upload className="h-4 w-4" /> {subiendo[ind.id] ? "Subiendo…" : "Subir PDF"}
+                            <Upload className="h-4 w-4" /> {subiendo[ind.id] ? "Subiendo…" : "Subir archivo"}
                             <input
                               type="file"
-                              accept=".pdf,application/pdf"
+                              accept={ACCEPT_EVIDENCIA}
                               multiple
                               className="sr-only"
                               disabled={pendiente || subiendo[ind.id]}
@@ -410,7 +410,7 @@ export function RegistroForm(props: {
                                 e.currentTarget.value = "";
                                 void cargarEvidencias(ind.id, archivos);
                               }}
-                              aria-label={`Subir PDF de evidencia para ${ind.nombre}`}
+                              aria-label={`Subir PDF o imagen de evidencia para ${ind.nombre}`}
                             />
                           </label>
                           <button type="button" onClick={() => setEvidencias(ind.id, (l) => [...l, ""])} className={btnSm.ghost}>

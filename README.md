@@ -15,7 +15,9 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/02b_usuarios.sql`: usuarios y contraseñas. **No está en el repositorio.** Créalo copiando `database/02b_usuarios.ejemplo.sql` y reemplaza cada `CAMBIAR_CONTRASENA` por la contraseña real
    - `database/03_datos_demo.sql`: *(opcional)* datos de ejemplo de enero a octubre de 2026
    - `database/05_responsable.sql`: responsable designado por área (si ya tenías la base creada antes de este cambio)
-   - `database/07_evidencias.sql`: bucket privado para cargar evidencias PDF
+   - `database/07_evidencias.sql`: bucket privado para cargar evidencias (PDF e imágenes)
+   - `database/08_avisos.sql`: avisos vistos por usuario (campana)
+   - `database/09_evidencias_imagenes.sql`: si ya tenías el bucket de solo PDF, habilita imágenes
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
@@ -35,7 +37,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
 
 ## Evidencias PDF
 
-Cada indicador acepta hasta 10 evidencias: archivos PDF (máximo 20 MB cada uno) y/o enlaces `https://` (Drive, CRM, POS…). Se exige al menos una evidencia para enviar los datos de un bloque.
+Cada indicador acepta hasta 10 evidencias: archivos PDF o imágenes JPG, PNG y WebP (máximo 20 MB cada uno) y/o enlaces `https://` (Drive, CRM, POS…). Se exige al menos una evidencia para enviar los datos de un bloque.
 
 El bucket privado `evidencias` se crea con `database/07_evidencias.sql`; ejecútalo en Supabase antes de habilitar cargas.
 
