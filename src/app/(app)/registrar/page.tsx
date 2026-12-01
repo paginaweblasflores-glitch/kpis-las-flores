@@ -15,7 +15,7 @@ import { ElegirNegocio } from "./elegir-negocio";
 import { MesVisible } from "./mes-visible";
 import { RegistroDiario } from "./registro-diario";
 import { SelectorFecha } from "@/components/selector-fecha";
-import { esDiaria, hoyLima, partesFecha } from "@/lib/diario";
+import { esDiaria, hoyLima, partesFecha, semanaDe } from "@/lib/diario";
 import type { Auditoria, Movimiento, Valores } from "@/lib/types";
 
 export const metadata = { title: "Registrar datos" };
@@ -305,8 +305,13 @@ async function RegistrarDiario({
   }
 
   // Todo el mes de la fecha elegida (totales del mes y días con registros)
-  const desde = `${anio}-${String(mes).padStart(2, "0")}-01`;
-  const hasta = `${anio}-${String(mes).padStart(2, "0")}-${String(new Date(Date.UTC(anio, mes, 0)).getUTCDate()).padStart(2, "0")}`;
+  const inicioMes = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  const finMes = `${anio}-${String(mes).padStart(2, "0")}-${String(new Date(Date.UTC(anio, mes, 0)).getUTCDate()).padStart(2, "0")}`;
+  // Se carga también la semana completa (lunes a domingo) de la fecha elegida: los indicadores
+  // semanales (LlamaFood) buscan su registro en toda la semana aunque cruce de mes
+  const sem = semanaDe(fecha);
+  const desde = sem.lunes < inicioMes ? sem.lunes : inicioMes;
+  const hasta = sem.domingo > finMes ? sem.domingo : finMes;
   const { data } = await db()
     .from("movimientos")
     .select("id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")

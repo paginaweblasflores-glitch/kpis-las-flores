@@ -18,6 +18,26 @@ export function totalLinea(l: number | { montos: Record<string, number> }) {
 /** Plural simple en español: Venta → Ventas, Publicidad → Publicidades. */
 export const plural = (x: string) => (/[aeiouáéó]$/i.test(x) ? `${x}s` : `${x}es`);
 
+/** Semana de una fecha: de lunes a domingo (AAAA-MM-DD). */
+export function semanaDe(fecha: string) {
+  const { anio, mes, dia } = partesFecha(fecha);
+  const d = new Date(Date.UTC(anio, mes - 1, dia));
+  const desdeLunes = (d.getUTCDay() + 6) % 7; // lunes = 0 … domingo = 6
+  const iso = (x: Date) => x.toISOString().slice(0, 10);
+  const lunes = new Date(d.getTime() - desdeLunes * 864e5);
+  return { lunes: iso(lunes), domingo: iso(new Date(lunes.getTime() + 6 * 864e5)) };
+}
+
+/** «lun 26 oct. – dom 1 nov.» */
+export function textoSemana(fecha: string) {
+  const { lunes, domingo } = semanaDe(fecha);
+  const f = (x: string) => {
+    const { anio, mes, dia } = partesFecha(x);
+    return new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(anio, mes - 1, dia))).replace(",", "");
+  };
+  return `${f(lunes)} – ${f(domingo)}`;
+}
+
 export const esDiaria = (a: Pick<Area, "modo"> | null | undefined) => a?.modo === "diario";
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

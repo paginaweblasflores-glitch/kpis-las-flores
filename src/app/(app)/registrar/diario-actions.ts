@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveRed, esDiaria, hoyLima, totalLinea } from "@/lib/diario";
+import { claveRed, esDiaria, hoyLima, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida } from "@/lib/evidencia";
 import type { LineaDetalle, Movimiento, Valores } from "@/lib/types";
 
@@ -159,10 +159,17 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
   // Un solo registro por día (y un solo presupuesto por mes): si ya existe, se actualiza
   let id = e.id;
   if (!id) {
-    let q = s.from("movimientos").select("id").eq("empresa_id", c.empresa.id).eq("indicador_id", ind.id).eq("tipo", e.tipo);
-    q = e.tipo === "presupuesto" ? q.gte("fecha", `${e.fecha.slice(0, 7)}-01`).lte("fecha", `${e.fecha.slice(0, 7)}-31`) : q.eq("fecha", e.fecha);
+    let q = s.from("movimientos").select("id, fecha").eq("empresa_id", c.empresa.id).eq("indicador_id", ind.id).eq("tipo", e.tipo);
+    if (e.tipo === "presupuesto") q = q.gte("fecha", `${e.fecha.slice(0, 7)}-01`).lte("fecha", `${e.fecha.slice(0, 7)}-31`);
+    else if (cap.frecuencia === "semanal") {
+      // Semanal (LlamaFood): un registro por semana, de lunes a domingo
+      const sem = semanaDe(e.fecha);
+      q = q.gte("fecha", sem.lunes).lte("fecha", sem.domingo);
+    } else q = q.eq("fecha", e.fecha);
     const { data: previo } = await q.order("creado_en", { ascending: false }).limit(1).maybeSingle();
     id = previo?.id;
+    // Se actualiza el registro existente sin cambiar su fecha original (p. ej. la semana de LlamaFood)
+    if (previo?.fecha) fila.fecha = previo.fecha;
   }
 
   if (id) {

@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
-import { agregar, plural, principalDe, totalLinea } from "@/lib/diario";
+import { agregar, plural, principalDe, semanaDe, textoSemana, totalLinea } from "@/lib/diario";
 import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
@@ -43,7 +43,12 @@ export function RegistroDiario(props: {
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
       {props.indicadores.map((ind) => {
         const delInd = movs.filter((m) => m.indicador_id === ind.id);
-        const delDia = delInd.filter((m) => m.tipo === "registro" && m.fecha === props.fecha).sort(cronologico).at(-1);
+        // Indicadores semanales (LlamaFood): un registro por semana, de lunes a domingo
+        const sem = ind.captura?.frecuencia === "semanal" ? semanaDe(props.fecha) : null;
+        const delDia = delInd
+          .filter((m) => m.tipo === "registro" && (sem ? m.fecha >= sem.lunes && m.fecha <= sem.domingo : m.fecha === props.fecha))
+          .sort(cronologico)
+          .at(-1);
         return (
           <TarjetaIndicador
             // Al guardar por primera vez el día, la tarjeta se vuelve a armar ya bloqueada
@@ -146,9 +151,12 @@ function TarjetaIndicador({
   const [pendiente, start] = useTransition();
 
   const bloqueado = Boolean(existente) && !editando;
+  const semanal = cap.frecuencia === "semanal";
   const cambio = huella(f) !== huella(inicial);
-  const registros = movs.filter((m) => m.tipo === "registro").sort((a, b) => cronologico(b, a));
-  const mes = useMemo(() => agregar(ind, movs), [ind, movs]);
+  // Totales y lista: solo el mes de la fecha elegida (la semana puede traer días de otro mes)
+  const delMes = useMemo(() => movs.filter((m) => m.fecha.slice(0, 7) === fecha.slice(0, 7)), [movs, fecha]);
+  const registros = delMes.filter((m) => m.tipo === "registro").sort((a, b) => cronologico(b, a));
+  const mes = useMemo(() => agregar(ind, delMes), [ind, delMes]);
   const totalMes = principalDe(ind, mes);
   const detallada = esDetallada(cap);
   const totalLineas = detallada
@@ -167,7 +175,7 @@ function TarjetaIndicador({
         id: existente?.id,
         indicadorId: ind.id,
         empresaId,
-        fecha,
+        fecha: existente?.fecha ?? fecha,
         tipo: "registro",
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
@@ -220,7 +228,7 @@ function TarjetaIndicador({
         </div>
       </header>
 
-      {cap.presupuesto && <Presupuesto ind={ind} empresaId={empresaId} fecha={fecha} movs={movs} onGuardado={onGuardado} />}
+      {cap.presupuesto && <Presupuesto ind={ind} empresaId={empresaId} fecha={fecha} movs={delMes} onGuardado={onGuardado} />}
 
       <form
         className="space-y-4 p-5"
@@ -232,7 +240,11 @@ function TarjetaIndicador({
         {existente && (
           <p className={cx("flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium", editando ? "bg-gold-50 text-ink" : "bg-ok-50 text-ok")}>
             {editando ? <Pencil className="h-4 w-4 text-ink-2" /> : <Check className="h-4 w-4" />}
-            {editando ? `Editando el registro del ${fechaCorta(fecha)}` : `Registrado el ${fechaCorta(fecha)}`}
+            {semanal
+              ? `${editando ? "Editando" : "Registrado"}: semana ${textoSemana(existente.fecha)}`
+              : editando
+                ? `Editando el registro del ${fechaCorta(fecha)}`
+                : `Registrado el ${fechaCorta(fecha)}`}
           </p>
         )}
 
@@ -379,7 +391,8 @@ function TarjetaIndicador({
           {cap.campos && cap.campos.length > 0 && (
             <div
               className={cx(
-                "grid grid-cols-1 gap-4",
+                // items-end: si un título ocupa dos líneas (p. ej. con la semana), los campos siguen alineados
+                "grid grid-cols-1 items-end gap-4",
                 cap.campos.length > 1 && "sm:grid-cols-2",
                 // Tres campos cortos (Facebook, Instagram, TikTok) van en una fila; si no, el primero ocupa todo el ancho
                 cap.campos.length === 3 && cap.campos.every((c) => c.label.length <= 12)
@@ -392,6 +405,8 @@ function TarjetaIndicador({
                   key={c.key}
                   id={`${ind.id}-${c.key}`}
                   label={c.label}
+                  // Semanal: el rango exacto de la semana junto al título del campo
+                  nota={semanal && /semana/i.test(c.label) ? textoSemana(existente?.fecha ?? fecha) : undefined}
                   unidad={c.unidad}
                   opcional={c.opcional}
                   valor={f.valores[c.key] ?? ""}
@@ -471,7 +486,7 @@ function TarjetaIndicador({
                     <button
                       type="button"
                       onClick={() => irA(m.fecha)}
-                      title={actual ? undefined : "Ver este día"}
+                      title={semanal ? `Semana ${textoSemana(m.fecha)}` : actual ? undefined : "Ver este día"}
                       className={cx("flex min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-left", !actual && "hover:text-brand")}
                     >
                       <span className={cx("w-[86px] shrink-0 capitalize", actual ? "font-semibold text-brand" : "text-ink-2")}>{fechaCorta(m.fecha)}</span>
@@ -633,6 +648,7 @@ function resumen(ind: Indicador, m: Movimiento) {
 function CampoNumero({
   id,
   label,
+  nota,
   unidad,
   valor,
   onChange,
@@ -641,6 +657,8 @@ function CampoNumero({
 }: {
   id: string;
   label: string;
+  /** Texto corto junto al título (p. ej. la semana: «lun 23 nov. – dom 29 nov.») */
+  nota?: string;
   unidad: UnidadCampo;
   valor: string;
   onChange: (v: string) => void;
@@ -654,6 +672,7 @@ function CampoNumero({
     <div>
       <label htmlFor={id} className={labelCls}>
         {label}
+        {nota && <span className="ml-1.5 inline-block whitespace-nowrap rounded-md bg-gold-50 px-1.5 py-0.5 text-[12px] font-semibold text-ink-2">{nota}</span>}
         {opcional && <span className="ml-1 font-normal text-muted">(opcional)</span>}
       </label>
       <div
