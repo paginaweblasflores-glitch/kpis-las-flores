@@ -24,6 +24,8 @@ export interface Area {
   descripcion: string | null;
   icono: string | null;
   orden: number;
+  /** mensual: reporte del mes con validación; diario: registros sueltos por fecha */
+  modo?: "mensual" | "diario";
 }
 
 export interface Campo {
@@ -34,6 +36,49 @@ export interface Campo {
   grupo?: string;
   opcional?: boolean;
   ayuda?: string;
+  /** Dato complementario: no suma al valor principal, se muestra aparte */
+  extra?: boolean;
+}
+
+/** Campo del formulario diario y cómo se lleva al mes. */
+export interface CampoCaptura {
+  key: string;
+  label: string;
+  unidad: UnidadCampo;
+  agrega: "suma" | "ultimo";
+  opcional?: boolean;
+}
+
+/** Formulario de captura de un indicador diario (Ventas, Marketing). */
+export interface Captura {
+  /** Montos sueltos que se suman: venta 1, venta 2... */
+  lineas?: { key: string; label: string; unidad: UnidadCampo };
+  campos?: CampoCaptura[];
+  /** Un texto por registro (p. ej. el convenio firmado) */
+  texto?: { label: string; ayuda?: string };
+  /** El valor del mes es la cantidad de registros */
+  conteo?: string;
+  /** Presupuesto del mes, registrado aparte */
+  presupuesto?: { key: string; label: string };
+  evidencia: "obligatoria" | "opcional";
+  frecuencia?: "diaria" | "semanal";
+  /** false = solo tabla por fecha, sin gráfico (p. ej. TripAdvisor) */
+  grafico?: boolean;
+}
+
+export interface Movimiento {
+  id: string;
+  empresa_id: number;
+  area_id: number;
+  indicador_id: number;
+  fecha: string;
+  tipo: "registro" | "presupuesto";
+  valores: Valores;
+  lineas: number[] | null;
+  detalle: string | null;
+  evidencia: string | null;
+  creado_por: string | null;
+  creado_en: string;
 }
 
 export interface Indicador {
@@ -52,6 +97,7 @@ export interface Indicador {
   referencia_etiqueta: string | null;
   campos: Campo[];
   orden: number;
+  captura?: Captura | null;
 }
 
 export interface Usuario {

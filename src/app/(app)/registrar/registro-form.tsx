@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, ImageIcon, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, UserCheck, X } from "lucide-react";
+import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, ImageIcon, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, X } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
 import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
-import { guardarRegistro, guardarResponsable, subirEvidencia } from "./actions";
+import { guardarRegistro, subirEvidencia } from "./actions";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
 
 /** codigo → "anio-mes" → valores */
@@ -49,10 +50,7 @@ export function RegistroForm(props: {
   const router = useRouter();
   const [pendiente, start] = useTransition();
   const [accion, setAccion] = useState<"guardar" | "enviar" | null>(null);
-  const [responsable, setResponsable] = useState(props.responsableInicial);
-  const [designado, setDesignado] = useState(props.responsableDesignado);
-  const [respMsg, setRespMsg] = useState<{ ok: boolean; texto: string } | null>(null);
-  const [guardandoResp, startResp] = useTransition();
+  const responsable = props.responsableInicial;
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [subiendo, setSubiendo] = useState<Record<number, boolean>>({});
   const [bloques, setBloques] = useState<Record<number, BloqueForm>>(() => {
@@ -134,16 +132,6 @@ export function RegistroForm(props: {
     } finally {
       setSubiendo((estado) => ({ ...estado, [id]: false }));
     }
-  };
-
-  const normal = (x: string) => x.trim().replace(/\s+/g, " ");
-  const guardarResp = () => {
-    setRespMsg(null);
-    startResp(async () => {
-      const r = await guardarResponsable(responsable);
-      setRespMsg({ ok: r.ok, texto: r.ok ? r.mensaje! : r.error! });
-      if (r.ok) setDesignado(normal(responsable));
-    });
   };
 
   const set = (id: number, campo: keyof BloqueForm | string, valor: string, esValor = false) => {
@@ -250,37 +238,17 @@ export function RegistroForm(props: {
           </ol>
 
           <div className="space-y-4 border-t border-line-2 p-5">
-            <div>
-              <label htmlFor="responsable" className={labelCls}>
-                Responsable del área <span className="text-bad">*</span>
-              </label>
-              <input
-                id="responsable"
-                value={responsable}
-                onChange={(e) => {
-                  setResponsable(e.target.value);
-                  setRespMsg(null);
-                }}
-                disabled={bloqueado}
-                placeholder="Nombre y apellido"
-                className={inputCls}
-              />
-              {!bloqueado && normal(responsable) !== "" && normal(responsable) !== designado && (
-                <button type="button" onClick={guardarResp} disabled={guardandoResp} className={cx(btnSm.secondary, "mt-2 w-full")}>
-                  <UserCheck className="h-4 w-4" /> {guardandoResp ? "Guardando…" : designado ? "Cambiar responsable" : "Guardar responsable"}
-                </button>
-              )}
-              {respMsg ? (
-                <p className={cx("mt-1.5 text-[12.5px]", respMsg.ok ? "text-ok" : "text-bad")}>{respMsg.texto}</p>
+            {/* El responsable se define una sola vez, en Configuración */}
+            <p className="text-[13.5px] text-ink-2">
+              Responsable:{" "}
+              {responsable ? (
+                <span className="font-semibold text-ink">{responsable}</span>
               ) : (
-                designado !== "" &&
-                normal(responsable) === designado && (
-                  <p className="mt-1.5 inline-flex items-center gap-1 text-[12.5px] text-ok">
-                    <Check className="h-3.5 w-3.5" /> Designado para esta área
-                  </p>
-                )
+                <Link href="/configuracion?tab=responsable" className="font-semibold text-brand hover:underline">
+                  definir en Configuración
+                </Link>
               )}
-            </div>
+            </p>
             {props.fechaEnvio && (
               <p className="text-[13px] text-muted">
                 Enviado el <span className="font-semibold text-ink-2">{props.fechaEnvio}</span>

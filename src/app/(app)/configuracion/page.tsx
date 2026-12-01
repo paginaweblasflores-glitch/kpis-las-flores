@@ -1,14 +1,15 @@
 import Link from "next/link";
-import { History, Target, Users } from "lucide-react";
+import { History, Target, UserCheck, Users } from "lucide-react";
 import { requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { param, type SearchParams } from "@/lib/periodo";
 import { fmtFecha, periodoLabel } from "@/lib/format";
-import { gestionaMetas, gestionaUsuarios, veHistorial, veTodo } from "@/lib/permisos";
+import { gestionaMetas, gestionaUsuarios, puedeRegistrar, veHistorial, veTodo } from "@/lib/permisos";
 import { Card, PageHeader, cx } from "@/components/ui";
 import { UsuariosAdmin } from "./usuarios-admin";
 import { MetasAdmin } from "./metas-admin";
+import { ResponsableForm } from "./responsable-form";
 import type { Usuario } from "@/lib/types";
 
 export const metadata = { title: "Configuración" };
@@ -19,6 +20,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   const cat = await obtenerCatalogo();
 
   const tabs = [
+    { key: "responsable", label: "Responsable del área", icon: UserCheck, ver: puedeRegistrar(u) },
     { key: "usuarios", label: "Usuarios", icon: Users, ver: u.rol !== "area" },
     { key: "metas", label: "Metas y semáforos", icon: Target, ver: true },
     { key: "historial", label: "Historial", icon: History, ver: veHistorial(u) },
@@ -33,6 +35,12 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
     const res = conResp.error ? await db().from("usuarios").select(campos).order("usuario") : conResp;
     // La fecha se formatea en el servidor para que el navegador muestre exactamente el mismo texto
     usuarios = ((res.data ?? []) as Usuario[]).map((x) => ({ ...x, ultimo_acceso: x.ultimo_acceso ? fmtFecha(x.ultimo_acceso, true) : null }));
+  }
+
+  let responsable = "";
+  if (tab === "responsable") {
+    const { data, error } = await db().from("usuarios").select("responsable").eq("id", u.id).maybeSingle();
+    responsable = error ? "" : (data?.responsable ?? "");
   }
 
   let historial: { id: number; accion: string; creado_en: string; usuario: string; detalle: Record<string, unknown> | null; ref: string }[] = [];
@@ -82,6 +90,10 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
         ))}
       </div>
 
+
+      {tab === "responsable" && (
+        <ResponsableForm inicial={responsable} area={cat.areas.find((a) => a.id === u.area_id)?.nombre ?? ""} />
+      )}
 
       {tab === "usuarios" && <UsuariosAdmin usuarios={usuarios} areas={cat.areas} editable={gestionaUsuarios(u)} miId={u.id} />}
 
@@ -137,10 +149,16 @@ const ACCIONES: Record<string, string> = {
   usuario: "Usuarios",
   meta: "Metas",
   responsable: "Responsable designado",
+  "registro diario": "Registro diario",
+  "registro corregido": "Registro corregido",
+  "registro borrado": "Registro borrado",
 };
 
 function resumenDetalle(d: Record<string, unknown> | null) {
   if (!d) return "";
+  if (typeof d.indicador === "string" && typeof d.fecha === "string") {
+    return [d.indicador, d.empresa, String(d.fecha).split("-").reverse().join("/")].filter(Boolean).join(" · ");
+  }
   if (typeof d.motivo === "string") return `Motivo: ${d.motivo}`;
   if (Array.isArray(d.cambios)) {
     const c = d.cambios as { indicador: string; campo: string; antes: unknown; despues: unknown }[];

@@ -18,7 +18,8 @@ export function ElegirNegocio({
   periodo,
 }: {
   empresas: { slug: string; nombre: string; icono: string | null; color: string; estado: EstadoRegistro | null }[];
-  periodo: string;
+  /** Registro mensual: muestra el periodo y su estado. Registro diario: no aplica. */
+  periodo?: string;
 }) {
   const [pendiente, start] = useTransition();
   const router = useRouter();
@@ -49,7 +50,11 @@ export function ElegirNegocio({
               <span className="block text-[16px] font-semibold text-ink">{e.nombre}</span>
               <span className="mt-2 flex items-center justify-between gap-2 text-[12.5px] text-muted">
                 <span className="inline-flex items-center gap-2">
-                  {periodo} <EstadoBadge estado={e.estado} />
+                  {periodo && (
+                    <>
+                      {periodo} <EstadoBadge estado={e.estado} />
+                    </>
+                  )}
                 </span>
                 <ArrowRight className="h-4 w-4 text-brand transition group-hover:translate-x-0.5" />
               </span>

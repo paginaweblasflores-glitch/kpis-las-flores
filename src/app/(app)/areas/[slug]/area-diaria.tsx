@@ -1,0 +1,334 @@
+import Link from "next/link";
+import { ClipboardPen, Download } from "lucide-react";
+import { db } from "@/lib/supabase";
+import { agregar, hoyLima, partesFecha, principalDe } from "@/lib/diario";
+import { fmtNumero } from "@/lib/format";
+import { param, type SearchParams } from "@/lib/periodo";
+import { GraficoDiario, type Serie } from "@/components/charts";
+import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
+import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
+import { Card, EmpresaChip, PageHeader, btn, cx } from "@/components/ui";
+import type { Area, Empresa, Indicador, Movimiento, UnidadIndicador } from "@/lib/types";
+
+const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
+const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
+const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
+
+const fechaCorta = (f: string) => {
+  const { anio, mes, dia } = partesFecha(f);
+  return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(anio, mes - 1, dia)));
+};
+const fechaLarga = (f: string) => {
+  const { anio, mes, dia } = partesFecha(f);
+  return new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(anio, mes - 1, dia)));
+};
+
+/** Indicadores de un área con registro diario: rango de fechas, tendencia por día y detalle. */
+export async function AreaDiaria({
+  area,
+  empresas,
+  global,
+  indicadores,
+  sp,
+  puedeRegistrar,
+}: {
+  area: Area;
+  empresas: Empresa[];
+  global: boolean;
+  indicadores: Indicador[];
+  sp: Awaited<SearchParams>;
+  puedeRegistrar: boolean;
+}) {
+  const hoy = hoyLima();
+  let desde = fechaValida(param(sp, "desde")) ?? `${hoy.slice(0, 8)}01`;
+  let hasta = fechaValida(param(sp, "hasta")) ?? hoy;
+  if (hasta > hoy) hasta = hoy;
+  if (desde > hasta) [desde, hasta] = [hasta, desde];
+
+  const inds = indicadores.filter((i) => i.captura);
+  const { data } = await db()
+    .from("movimientos")
+    .select(COLUMNAS)
+    .eq("area_id", area.id)
+    .in("empresa_id", empresas.map((e) => e.id))
+    .gte("fecha", desde)
+    .lte("fecha", hasta)
+    .order("fecha", { ascending: false })
+    .order("creado_en", { ascending: false })
+    .limit(5000);
+  const movs = (data ?? []) as Movimiento[];
+  const firmadas = global ? new Map<string, string>() : await firmarEvidencias(movs.map((m) => m.evidencia));
+
+  const rango = desde === hasta ? fechaLarga(desde) : `${fechaLarga(desde)} – ${fechaLarga(hasta)}`;
+
+  return (
+    <div className="mx-auto max-w-[1400px]">
+      <PageHeader
+        title={area.nombre}
+        subtitle={
+          <>
+            <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {rango}
+          </>
+        }
+      >
+        <span className="no-print inline-flex flex-wrap gap-2">
+          <BotonPdf className={btn.secondary} icono={<Download className="h-4 w-4" />} />
+          {puedeRegistrar && (
+            <Link href="/registrar" className={btn.primary}>
+              <ClipboardPen className="h-4 w-4" /> Registrar datos
+            </Link>
+          )}
+        </span>
+      </PageHeader>
+
+      <div className="no-print mb-6">
+        <RangoFechas desde={desde} hasta={hasta} hoy={hoy} />
+      </div>
+
+      <div className="space-y-6">
+        {inds.map((ind) => {
+          const delInd = movs.filter((m) => m.indicador_id === ind.id);
+          return (
+            <Card key={ind.id} className="overflow-hidden break-inside-avoid">
+              <div className="border-b border-line-2 px-5 py-4">
+                <h2 className="text-[16.5px] font-bold text-ink">{ind.nombre}</h2>
+                <p className="text-[13px] text-muted">{ind.resultado}</p>
+              </div>
+              {global ? (
+                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
+              ) : (
+                <DetalleIndicador ind={ind} movs={delInd} firmadas={firmadas} />
+              )}
+            </Card>
+          );
+        })}
+      </div>
+      <p className="mt-6 hidden text-[12px] text-muted print:block">
+        KPIs Las Flores · {area.nombre} · {rango}
+      </p>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- */
+
+const registrosDe = (movs: Movimiento[]) => movs.filter((m) => m.tipo === "registro");
+
+/** Campos principales que se registran como total (CRM, seguidores): se comparan con el registro anterior. */
+const camposStock = (ind: Indicador) => (ind.captura?.campos ?? []).filter((c) => c.agrega === "ultimo" && !ind.campos.find((x) => x.key === c.key)?.extra);
+
+/** Resumen del rango: valor principal y datos de apoyo. */
+function resumenRango(ind: Indicador, movs: Movimiento[]) {
+  const cap = ind.captura!;
+  const regs = registrosDe(movs);
+  const agg = agregar(ind, movs);
+  let principal = principalDe(ind, agg);
+  const lineas: string[] = [];
+
+  // Publicidad: presupuesto de cada mes del rango (el último registrado de cada mes)
+  if (cap.presupuesto && cap.lineas) {
+    const porMes = new Map<string, Movimiento>();
+    for (const m of [...movs].filter((x) => x.tipo === "presupuesto").sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en))) {
+      porMes.set(m.fecha.slice(0, 7), m);
+    }
+    const presupuesto = [...porMes.values()].reduce((s, m) => s + (m.valores[cap.presupuesto!.key] ?? 0), 0);
+    const gastado = agg?.[cap.lineas.key] ?? 0;
+    principal = presupuesto > 0 ? (gastado / presupuesto) * 100 : null;
+    lineas.push(`Gastado ${fmtNumero(gastado, "soles")} de ${porMes.size ? fmtNumero(presupuesto, "soles") : "— (sin presupuesto)"}`);
+  } else if (ind.calculo === "ratio" && agg) {
+    const num = ind.campos.find((c) => c.rol === "num")!;
+    const den = ind.campos.find((c) => c.rol === "den")!;
+    lineas.push(`${fmtNumero(agg[num.key] ?? 0)} ${num.label.toLowerCase()} de ${fmtNumero(agg[den.key] ?? 0)} ${den.label.toLowerCase()}`);
+  }
+
+  // Totales (CRM, seguidores): cuánto creció en el rango
+  const stock = camposStock(ind);
+  if (stock.length && ind.calculo !== "rating" && regs.length) {
+    const orden = [...regs].sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en));
+    const valorEn = (m: Movimiento) => stock.reduce<number | null>((s, c) => (m.valores[c.key] == null ? s : (s ?? 0) + m.valores[c.key]!), null);
+    const conValor = orden.filter((m) => valorEn(m) !== null);
+    if (conValor.length >= 2) {
+      const dif = valorEn(conValor.at(-1)!)! - valorEn(conValor[0])!;
+      lineas.push(`${dif >= 0 ? "+" : ""}${fmtNumero(dif)} desde el ${fechaCorta(conValor[0].fecha)}`);
+    }
+  }
+
+  // Datos complementarios (cumpleañeros, pedidos, errores...)
+  for (const c of ind.campos.filter((x) => x.extra)) {
+    const v = agg?.[c.key];
+    if (v != null) lineas.push(`${c.label}: ${fmtNumero(v, c.unidad)}`);
+  }
+  if (cap.presupuesto) {
+    // nada más
+  } else if (ind.calculo === "rating" && agg?.posicion != null) {
+    lineas.push(`Puesto ${fmtNumero(agg.posicion, "posicion")}`);
+  }
+  lineas.push(`${regs.length} ${regs.length === 1 ? "registro" : "registros"}`);
+
+  const unidad: UnidadIndicador = cap.presupuesto ? "porcentaje" : ind.unidad;
+  return { principal, unidad, lineas };
+}
+
+/** Serie por fecha para el gráfico. */
+function seriePorDia(ind: Indicador, movs: Movimiento[]) {
+  const cap = ind.captura!;
+  const regs = registrosDe(movs);
+  const fechas = [...new Set(regs.map((m) => m.fecha))].sort();
+  const stock = camposStock(ind);
+  const multi = !cap.lineas && stock.length > 1;
+  const series: Serie[] = multi
+    ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
+    : [{ key: "v", nombre: cap.lineas ? `${cap.lineas.label}s del día` : ind.nombre, color: "#2e5e4e" }];
+  const datos = fechas.map((f) => {
+    const delDia = regs.filter((m) => m.fecha === f);
+    const fila: Record<string, string | number | null> = { label: fechaCorta(f) };
+    if (multi) {
+      const agg = agregar(ind, delDia);
+      for (const c of stock) fila[c.key] = agg?.[c.key] ?? null;
+    } else if (cap.lineas) {
+      fila.v = delDia.reduce((s, m) => s + (m.valores[cap.lineas!.key] ?? 0), 0);
+    } else {
+      fila.v = principalDe(ind, agregar(ind, delDia));
+    }
+    return fila;
+  });
+  const acumula = Boolean(cap.lineas || cap.conteo || (cap.campos ?? []).some((c) => c.agrega === "suma" && !ind.campos.find((x) => x.key === c.key)?.extra && ind.calculo === "valor"));
+  const unidad: UnidadIndicador = cap.lineas ? (cap.lineas.unidad === "soles" ? "soles" : "numero") : ind.unidad;
+  return { datos, series, tipo: acumula ? ("barra" as const) : ("linea" as const), unidad };
+}
+
+function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movimiento[]; firmadas: Map<string, string> }) {
+  const cap = ind.captura!;
+  const r = resumenRango(ind, movs);
+  const g = seriePorDia(ind, movs);
+  const regs = registrosDe(movs);
+  const stock = camposStock(ind);
+  const conGrafico = cap.grafico !== false;
+
+  // Diferencia con el registro anterior (para totales como CRM o seguidores)
+  const cronologico = [...regs].sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en));
+  const anterior = new Map<string, Movimiento>();
+  cronologico.forEach((m, i) => i > 0 && anterior.set(m.id, cronologico[i - 1]));
+  const totalStock = (m: Movimiento | undefined) =>
+    m ? stock.reduce<number | null>((s, c) => (m.valores[c.key] == null ? s : (s ?? 0) + m.valores[c.key]!), null) : null;
+
+  return (
+    <>
+      <div className={cx("grid grid-cols-1", conGrafico && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
+        <div className="p-5">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">{cap.presupuesto ? "Presupuesto gastado" : "En el rango"}</p>
+          <p className={cx("mt-1 text-[30px] font-bold tracking-[-0.02em] tabular", r.principal === null ? "text-[20px] text-muted" : "text-ink")}>
+            {r.principal === null ? "Sin datos" : fmtNumero(r.principal, r.unidad)}
+          </p>
+          <ul className="mt-2 space-y-1 text-[13.5px] text-ink-2">
+            {r.lineas.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </div>
+        {conGrafico && (
+          <div className="border-t border-line-2 p-4 lg:border-l lg:border-t-0">
+            {g.datos.length ? (
+              <GraficoDiario datos={g.datos} series={g.series} unidad={g.unidad} tipo={g.tipo} />
+            ) : (
+              <p className="grid h-[200px] place-items-center text-[13.5px] text-muted">Sin registros en este rango</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {regs.length > 0 && (
+        <details className="group border-t border-line-2" open={!conGrafico}>
+          <summary className="no-print cursor-pointer select-none px-5 py-3 text-[13px] font-semibold text-ink-2 hover:bg-tint">
+            {regs.length === 1 ? "Ver el registro" : `Ver los ${regs.length} registros`}
+          </summary>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-[13px]">
+              <thead>
+                <tr className="border-y border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                  <th className="px-5 py-2 font-semibold">Fecha</th>
+                  {cap.texto && <th className="px-3 py-2 font-semibold">{cap.texto.label}</th>}
+                  {cap.lineas && <th className="px-3 py-2 font-semibold">{cap.lineas.label}s</th>}
+                  {cap.lineas && <th className="px-3 py-2 text-right font-semibold">Total</th>}
+                  {(cap.campos ?? []).map((c) => (
+                    <th key={c.key} className="px-3 py-2 text-right font-semibold">
+                      {c.label.replace(/ \(.*\)$/, "")}
+                    </th>
+                  ))}
+                  {stock.length > 0 && ind.calculo !== "rating" && <th className="px-3 py-2 text-right font-semibold">Cambio</th>}
+                  <th className="px-3 py-2 font-semibold">Evidencia</th>
+                </tr>
+              </thead>
+              <tbody>
+                {regs.map((m) => {
+                  const actual = totalStock(m);
+                  const prev = totalStock(anterior.get(m.id));
+                  const dif = actual !== null && prev !== null ? actual - prev : null;
+                  return (
+                    <tr key={m.id} className="border-b border-line-2 align-top last:border-0">
+                      <td className="whitespace-nowrap px-5 py-2 font-medium text-ink">{fechaLarga(m.fecha)}</td>
+                      {cap.texto && <td className="px-3 py-2 text-ink">{m.detalle}</td>}
+                      {cap.lineas && (
+                        <td className="px-3 py-2 tabular text-ink-2">{(m.lineas ?? []).map((x) => fmtNumero(x, cap.lineas!.unidad)).join(" · ")}</td>
+                      )}
+                      {cap.lineas && <td className="px-3 py-2 text-right font-semibold tabular text-ink">{fmtNumero(m.valores[cap.lineas.key], cap.lineas.unidad)}</td>}
+                      {(cap.campos ?? []).map((c) => (
+                        <td key={c.key} className="px-3 py-2 text-right tabular text-ink">
+                          {fmtNumero(m.valores[c.key], c.unidad)}
+                        </td>
+                      ))}
+                      {stock.length > 0 && ind.calculo !== "rating" && (
+                        <td className={cx("px-3 py-2 text-right font-semibold tabular", dif === null ? "text-muted" : dif > 0 ? "text-ok" : dif < 0 ? "text-bad" : "text-ink-2")}>
+                          {dif === null ? "—" : `${dif > 0 ? "+" : ""}${fmtNumero(dif)}`}
+                        </td>
+                      )}
+                      <td className="px-3 py-2">
+                        <EvidenciaEnlaces texto={m.evidencia} firmadas={firmadas} compacto />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </details>
+      )}
+    </>
+  );
+}
+
+function ResumenGlobal({ ind, empresas, movs, destino }: { ind: Indicador; empresas: Empresa[]; movs: Movimiento[]; destino: string }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[560px] text-[13.5px]">
+        <thead>
+          <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+            <th className="px-5 py-2 font-semibold">Negocio</th>
+            <th className="px-3 py-2 font-semibold">En el rango</th>
+            <th className="px-3 py-2 font-semibold">Detalle</th>
+            <th className="px-3 py-2 font-semibold">Último registro</th>
+          </tr>
+        </thead>
+        <tbody>
+          {empresas.map((e) => {
+            const delE = movs.filter((m) => m.empresa_id === e.id);
+            const r = resumenRango(ind, delE);
+            const ultimo = registrosDe(delE)[0];
+            return (
+              <tr key={e.id} className="border-b border-line-2 last:border-0">
+                <td className="px-5 py-2.5">
+                  <Link href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(destino)}`} className="hover:underline">
+                    <EmpresaChip empresa={e} />
+                  </Link>
+                </td>
+                <td className="px-3 py-2.5 text-[16px] font-bold tabular text-ink">{r.principal === null ? <span className="text-[14px] font-medium text-muted">Sin datos</span> : fmtNumero(r.principal, r.unidad)}</td>
+                <td className="px-3 py-2.5 text-[12.5px] text-ink-2">{r.lineas.join(" · ")}</td>
+                <td className="px-3 py-2.5 text-ink-2">{ultimo ? fechaLarga(ultimo.fecha) : "—"}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

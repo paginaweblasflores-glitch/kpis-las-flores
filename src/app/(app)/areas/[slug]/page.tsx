@@ -14,6 +14,8 @@ import { AreaIcon } from "@/components/iconos";
 import { EvidenciaEnlaces } from "@/components/evidencia";
 import { Card, EmpresaChip, EstadoBadge, PageHeader, Tendencia, btn, cx } from "@/components/ui";
 import type { Indicador } from "@/lib/types";
+import { esDiaria } from "@/lib/diario";
+import { AreaDiaria } from "./area-diaria";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -29,8 +31,25 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const cat = await obtenerCatalogo();
   const area = cat.areas.find((a) => a.slug === slug);
   if (!area) notFound();
-  const [empresaSel, ds] = await Promise.all([empresaSeleccionada(), obtenerDataset()]);
   if (!puedeVerArea(u, area.id)) redirect("/");
+
+  // Ventas y Marketing: vista por fechas (de fecha a fecha) con tendencia diaria
+  if (esDiaria(area)) {
+    const sel = await empresaSeleccionada();
+    const emps = sel === "global" ? cat.empresas : cat.empresas.filter((e) => e.slug === sel);
+    return (
+      <AreaDiaria
+        area={area}
+        empresas={emps.length ? emps : cat.empresas}
+        global={sel === "global" || !emps.length}
+        indicadores={cat.indicadores.filter((i) => i.area_id === area.id)}
+        sp={sp}
+        puedeRegistrar={puedeRegistrar(u, area.id)}
+      />
+    );
+  }
+
+  const [empresaSel, ds] = await Promise.all([empresaSeleccionada(), obtenerDataset()]);
 
   const global = empresaSel === "global";
   const empresas = global ? cat.empresas : cat.empresas.filter((e) => e.slug === empresaSel);

@@ -13,7 +13,9 @@ import { Card, PageHeader, cx, estadoDot, estadoLabel } from "@/components/ui";
 import { RegistroForm, type Historico } from "./registro-form";
 import { ElegirNegocio } from "./elegir-negocio";
 import { MesVisible } from "./mes-visible";
-import type { Auditoria, Valores } from "@/lib/types";
+import { RegistroDiario } from "./registro-diario";
+import { esDiaria, hoyLima, partesFecha } from "@/lib/diario";
+import type { Auditoria, Movimiento, Valores } from "@/lib/types";
 
 export const metadata = { title: "Registrar datos" };
 
@@ -23,15 +25,18 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
   const u = await requerirUsuario();
   if (!puedeRegistrar(u)) redirect("/");
 
-  const [cat, empresaSel, dsPropio, dsPublico] = await Promise.all([
-    obtenerCatalogo(),
-    empresaSeleccionada(),
-    obtenerDataset(true, u.area_id ?? undefined),
-    obtenerDataset(), // todas las áreas: «% sobre ventas» y «% sobre insumos» usan datos de Ventas y Logística
-  ]);
+  const [cat, empresaSel] = await Promise.all([obtenerCatalogo(), empresaSeleccionada()]);
   const area = cat.areas.find((a) => a.id === u.area_id)!;
   const empresa = cat.empresas.find((e) => e.slug === empresaSel) ?? null;
   const inds = cat.indicadores.filter((i) => i.area_id === area.id);
+
+  // Ventas y Marketing: registro diario, cada indicador por separado
+  if (esDiaria(area)) return <RegistrarDiario area={area} empresa={empresa} empresas={cat.empresas} inds={inds} />;
+
+  const [dsPropio, dsPublico] = await Promise.all([
+    obtenerDataset(true, u.area_id ?? undefined),
+    obtenerDataset(), // todas las áreas: «% sobre ventas» y «% sobre insumos» usan datos de Ventas y Logística
+  ]);
 
   const ahora = new Date();
   const limite = ahora.getFullYear() * 12 + ahora.getMonth() + 1;
@@ -243,6 +248,72 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
           </ul>
         </Card>
       )}
+    </div>
+  );
+}
+
+type Cat = Awaited<ReturnType<typeof obtenerCatalogo>>;
+
+async function RegistrarDiario({ area, empresa, empresas, inds }: { area: Cat["areas"][number]; empresa: Cat["empresas"][number] | null; empresas: Cat["empresas"]; inds: Cat["indicadores"] }) {
+  const hoy = hoyLima();
+  const { anio, mes, dia } = partesFecha(hoy);
+  const fechaTexto = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(anio, mes - 1, dia))).replace(",", "");
+
+  const encabezado = (
+    <PageHeader
+      title="Registrar datos"
+      subtitle={
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <AreaIcon icono={area.icono} className="h-4 w-4 text-brand" /> {area.nombre}
+          </span>
+          {empresa && (
+            <>
+              <span className="text-faint">/</span>
+              <span>{empresa.nombre}</span>
+            </>
+          )}
+          <span className="text-faint">/</span>
+          <span className="first-letter:uppercase">Hoy, {fechaTexto}</span>
+        </span>
+      }
+    />
+  );
+
+  if (!empresa) {
+    return (
+      <div className="mx-auto max-w-[1180px]">
+        {encabezado}
+        <ElegirNegocio
+          empresas={empresas.map((e) => ({ slug: e.slug, nombre: e.nombre, icono: e.icono, color: e.color, estado: null }))}
+        />
+      </div>
+    );
+  }
+
+  const desde = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  const { data } = await db()
+    .from("movimientos")
+    .select("id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
+    .eq("empresa_id", empresa.id)
+    .eq("area_id", area.id)
+    .gte("fecha", desde)
+    .order("fecha", { ascending: false })
+    .order("creado_en", { ascending: false })
+    .limit(2000);
+
+  return (
+    <div className="mx-auto max-w-[1320px]">
+      {encabezado}
+      <RegistroDiario
+        key={empresa.id}
+        empresaId={empresa.id}
+        areaId={area.id}
+        indicadores={inds.filter((i) => i.captura)}
+        movimientos={(data ?? []) as Movimiento[]}
+        hoy={hoy}
+        mesLabel={MESES[mes - 1]}
+      />
     </div>
   );
 }

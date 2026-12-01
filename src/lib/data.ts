@@ -2,7 +2,8 @@ import { cache } from "react";
 import { db } from "./supabase";
 import { calcular, metaPara, serie, type Lector, type Resultado } from "./kpi";
 import { ultimosMeses } from "./format";
-import type { Catalogo, Empresa, Indicador, Registro, RegistroValor } from "./types";
+import type { Catalogo, Empresa, Indicador, Registro, RegistroValor, Valores } from "./types";
+import { valoresMensuales, type MovMes } from "./diario";
 import { unstable_cache } from "next/cache";
 
 const PAGINA = 1000;
@@ -36,7 +37,7 @@ async function cargarCatalogo(): Promise<Catalogo> {
   };
 }
 
-const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v1"], { revalidate: 300, tags: ["catalogo-kpis"] });
+const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v2"], { revalidate: 300, tags: ["catalogo-kpis"] });
 export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
 
 export interface Dataset {
@@ -44,12 +45,15 @@ export interface Dataset {
   valores: RegistroValor[];
   regPorClave: Map<string, Registro>;
   valPorClave: Map<string, RegistroValor>;
+  /** Valores mensuales armados desde los registros diarios: empresa|indicador|año|mes */
+  diario: Map<string, Valores>;
 }
 
 const claveReg = (e: number, a: number, y: number, m: number) => `${e}|${a}|${y}|${m}`;
 
-function indexar(registros: Registro[], valores: RegistroValor[]): Dataset {
+function indexar(registros: Registro[], valores: RegistroValor[], diario: Map<string, Valores>): Dataset {
   return {
+    diario,
     registros,
     valores,
     regPorClave: new Map(registros.map((r) => [claveReg(r.empresa_id, r.area_id, r.anio, r.mes), r])),
@@ -57,7 +61,10 @@ function indexar(registros: Registro[], valores: RegistroValor[]): Dataset {
   };
 }
 
-async function cargarDataset(incluirBorradores: boolean, areaId?: number): Promise<{ registros: Registro[]; valores: RegistroValor[] }> {
+async function cargarDataset(
+  incluirBorradores: boolean,
+  areaId?: number,
+): Promise<{ registros: Registro[]; valores: RegistroValor[]; movimientos: MovMes[] }> {
   const s = db();
   const registros = await todo<Registro>((d, h) => {
     let q = s.from("registros").select("*").order("anio").order("mes").range(d, h);
@@ -80,7 +87,18 @@ async function cargarDataset(incluirBorradores: boolean, areaId?: number): Promi
     );
     valores.push(...filas);
   }
-  return { registros, valores };
+  // Registros diarios (Ventas, Marketing). Si la tabla aún no existe, se ignora.
+  let movimientos: MovMes[] = [];
+  try {
+    movimientos = await todo<MovMes>((d, h) => {
+      let q = s.from("movimientos").select("empresa_id, indicador_id, fecha, tipo, valores, creado_en").order("fecha").order("creado_en").range(d, h);
+      if (areaId !== undefined) q = q.eq("area_id", areaId);
+      return q;
+    });
+  } catch {
+    movimientos = [];
+  }
+  return { registros, valores, movimientos };
 }
 
 /**
@@ -88,9 +106,9 @@ async function cargarDataset(incluirBorradores: boolean, areaId?: number): Promi
  * (solo lo enviado, observado o validado es visible para terceros).
  */
 export const obtenerDataset = cache(async (incluirBorradores = false, areaId?: number): Promise<Dataset> => {
-  const consultor = unstable_cache(cargarDataset, ["dataset-kpis-v1"], { revalidate: 30, tags: ["datos-kpis"] });
-  const { registros, valores } = await consultor(incluirBorradores, areaId);
-  return indexar(registros, valores);
+  const consultor = unstable_cache(cargarDataset, ["dataset-kpis-v2"], { revalidate: 30, tags: ["datos-kpis"] });
+  const [cat, { registros, valores, movimientos }] = await Promise.all([obtenerCatalogo(), consultor(incluirBorradores, areaId)]);
+  return indexar(registros, valores, valoresMensuales(cat.indicadores, movimientos));
 });
 
 export function registroDe(ds: Dataset, empresaId: number, areaId: number, anio: number, mes: number) {
@@ -102,6 +120,9 @@ export function crearLector(cat: Catalogo, ds: Dataset, empresaId: number): Lect
   return (codigo, anio, mes) => {
     const ind = porCodigo.get(codigo);
     if (!ind) return null;
+    // Indicadores diarios: el mes se arma con sus registros sueltos
+    const dia = ds.diario.get(`${empresaId}|${ind.id}|${anio}|${mes}`);
+    if (dia) return { valores: dia, estado: "validado", evidencia: null };
     const reg = registroDe(ds, empresaId, ind.area_id, anio, mes);
     if (!reg) return null;
     const val = ds.valPorClave.get(`${reg.id}|${ind.id}`);

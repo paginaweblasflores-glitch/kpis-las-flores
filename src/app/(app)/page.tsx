@@ -12,6 +12,8 @@ import { AreaIcon } from "@/components/iconos";
 import { BotonVerAvisos } from "@/components/avisos-campana";
 import { Card, CardHeader, EmpresaChip, EstadoBadge, PageHeader, SectionTitle, SemaforoBadge, Tendencia, btn, cx } from "@/components/ui";
 import type { Empresa } from "@/lib/types";
+import { esDiaria, hoyLima } from "@/lib/diario";
+import { db } from "@/lib/supabase";
 
 export const metadata = { title: "Panel principal" };
 
@@ -30,9 +32,11 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
 
   const alertas = calcularAlertas(cat, ds, dsPropio, u, empresas, areas, anio, mes);
 
-  // Estado de reportes del mes
+  // Estado de reportes del mes (solo áreas con reporte mensual)
+  const miArea = areas.find((a) => a.id === u.area_id) ?? null;
+  const diaria = !veTodo(u) && esDiaria(miArea);
   const celdas = empresas.flatMap((e) =>
-    areas.map((a) => {
+    areas.filter((a) => !esDiaria(a)).map((a) => {
       const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mes);
       return { e, a, estado: reg?.estado ?? null, observacion: reg?.observacion ?? null };
     }),
@@ -41,6 +45,13 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   const enviados = celdas.filter((c) => c.estado && c.estado !== "borrador").length;
   const validados = celdas.filter((c) => c.estado === "validado").length;
   const observados = celdas.filter((c) => c.estado === "observado").length;
+
+  // Área con registro diario: cuántos registros hizo hoy en cada negocio
+  let registrosHoy = new Map<number, number>();
+  if (diaria && miArea) {
+    const { data } = await db().from("movimientos").select("empresa_id").eq("area_id", miArea.id).eq("fecha", hoyLima()).eq("tipo", "registro");
+    registrosHoy = (data ?? []).reduce((m, r) => m.set(r.empresa_id, (m.get(r.empresa_id) ?? 0) + 1), new Map<number, number>());
+  }
 
   const subtitulo = (
     <>
@@ -54,7 +65,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
         <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
         {puedeRegistrar(u) && (
           <Link href={`/registrar?${qs}`} className={btn.primary}>
-            <ClipboardPen className="h-4 w-4" /> Registrar {periodoLabel(anio, mes)}
+            <ClipboardPen className="h-4 w-4" /> {diaria ? "Registrar hoy" : `Registrar ${periodoLabel(anio, mes)}`}
           </Link>
         )}
       </PageHeader>
@@ -65,6 +76,30 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           {/* Administración y Gerencia: avance del cierre de todas las áreas */}
           <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
           <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+        </>
+      ) : diaria ? (
+        <>
+          {/* Ventas y Marketing: registran cuando quieren; aquí ven lo que llevan hoy */}
+          <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Tus registros de hoy</SectionTitle>
+          <Card className="divide-y divide-line-2">
+            {empresas.map((e) => {
+              const n = registrosHoy.get(e.id) ?? 0;
+              return (
+                <div key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                  <EmpresaChip empresa={e} className="min-w-[190px]" />
+                  <span className={cx("text-[13.5px]", n ? "font-semibold text-ok" : "text-muted")}>
+                    {n ? `${n} ${n === 1 ? "registro" : "registros"}` : "Sin registros"}
+                  </span>
+                  <Link
+                    href={`/ir?empresa=${e.slug}&to=${encodeURIComponent("/registrar")}`}
+                    className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
+                  >
+                    Registrar <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              );
+            })}
+          </Card>
         </>
       ) : (
         <>
@@ -196,7 +231,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                           </tr>
                         ))}
                         {/* Las áreas ya ven su estado arriba, en «Tu reporte» */}
-                        {veTodo(u) && (
+                        {veTodo(u) && !esDiaria(a) && (
                           <tr className="border-t border-line-2 bg-tint">
                             <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
                             {empresas.map((e) => {

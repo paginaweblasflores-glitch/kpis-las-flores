@@ -98,12 +98,14 @@ interface Base {
 function calcularBase(ind: Indicador, v: Valores): Base {
   switch (ind.calculo) {
     case "valor": {
-      const req = ind.campos.filter((c) => !c.opcional);
+      // Los campos «extra» (p. ej. cumpleañeros del CRM) no suman al valor principal
+      const suman = ind.campos.filter((c) => !c.extra);
+      const req = suman.filter((c) => !c.opcional);
       if (req.some((c) => !isNum(v[c.key]))) return { principal: null, desglose: [] };
-      const total = sumar(ind.campos.map((c) => v[c.key]));
+      const total = sumar(suman.map((c) => v[c.key]));
       const desglose =
-        ind.campos.length > 1
-          ? ind.campos.map((c) => ({ label: c.label, valor: isNum(v[c.key]) ? v[c.key] : null, unidad: ind.unidad }))
+        suman.length > 1
+          ? suman.map((c) => ({ label: c.label, valor: isNum(v[c.key]) ? v[c.key] : null, unidad: ind.unidad }))
           : [];
       return { principal: total, desglose };
     }
@@ -291,6 +293,20 @@ export function calcular(ind: Indicador, leer: Lector, anio: number, mes: number
   res.variacion = variacion(res.principal, res.anterior);
   res.crecimiento = ind.unidad === "porcentaje" ? null : crecimiento(res.principal, res.anterior);
   res.favorable = esFavorable(res.variacion, ind.sentido);
+
+  // Datos complementarios (campos «extra»)
+  if (pt) {
+    for (const c of ind.campos.filter((x) => x.extra)) {
+      const val = isNum(pt.valores[c.key]) ? (pt.valores[c.key] as number) : null;
+      const prevV = ptPrev && isNum(ptPrev.valores[c.key]) ? (ptPrev.valores[c.key] as number) : null;
+      res.extras.push({
+        label: c.label,
+        valor: val,
+        unidad: c.unidad === "soles" ? "soles" : c.unidad === "rating" ? "rating" : c.unidad === "posicion" ? "posicion" : "numero",
+        variacion: variacion(val, prevV),
+      });
+    }
+  }
 
   // Extras específicos
   if (ind.calculo === "rating" && pt) {

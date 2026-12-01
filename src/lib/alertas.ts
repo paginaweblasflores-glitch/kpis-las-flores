@@ -3,6 +3,7 @@ import { calcular, metaPara } from "./kpi";
 import { fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "./format";
 import { puedeValidar, veTodo, type UsuarioSesion } from "./permisos";
 import type { Area, Catalogo, Empresa } from "./types";
+import { esDiaria } from "./diario";
 
 export type TipoAlerta = "pendiente" | "observado" | "por_validar" | "meta" | "tendencia" | "incompleto" | "inconsistencia";
 
@@ -59,7 +60,10 @@ export function calcularAlertas(
       const hrefArea = ir(`/areas/${a.slug}?${params}`);
       const propia = a.id === u.area_id && u.rol !== "gerencia";
 
-      if (!reg || reg.estado === "borrador") {
+      // Ventas y Marketing registran por día: no tienen reporte mensual que enviar
+      if (esDiaria(a)) {
+        // solo se revisan sus indicadores (abajo)
+      } else if (!reg || reg.estado === "borrador") {
         out.push({
           tipo: "pendiente",
           severidad: "media",
@@ -71,7 +75,7 @@ export function calcularAlertas(
         });
         continue;
       }
-      if (reg.estado === "observado") {
+      if (reg && !esDiaria(a) && reg.estado === "observado") {
         out.push({
           tipo: "observado",
           severidad: "alta",
@@ -82,7 +86,7 @@ export function calcularAlertas(
           href: propia ? hrefRegistrar : `/validacion/${reg.id}`,
         });
       }
-      if (reg.estado === "enviado" && puedeValidar(u)) {
+      if (reg && !esDiaria(a) && reg.estado === "enviado" && puedeValidar(u)) {
         out.push({
           tipo: "por_validar",
           severidad: "media",

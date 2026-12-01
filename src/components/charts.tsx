@@ -6,6 +6,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  ComposedChart,
   Legend,
   Line,
   LineChart,
@@ -153,6 +154,76 @@ export function Sparkline({ valores, color = "#2e5e4e" }: { valores: (number | n
           <YAxis hide domain={["dataMin", "dataMax"]} />
           <Line type="monotone" dataKey="v" stroke={color} strokeWidth={1.8} dot={false} connectNulls={false} isAnimationActive={false} />
         </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/**
+ * Gráfico por fecha con línea de tendencia (mínimos cuadrados).
+ * Barras para lo que se acumula (ventas), líneas para totales (CRM, seguidores).
+ */
+export function GraficoDiario({
+  datos,
+  series,
+  unidad,
+  tipo,
+  alto = 280,
+}: {
+  datos: Record<string, string | number | null>[];
+  series: Serie[];
+  unidad: UnidadIndicador;
+  tipo: "barra" | "linea";
+  alto?: number;
+}) {
+  // Tendencia de la suma de las series (o de la única serie)
+  const ys = datos.map((d) => {
+    const vals = series.map((s) => d[s.key]).filter((v): v is number => typeof v === "number");
+    return vals.length ? vals.reduce((a, b) => a + b, 0) : null;
+  });
+  const pts = ys.map((y, x) => ({ x, y })).filter((p): p is { x: number; y: number } => p.y !== null);
+  let tendencia: (number | null)[] = datos.map(() => null);
+  if (pts.length >= 2) {
+    const n = pts.length;
+    const mx = pts.reduce((a, p) => a + p.x, 0) / n;
+    const my = pts.reduce((a, p) => a + p.y, 0) / n;
+    const den = pts.reduce((a, p) => a + (p.x - mx) ** 2, 0);
+    const m = den ? pts.reduce((a, p) => a + (p.x - mx) * (p.y - my), 0) / den : 0;
+    const b = my - m * mx;
+    tendencia = datos.map((_, x) => m * x + b);
+  }
+  const conTendencia = datos.map((d, i) => ({ ...d, __t: tendencia[i] }));
+  const multi = series.length > 1;
+
+  return (
+    <div style={{ height: alto }} className="w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={conTendencia} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="#ebede7" />
+          <XAxis dataKey="label" tick={EJE} tickLine={false} axisLine={{ stroke: "#dde1db" }} minTickGap={12} />
+          <YAxis
+            tick={EJE}
+            tickLine={false}
+            axisLine={false}
+            width={unidad === "soles" ? 64 : 56}
+            // Totales como el CRM (8 900, 8 950): cifra completa; «8.9k» repetido no dice nada
+            tickFormatter={(v: number) => (unidad === "numero" ? fmtNumero(Math.round(v), "numero") : fmtCompacto(v, unidad))}
+            allowDecimals={unidad !== "numero"}
+            domain={unidad === "rating" ? [0, 5] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
+          />
+          <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
+          {(multi || pts.length >= 2) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
+          {series.map((s) =>
+            tipo === "barra" ? (
+              <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />
+            ) : (
+              <Line key={s.key} type="linear" dataKey={s.key} name={s.nombre} stroke={s.color} strokeWidth={2.2} dot={{ r: 3, strokeWidth: 0, fill: s.color }} activeDot={{ r: 5 }} connectNulls />
+            ),
+          )}
+          {pts.length >= 2 && !multi && (
+            <Line type="linear" dataKey="__t" name="Tendencia" stroke="#e2a81e" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
+          )}
+        </ComposedChart>
       </ResponsiveContainer>
     </div>
   );

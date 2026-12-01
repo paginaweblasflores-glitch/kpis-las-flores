@@ -147,7 +147,7 @@ export async function guardarRegistro(entrada: EntradaRegistro): Promise<Resulta
 
   const responsable = (entrada.responsable ?? "").trim().slice(0, 120);
   if (entrada.enviar) {
-    if (!responsable) errores.push("Indica el responsable del área.");
+    if (!responsable) errores.push("Define el responsable del área en Configuración.");
     for (const ind of inds) {
       const b = limpios[ind.id];
       const tieneDatos = ind.campos.some((c) => typeof b.valores[c.key] === "number");
@@ -272,5 +272,6 @@ export async function guardarResponsable(nombre: string): Promise<ResultadoAccio
     detalle: { antes: previo?.responsable ?? null, despues: limpio },
   });
   revalidatePath("/registrar");
+  revalidatePath("/configuracion");
   return { ok: true, mensaje: "Responsable guardado." };
 }

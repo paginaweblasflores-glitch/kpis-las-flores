@@ -1,0 +1,97 @@
+/**
+ * Registro diario (Ventas y Marketing).
+ * Cada área registra cuando quiere; el mes se arma solo a partir de los
+ * movimientos: se suman las ventas, se toma el último total del CRM,
+ * se cuentan los convenios, etc. Así el resto del sistema (panel,
+ * indicadores, % sobre ventas) sigue trabajando con valores mensuales.
+ */
+import type { Area, Indicador, Movimiento, Valores } from "./types";
+
+export const esDiaria = (a: Pick<Area, "modo"> | null | undefined) => a?.modo === "diario";
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** Fecha de hoy en Perú (AAAA-MM-DD), sin depender de la zona del servidor. */
+export function hoyLima() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
+export function partesFecha(f: string) {
+  const [y, m, d] = f.split("-").map(Number);
+  return { anio: y, mes: m, dia: d };
+}
+
+type MovAgregable = Pick<Movimiento, "fecha" | "tipo" | "valores" | "creado_en">;
+
+/** Ordena por fecha y hora de registro (el último queda al final). */
+const cronologico = (a: MovAgregable, b: MovAgregable) => (a.fecha === b.fecha ? a.creado_en.localeCompare(b.creado_en) : a.fecha.localeCompare(b.fecha));
+
+/** Valores de un día o de un mes (o cualquier rango) a partir de sus movimientos. */
+export function agregar(ind: Indicador, movs: MovAgregable[]): Valores | null {
+  const cap = ind.captura;
+  if (!cap || movs.length === 0) return null;
+  const orden = [...movs].sort(cronologico);
+  const registros = orden.filter((m) => m.tipo === "registro");
+  const out: Valores = {};
+
+  if (cap.lineas) {
+    const k = cap.lineas.key;
+    out[k] = registros.length ? registros.reduce((s, m) => s + (isNum(m.valores[k]) ? m.valores[k]! : 0), 0) : null;
+  }
+  if (cap.conteo) out[cap.conteo] = registros.length;
+  for (const c of cap.campos ?? []) {
+    const nums = registros.map((m) => m.valores[c.key]).filter(isNum);
+    out[c.key] = nums.length === 0 ? null : c.agrega === "suma" ? nums.reduce((a, b) => a + b, 0) : nums[nums.length - 1];
+  }
+  if (cap.presupuesto) {
+    const p = orden.filter((m) => m.tipo === "presupuesto" && isNum(m.valores[cap.presupuesto!.key]));
+    out[cap.presupuesto.key] = p.length ? p[p.length - 1].valores[cap.presupuesto.key]! : null;
+    // Sin gastos registrados todavía, el gasto del mes es 0 (si ya hay presupuesto)
+    if (cap.lineas && out[cap.lineas.key] === null && p.length) out[cap.lineas.key] = 0;
+  }
+  return out;
+}
+
+/** Agrupa movimientos por empresa + indicador + mes y arma los valores mensuales. */
+export type MovMes = MovAgregable & Pick<Movimiento, "empresa_id" | "indicador_id">;
+
+export function valoresMensuales(indicadores: Indicador[], movs: MovMes[]) {
+  const porId = new Map(indicadores.map((i) => [i.id, i]));
+  const grupos = new Map<string, MovMes[]>();
+  for (const m of movs) {
+    const { anio, mes } = partesFecha(m.fecha);
+    const k = `${m.empresa_id}|${m.indicador_id}|${anio}|${mes}`;
+    const g = grupos.get(k);
+    if (g) g.push(m);
+    else grupos.set(k, [m]);
+  }
+  const out = new Map<string, Valores>();
+  for (const [k, g] of grupos) {
+    const ind = porId.get(g[0].indicador_id);
+    if (!ind) continue;
+    const v = agregar(ind, g);
+    if (v) out.set(k, v);
+  }
+  return out;
+}
+
+/** Valor principal de un conjunto de valores (para gráficos por día). */
+export function principalDe(ind: Indicador, v: Valores | null): number | null {
+  if (!v) return null;
+  switch (ind.calculo) {
+    case "ratio": {
+      const num = ind.campos.find((c) => c.rol === "num");
+      const den = ind.campos.find((c) => c.rol === "den");
+      const n = num ? v[num.key] : null;
+      const d = den ? v[den.key] : null;
+      return isNum(n) && isNum(d) && d > 0 ? (n / d) * 100 : null;
+    }
+    case "rating":
+      return isNum(v.calificacion) ? v.calificacion : null;
+    default: {
+      const nums = ind.campos.filter((c) => !c.extra).map((c) => v[c.key]);
+      if (nums.every((x) => !isNum(x))) return null;
+      return nums.reduce<number>((a, b) => a + (isNum(b) ? b : 0), 0);
+    }
+  }
+}
