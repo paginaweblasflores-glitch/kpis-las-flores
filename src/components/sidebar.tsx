@@ -3,8 +3,8 @@
 import { recordarEmpresa } from "@/lib/empresa-cliente";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import {
   BarChart3,
   Check,
@@ -71,6 +71,9 @@ export function Sidebar(props: SidebarProps) {
         </div>
 
         <SelectorNegocio key={props.empresaSel} empresas={props.empresas} sel={props.empresaSel} />
+        <Suspense fallback={null}>
+          <SincronizarNegocio sel={props.empresaSel} />
+        </Suspense>
 
         <nav className="scroll-fino mt-4 flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-4" aria-label="Principal">
           <Item href="/" icon={LayoutDashboard} label="Panel principal" exacto />
@@ -126,6 +129,28 @@ function LogoEmpresa({ empresa, size = 28 }: { empresa: Empresa | null; size?: n
       )}
     </span>
   );
+}
+
+/** Lee el negocio activo guardado en el navegador (cookie kpi_empresa). */
+function negocioGuardado() {
+  const m = document.cookie.match(/(?:^|;\s*)kpi_empresa=([^;]*)/);
+  return m ? decodeURIComponent(m[1]) : "global";
+}
+
+/**
+ * Un enlace que cambia de negocio (p. ej. «Registrar» de Hotel Umaru en el Panel, o un aviso)
+ * cambia la página pero no vuelve a pedir el menú. Al cambiar de ruta se compara el negocio
+ * guardado con el que muestra el menú y, si no coinciden, se recarga para que siempre digan lo mismo.
+ */
+function SincronizarNegocio({ sel }: { sel: string }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const sp = useSearchParams();
+  const ruta = `${pathname}?${sp.toString()}`;
+  useEffect(() => {
+    if (negocioGuardado() !== sel) router.refresh();
+  }, [ruta, sel, router]);
+  return null;
 }
 
 /** Único control de contexto: el negocio activo filtra todo el sistema. */
