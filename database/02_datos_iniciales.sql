@@ -18,7 +18,7 @@ insert into empresas (slug, nombre, razon_social, ruc, color, logo, logo_claro, 
 -- Áreas
 -- ---------------------------------------------------------------------
 insert into areas (slug, nombre, descripcion, icono, orden) values
-  ('ventas',         'Ventas',         'Ventas, clientes y convenios corporativos',      'trending-up',   1),
+  ('ventas',         'Ventas',         'Ventas, clientes, proformas y convenios corporativos', 'trending-up',   1),
   ('marketing',      'Marketing',      'Redes, web, reputación y publicidad pagada',     'megaphone',     2),
   ('sistemas',       'Sistemas',       'Soporte, entregables y desarrollo',              'cpu',           3),
   ('inocuidad',      'Inocuidad',      'Inspecciones, BPM/PHS, hallazgos y capacitación','shield-check',  4),
@@ -61,6 +61,12 @@ from (values
      {"key":"resp_salon","label":"Encuestas respondidas","rol":"den","grupo":"Salón","unidad":"numero"},
      {"key":"pos_delivery","label":"Encuestas positivas","rol":"num","grupo":"Delivery","unidad":"numero","opcional":true},
      {"key":"resp_delivery","label":"Encuestas respondidas","rol":"den","grupo":"Delivery","unidad":"numero","opcional":true}]', 4),
+  ('ventas', 'proformas', 'Proformas',
+   'Proformas realizadas.',
+   'Porcentaje de conversión de proformas.',
+   'ratio', 'porcentaje', 'mayor', false, false, null, null,
+   '[{"key":"concretadas","label":"Proformas concretadas","rol":"num","unidad":"numero"},
+     {"key":"enviadas","label":"Proformas enviadas","rol":"den","unidad":"numero"}]', 5),
 
   -- MARKETING ---------------------------------------------------------
   ('marketing', 'seguidores_redes', 'Seguidores en redes',

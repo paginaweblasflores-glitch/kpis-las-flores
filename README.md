@@ -11,7 +11,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
 
 1. **Base de datos.** En Supabase → *SQL Editor*, ejecuta en este orden:
    - `database/01_esquema.sql`: tablas, seguridad (RLS) y funciones de contraseña
-   - `database/02_datos_iniciales.sql`: empresas, áreas, 28 indicadores y metas propuestas
+   - `database/02_datos_iniciales.sql`: empresas, áreas, 29 indicadores y metas propuestas
    - `database/02b_usuarios.sql`: usuarios y contraseñas. **No está en el repositorio.** Créalo copiando `database/02b_usuarios.ejemplo.sql` y reemplaza cada `CAMBIAR_CONTRASENA` por la contraseña real
    - `database/03_datos_demo.sql`: *(opcional)* datos de ejemplo de enero a octubre de 2026
    - `database/05_responsable.sql`: responsable designado por área (si ya tenías la base creada antes de este cambio)

@@ -73,14 +73,44 @@ update indicadores set
 where codigo = 'convenios';
 
 update indicadores set
-  dato = 'Deliveries atendidos y clientes llamados.',
+  dato = 'Deliveries atendidos, clientes contactados y clientes llamados.',
   resultado = 'Porcentaje de clientes llamados.',
   campos = '[{"key":"llamadas","label":"Clientes llamados","rol":"num","unidad":"numero"},
+             {"key":"clientes_contactados","label":"Clientes contactados","unidad":"numero","extra":true,"opcional":true},
              {"key":"deliveries","label":"Deliveries","rol":"den","unidad":"numero"}]',
   captura = '{"campos":[{"key":"deliveries","label":"Deliveries","unidad":"numero","agrega":"suma"},
-                        {"key":"llamadas","label":"Clientes llamados","unidad":"numero","agrega":"suma"}],
+                        {"key":"llamadas","label":"Clientes llamados","unidad":"numero","agrega":"suma"},
+                        {"key":"clientes_contactados","label":"Clientes contactados","unidad":"numero","agrega":"suma"}],
               "evidencia":"opcional"}'
 where codigo = 'satisfaccion_postventa';
+
+insert into indicadores (area_id, codigo, nombre, dato, resultado, calculo, unidad, sentido,
+                         acumulado_anual, permite_exceso, campos, captura, orden)
+select a.id, 'proformas', 'Proformas',
+       'Proformas realizadas.',
+       'Porcentaje de conversión de proformas.',
+       'ratio', 'porcentaje', 'mayor', false, false,
+       '[{"key":"concretadas","label":"Proformas concretadas","rol":"num","unidad":"numero"},
+         {"key":"enviadas","label":"Proformas enviadas","rol":"den","unidad":"numero"}]',
+       '{"campos":[{"key":"enviadas","label":"Proformas enviadas","unidad":"numero","agrega":"suma"},
+                   {"key":"concretadas","label":"Proformas concretadas","unidad":"numero","agrega":"suma"}],
+         "evidencia":"opcional"}',
+       5
+from areas a where a.slug = 'ventas'
+on conflict (codigo) do update set
+  area_id = excluded.area_id,
+  nombre = excluded.nombre,
+  dato = excluded.dato,
+  resultado = excluded.resultado,
+  calculo = excluded.calculo,
+  unidad = excluded.unidad,
+  sentido = excluded.sentido,
+  acumulado_anual = excluded.acumulado_anual,
+  permite_exceso = excluded.permite_exceso,
+  campos = excluded.campos,
+  captura = excluded.captura,
+  orden = excluded.orden,
+  activo = true;
 
 -- ---------------------------------------------------------------------
 -- MARKETING
