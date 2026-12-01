@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { CalendarDays, Check, ChevronDown, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
-import { agregar, principalDe } from "@/lib/diario";
+import { usePathname, useRouter } from "next/navigation";
+import { Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
+import { agregar, plural, principalDe, totalLinea } from "@/lib/diario";
 import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
+import { iniciarCarga } from "@/components/barra-carga";
 import { eliminarMovimiento, guardarMovimiento } from "./diario-actions";
-import type { Indicador, Movimiento, UnidadCampo } from "@/lib/types";
+import type { Captura, Indicador, LineaDetalle, Movimiento, UnidadCampo } from "@/lib/types";
 
 const aNumero = (s: string): number | null => {
   const t = s.trim().replace(",", ".");
@@ -22,99 +24,154 @@ const fechaCorta = (f: string) => {
   return new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 };
 
-/** Registro diario: cada indicador se guarda por separado, cuando el área quiera. */
+const cronologico = (a: Movimiento, b: Movimiento) => (a.fecha === b.fecha ? a.creado_en.localeCompare(b.creado_en) : a.fecha.localeCompare(b.fecha));
+
+/**
+ * Registro diario: cada indicador se guarda por separado para la fecha elegida arriba.
+ * Si el día ya tiene datos se muestran bloqueados; se cambian con «Editar».
+ */
 export function RegistroDiario(props: {
   empresaId: number;
   areaId: number;
   indicadores: Indicador[];
   movimientos: Movimiento[];
-  hoy: string;
+  fecha: string;
   mesLabel: string;
 }) {
   const [movs, setMovs] = useState(props.movimientos);
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-      {props.indicadores.map((ind) => (
-        <TarjetaIndicador
-          key={ind.id}
-          ind={ind}
-          empresaId={props.empresaId}
-          areaId={props.areaId}
-          hoy={props.hoy}
-          mesLabel={props.mesLabel}
-          movs={movs.filter((m) => m.indicador_id === ind.id)}
-          onGuardado={(m) => setMovs((l) => [m, ...l.filter((x) => x.id !== m.id)])}
-          onBorrado={(id) => setMovs((l) => l.filter((x) => x.id !== id))}
-        />
-      ))}
+      {props.indicadores.map((ind) => {
+        const delInd = movs.filter((m) => m.indicador_id === ind.id);
+        const delDia = delInd.filter((m) => m.tipo === "registro" && m.fecha === props.fecha).sort(cronologico).at(-1);
+        return (
+          <TarjetaIndicador
+            // Al guardar por primera vez el día, la tarjeta se vuelve a armar ya bloqueada
+            key={`${ind.id}-${delDia?.id ?? "nuevo"}`}
+            ind={ind}
+            empresaId={props.empresaId}
+            areaId={props.areaId}
+            fecha={props.fecha}
+            mesLabel={props.mesLabel}
+            movs={delInd}
+            existente={delDia ?? null}
+            onGuardado={(m) => setMovs((l) => [m, ...l.filter((x) => x.id !== m.id)])}
+            onBorrado={(id) => setMovs((l) => l.filter((x) => x.id !== id))}
+          />
+        );
+      })}
     </div>
   );
 }
 
+interface Pub {
+  titulo: string;
+  montos: Record<string, string>;
+}
+
 interface Form {
-  id?: string;
-  fecha: string;
   lineas: string[];
+  /** Publicidades: título y monto por red */
+  pubs: Pub[];
   valores: Record<string, string>;
   detalle: string;
   evidencias: string[];
 }
 
+const esDetallada = (cap: Captura) => Boolean(cap.lineas?.redes?.length || cap.lineas?.titulo);
+const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, ""])) });
+
+function formDe(cap: Captura, areaId: number, m: Movimiento | null): Form {
+  const detallada = esDetallada(cap);
+  const guardadas = (m?.lineas ?? []).filter((x): x is LineaDetalle => typeof x !== "number");
+  const sueltas = (m?.lineas ?? []).filter((x): x is number => typeof x === "number");
+  return {
+    lineas: detallada || !cap.lineas ? [] : sueltas.length ? sueltas.map(String) : [""],
+    pubs: !detallada
+      ? []
+      : guardadas.length
+        ? guardadas.map((x) => ({
+            titulo: x.titulo,
+            montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, x.montos[r.key] == null ? "" : String(x.montos[r.key])])),
+          }))
+        : [pubVacia(cap)],
+    valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m?.valores[c.key] == null ? "" : String(m.valores[c.key])])),
+    detalle: m?.detalle ?? "",
+    evidencias: m ? partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)) : [],
+  };
+}
+
+/** Forma comparable: ignora espacios y filas vacías para saber si de verdad cambió algo. */
+const huella = (f: Form) =>
+  JSON.stringify({
+    l: f.lineas.map(aNumero).filter((x) => x !== null),
+    p: f.pubs
+      .map((p) => ({ t: p.titulo.trim(), m: Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)]) }))
+      .filter((p) => p.t || p.m.some(([, v]) => v !== null)),
+    v: Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)]),
+    d: f.detalle.trim(),
+    e: f.evidencias.map((x) => x.trim()).filter(Boolean),
+  });
+
 function TarjetaIndicador({
   ind,
   empresaId,
   areaId,
-  hoy,
+  fecha,
   mesLabel,
   movs,
+  existente,
   onGuardado,
   onBorrado,
 }: {
   ind: Indicador;
   empresaId: number;
   areaId: number;
-  hoy: string;
+  fecha: string;
   mesLabel: string;
   movs: Movimiento[];
+  existente: Movimiento | null;
   onGuardado: (m: Movimiento) => void;
   onBorrado: (id: string) => void;
 }) {
   const cap = ind.captura!;
-  const vacio = (): Form => ({
-    fecha: hoy,
-    lineas: cap.lineas ? [""] : [],
-    valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, ""])),
-    detalle: "",
-    evidencias: [],
-  });
-  const [f, setF] = useState<Form>(vacio);
+  const router = useRouter();
+  const pathname = usePathname();
+  const inicial = useMemo(() => formDe(cap, areaId, existente), [cap, areaId, existente]);
+  const [f, setF] = useState<Form>(inicial);
+  const [editando, setEditando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [subiendo, setSubiendo] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
   const [pendiente, start] = useTransition();
 
-  const registros = movs.filter((m) => m.tipo === "registro").sort((a, b) => (a.fecha === b.fecha ? b.creado_en.localeCompare(a.creado_en) : b.fecha.localeCompare(a.fecha)));
+  const bloqueado = Boolean(existente) && !editando;
+  const cambio = huella(f) !== huella(inicial);
+  const registros = movs.filter((m) => m.tipo === "registro").sort((a, b) => cronologico(b, a));
   const mes = useMemo(() => agregar(ind, movs), [ind, movs]);
   const totalMes = principalDe(ind, mes);
-  const editando = Boolean(f.id);
+  const detallada = esDetallada(cap);
+  const totalLineas = detallada
+    ? f.pubs.reduce((s, p) => s + Object.values(p.montos).reduce((a, v) => a + (aNumero(v) ?? 0), 0), 0)
+    : f.lineas.map(aNumero).reduce<number>((a, b) => a + (b ?? 0), 0);
 
   const cambiar = (p: Partial<Form>) => {
     setMsg(null);
     setF((x) => ({ ...x, ...p }));
   };
 
-  const totalLineas = f.lineas.map(aNumero).reduce<number>((a, b) => a + (b ?? 0), 0);
-
   const guardar = () => {
     setMsg(null);
     start(async () => {
       const r = await guardarMovimiento({
-        id: f.id,
+        id: existente?.id,
         indicadorId: ind.id,
         empresaId,
-        fecha: f.fecha,
+        fecha,
         tipo: "registro",
-        lineas: f.lineas.map(aNumero).filter((x): x is number => x !== null),
+        lineas: detallada
+          ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
+          : f.lineas.map(aNumero).filter((x): x is number => x !== null),
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
         detalle: f.detalle,
         evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean),
@@ -124,26 +181,13 @@ function TarjetaIndicador({
         return;
       }
       onGuardado(r.movimiento);
-      setF(vacio());
+      setEditando(false);
       setMsg({ ok: true, t: r.mensaje });
     });
   };
 
-  const corregir = (m: Movimiento) => {
-    setMsg(null);
-    setF({
-      id: m.id,
-      fecha: m.fecha,
-      lineas: m.lineas?.length ? m.lineas.map(String) : cap.lineas ? [""] : [],
-      valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m.valores[c.key] == null ? "" : String(m.valores[c.key])])),
-      detalle: m.detalle ?? "",
-      evidencias: partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)),
-    });
-    document.getElementById(`ind-${ind.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   const borrar = (m: Movimiento) => {
-    if (!confirm("¿Borrar este registro?")) return;
+    if (!confirm(`¿Borrar el registro del ${fechaCorta(m.fecha)}?`)) return;
     start(async () => {
       const r = await eliminarMovimiento(m.id);
       if (!r.ok) {
@@ -151,9 +195,13 @@ function TarjetaIndicador({
         return;
       }
       onBorrado(m.id);
-      if (f.id === m.id) setF(vacio());
-      setMsg({ ok: true, t: "Borrado" });
     });
+  };
+
+  const irA = (fechaDestino: string) => {
+    if (fechaDestino === fecha) return;
+    iniciarCarga();
+    router.push(`${pathname}?fecha=${fechaDestino}`);
   };
 
   const visibles = verTodos ? registros : registros.slice(0, 5);
@@ -172,100 +220,188 @@ function TarjetaIndicador({
         </div>
       </header>
 
-      {cap.presupuesto && <Presupuesto ind={ind} empresaId={empresaId} hoy={hoy} movs={movs} onGuardado={onGuardado} />}
+      {cap.presupuesto && <Presupuesto ind={ind} empresaId={empresaId} fecha={fecha} movs={movs} onGuardado={onGuardado} />}
 
       <form
         className="space-y-4 p-5"
         onSubmit={(e) => {
           e.preventDefault();
-          guardar();
+          if (!bloqueado && cambio) guardar();
         }}
       >
-        {editando && (
-          <p className="flex items-center gap-2 rounded-xl bg-gold-50 px-3 py-2 text-[13px] font-medium text-ink">
-            <Pencil className="h-4 w-4 text-ink-2" /> Corrigiendo el registro del {fechaCorta(f.fecha)}
+        {existente && (
+          <p className={cx("flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium", editando ? "bg-gold-50 text-ink" : "bg-ok-50 text-ok")}>
+            {editando ? <Pencil className="h-4 w-4 text-ink-2" /> : <Check className="h-4 w-4" />}
+            {editando ? `Editando el registro del ${fechaCorta(fecha)}` : `Registrado el ${fechaCorta(fecha)}`}
           </p>
         )}
 
-        {/* Montos sueltos: venta 1, venta 2... */}
-        {cap.lineas && (
-          <div>
-            <div className="space-y-2">
-              {f.lineas.map((l, k) => (
-                <div key={k} className="flex items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <CampoNumero
-                      id={`${ind.id}-l${k}`}
-                      label={`${cap.lineas!.label} ${k + 1}`}
-                      unidad={cap.lineas!.unidad}
-                      valor={l}
-                      onChange={(v) => cambiar({ lineas: f.lineas.map((x, j) => (j === k ? v : x)) })}
-                    />
+        <fieldset disabled={bloqueado} className="space-y-4">
+          {/* Publicidades: título y monto por red */}
+          {cap.lineas && detallada && (
+            <div>
+              <div className="space-y-3">
+                {f.pubs.map((p, k) => {
+                  const setPub = (q: Partial<Pub>) => cambiar({ pubs: f.pubs.map((x, j) => (j === k ? { ...x, ...q } : x)) });
+                  const subtotal = Object.values(p.montos).reduce((a, v) => a + (aNumero(v) ?? 0), 0);
+                  return (
+                    <div key={k} className={cx("rounded-xl border p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
+                        <p className="text-[13.5px] font-semibold text-brand">
+                          {cap.lineas!.label} {k + 1}
+                        </p>
+                        <span className="flex items-center gap-2">
+                          {subtotal > 0 && <span className="text-[13px] font-semibold tabular text-ink">{fmtNumero(subtotal, "soles")}</span>}
+                          {!bloqueado && f.pubs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => cambiar({ pubs: f.pubs.filter((_, j) => j !== k) })}
+                              aria-label={`Quitar ${cap.lineas!.label.toLowerCase()} ${k + 1}`}
+                              className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          )}
+                        </span>
+                      </div>
+                      {cap.lineas!.titulo && (
+                        <div className="mb-3">
+                          <label htmlFor={`${ind.id}-p${k}-titulo`} className={labelCls}>
+                            {cap.lineas!.titulo.label} <span className="text-bad">*</span>
+                          </label>
+                          <input
+                            id={`${ind.id}-p${k}-titulo`}
+                            className={inputCls}
+                            value={p.titulo}
+                            maxLength={120}
+                            placeholder={cap.lineas!.titulo.ayuda}
+                            onChange={(e) => setPub({ titulo: e.target.value })}
+                          />
+                        </div>
+                      )}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {(cap.lineas!.redes ?? []).map((r) => (
+                          <CampoNumero
+                            key={r.key}
+                            id={`${ind.id}-p${k}-${r.key}`}
+                            label={r.label}
+                            unidad="soles"
+                            valor={p.montos[r.key] ?? ""}
+                            bloqueado={bloqueado}
+                            onChange={(v) => setPub({ montos: { ...p.montos, [r.key]: v } })}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {!bloqueado && <p className="mt-2 text-[12.5px] text-muted">Llena solo las redes donde se pagó.</p>}
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                {!bloqueado ? (
+                  <button type="button" onClick={() => cambiar({ pubs: [...f.pubs, pubVacia(cap)] })} className={btnSm.secondary}>
+                    <Plus className="h-4 w-4" /> Otra {cap.lineas.label.toLowerCase()}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {totalLineas > 0 && (
+                  <p className="text-[13.5px] text-ink-2">
+                    Total: <span className="font-bold tabular text-ink">{fmtNumero(totalLineas, "soles")}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Montos sueltos: venta 1, venta 2... */}
+          {cap.lineas && !detallada && (
+            <div>
+              <div className="space-y-2">
+                {f.lineas.map((l, k) => (
+                  <div key={k} className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1">
+                      <CampoNumero
+                        id={`${ind.id}-l${k}`}
+                        label={`${cap.lineas!.label} ${k + 1}`}
+                        unidad={cap.lineas!.unidad}
+                        valor={l}
+                        bloqueado={bloqueado}
+                        onChange={(v) => cambiar({ lineas: f.lineas.map((x, j) => (j === k ? v : x)) })}
+                      />
+                    </div>
+                    {!bloqueado && f.lineas.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => cambiar({ lineas: f.lineas.filter((_, j) => j !== k) })}
+                        aria-label={`Quitar ${cap.lineas!.label.toLowerCase()} ${k + 1}`}
+                        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
-                  {f.lineas.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => cambiar({ lineas: f.lineas.filter((_, j) => j !== k) })}
-                      aria-label={`Quitar ${cap.lineas!.label.toLowerCase()} ${k + 1}`}
-                      className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                {!bloqueado ? (
+                  <button type="button" onClick={() => cambiar({ lineas: [...f.lineas, ""] })} className={btnSm.secondary}>
+                    <Plus className="h-4 w-4" /> Otra {cap.lineas.label.toLowerCase()}
+                  </button>
+                ) : (
+                  <span />
+                )}
+                {f.lineas.length > 1 && (
+                  <p className="text-[13.5px] text-ink-2">
+                    Total: <span className="font-bold tabular text-ink">{fmtNumero(totalLineas, cap.lineas.unidad)}</span>
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          {cap.texto && (
+            <div>
+              <label htmlFor={`${ind.id}-texto`} className={labelCls}>
+                {cap.texto.label} <span className="text-bad">*</span>
+              </label>
+              <input
+                id={`${ind.id}-texto`}
+                className={inputCls}
+                value={f.detalle}
+                maxLength={200}
+                placeholder={cap.texto.ayuda}
+                onChange={(e) => cambiar({ detalle: e.target.value })}
+              />
+            </div>
+          )}
+
+          {cap.campos && cap.campos.length > 0 && (
+            <div
+              className={cx(
+                "grid grid-cols-1 gap-4",
+                cap.campos.length > 1 && "sm:grid-cols-2",
+                // Tres campos cortos (Facebook, Instagram, TikTok) van en una fila; si no, el primero ocupa todo el ancho
+                cap.campos.length === 3 && cap.campos.every((c) => c.label.length <= 12)
+                  ? "sm:grid-cols-3"
+                  : cap.campos.length % 2 === 1 && "sm:[&>*:first-child]:col-span-2",
+              )}
+            >
+              {cap.campos.map((c) => (
+                <CampoNumero
+                  key={c.key}
+                  id={`${ind.id}-${c.key}`}
+                  label={c.label}
+                  unidad={c.unidad}
+                  opcional={c.opcional}
+                  valor={f.valores[c.key] ?? ""}
+                  bloqueado={bloqueado}
+                  onChange={(v) => cambiar({ valores: { ...f.valores, [c.key]: v } })}
+                />
               ))}
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <button type="button" onClick={() => cambiar({ lineas: [...f.lineas, ""] })} className={btnSm.secondary}>
-                <Plus className="h-4 w-4" /> Otra {cap.lineas.label.toLowerCase()}
-              </button>
-              {f.lineas.length > 1 && (
-                <p className="text-[13.5px] text-ink-2">
-                  Total: <span className="font-bold tabular text-ink">{fmtNumero(totalLineas, cap.lineas.unidad)}</span>
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
-        {cap.texto && (
-          <div>
-            <label htmlFor={`${ind.id}-texto`} className={labelCls}>
-              {cap.texto.label} <span className="text-bad">*</span>
-            </label>
-            <input
-              id={`${ind.id}-texto`}
-              className={inputCls}
-              value={f.detalle}
-              maxLength={200}
-              placeholder={cap.texto.ayuda}
-              onChange={(e) => cambiar({ detalle: e.target.value })}
-            />
-          </div>
-        )}
-
-        {cap.campos && cap.campos.length > 0 && (
-          <div
-            className={cx(
-              "grid grid-cols-1 gap-4",
-              cap.campos.length > 1 && "sm:grid-cols-2",
-              // Tres campos cortos (Facebook, Instagram, TikTok) van en una fila; si no, el primero ocupa todo el ancho
-              cap.campos.length === 3 && cap.campos.every((c) => c.label.length <= 12) ? "sm:grid-cols-3" : cap.campos.length % 2 === 1 && "sm:[&>*:first-child]:col-span-2",
-            )}
-          >
-            {cap.campos.map((c) => (
-              <CampoNumero
-                key={c.key}
-                id={`${ind.id}-${c.key}`}
-                label={c.label}
-                unidad={c.unidad}
-                opcional={c.opcional}
-                valor={f.valores[c.key] ?? ""}
-                onChange={(v) => cambiar({ valores: { ...f.valores, [c.key]: v } })}
-              />
-            ))}
-          </div>
-        )}
+          )}
+        </fieldset>
 
         <EvidenciaEditor
           id={`${ind.id}-ev`}
@@ -276,38 +412,51 @@ function TarjetaIndicador({
             setF((x) => ({ ...x, evidencias: fn(x.evidencias) }));
           }}
           obligatoria={cap.evidencia === "obligatoria"}
+          disabled={bloqueado}
           onSubiendo={setSubiendo}
         />
 
-        <div className="flex flex-wrap items-center gap-3 border-t border-line-2 pt-4">
-          <label className="relative inline-flex items-center">
-            <span className="sr-only">Fecha</span>
-            <CalendarDays className="pointer-events-none absolute left-3 h-4 w-4 text-muted" />
-            <input
-              type="date"
-              value={f.fecha}
-              max={hoy}
-              onChange={(e) => cambiar({ fecha: e.target.value || hoy })}
-              className={cx(inputCls, "h-11 w-[170px] pl-9 text-[14px]")}
-            />
-          </label>
-          <button type="submit" className={cx(btn.primary, "ml-auto")} disabled={pendiente || subiendo}>
-            <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : editando ? "Guardar corrección" : "Guardar"}
-          </button>
-          {editando && (
-            <button type="button" className={btn.ghost} onClick={() => setF(vacio())}>
-              Cancelar
-            </button>
-          )}
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 pt-4">
           {msg && (
-            <p role="status" className={cx("basis-full text-[13.5px]", msg.ok ? "inline-flex items-center gap-1 font-semibold text-ok" : "text-bad")}>
+            <p role="status" className={cx("mr-auto text-[13.5px]", msg.ok ? "inline-flex items-center gap-1 font-semibold text-ok" : "text-bad")}>
               {msg.ok && <Check className="h-4 w-4" />} {msg.t}
             </p>
+          )}
+          {bloqueado ? (
+            <button
+              type="button"
+              className={btn.secondary}
+              onClick={() => {
+                setMsg(null);
+                setEditando(true);
+              }}
+            >
+              <Pencil className="h-4 w-4" /> Editar
+            </button>
+          ) : (
+            <>
+              {existente && (
+                <button
+                  type="button"
+                  className={btn.ghost}
+                  onClick={() => {
+                    setF(inicial);
+                    setEditando(false);
+                    setMsg(null);
+                  }}
+                >
+                  Cancelar
+                </button>
+              )}
+              <button type="submit" className={btn.primary} disabled={pendiente || subiendo || !cambio}>
+                <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : existente ? "Guardar cambios" : "Guardar"}
+              </button>
+            </>
           )}
         </div>
       </form>
 
-      {/* Registros del mes */}
+      {/* Registros del mes: clic en uno para verlo o editarlo */}
       <div className="mt-auto border-t border-line-2 bg-tint">
         {registros.length === 0 ? (
           <p className="px-5 py-3.5 text-[13px] text-muted">Sin registros en {mesLabel.toLowerCase()}</p>
@@ -315,27 +464,34 @@ function TarjetaIndicador({
           <>
             <ul className="divide-y divide-line-2">
               {visibles.map((m) => {
-                const deHoy = diaLima(m.creado_en) === hoy;
                 const nEv = partirEvidencias(m.evidencia).length;
+                const actual = m.fecha === fecha;
                 return (
-                  <li key={m.id} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px]">
-                    <span className="w-[86px] shrink-0 capitalize text-ink-2">{fechaCorta(m.fecha)}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumen(ind, m)}</span>
-                    {nEv > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted" title={`${nEv} evidencia(s)`}>
-                        <Paperclip className="h-3.5 w-3.5" /> {nEv}
-                      </span>
-                    )}
-                    {deHoy && (
-                      <span className="flex shrink-0 gap-0.5">
-                        <button type="button" onClick={() => corregir(m)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-white hover:text-brand" aria-label="Corregir" title="Corregir">
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" onClick={() => borrar(m)} className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad" aria-label="Borrar" title="Borrar">
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </span>
-                    )}
+                  <li key={m.id} className={cx("flex items-center gap-1 pr-3 text-[13.5px]", actual && "bg-white")}>
+                    <button
+                      type="button"
+                      onClick={() => irA(m.fecha)}
+                      title={actual ? undefined : "Ver este día"}
+                      className={cx("flex min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-left", !actual && "hover:text-brand")}
+                    >
+                      <span className={cx("w-[86px] shrink-0 capitalize", actual ? "font-semibold text-brand" : "text-ink-2")}>{fechaCorta(m.fecha)}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumen(ind, m)}</span>
+                      {nEv > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted" title={`${nEv} evidencia(s)`}>
+                          <Paperclip className="h-3.5 w-3.5" /> {nEv}
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => borrar(m)}
+                      disabled={pendiente}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad"
+                      aria-label={`Borrar el registro del ${fechaCorta(m.fecha)}`}
+                      title="Borrar"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </li>
                 );
               })}
@@ -361,22 +517,19 @@ function TarjetaIndicador({
 function Presupuesto({
   ind,
   empresaId,
-  hoy,
+  fecha,
   movs,
   onGuardado,
 }: {
   ind: Indicador;
   empresaId: number;
-  hoy: string;
+  fecha: string;
   movs: Movimiento[];
   onGuardado: (m: Movimiento) => void;
 }) {
   const cap = ind.captura!;
   const key = cap.presupuesto!.key;
-  const ultimo = movs
-    .filter((m) => m.tipo === "presupuesto")
-    .sort((a, b) => (a.fecha === b.fecha ? a.creado_en.localeCompare(b.creado_en) : a.fecha.localeCompare(b.fecha)))
-    .at(-1);
+  const ultimo = movs.filter((m) => m.tipo === "presupuesto").sort(cronologico).at(-1);
   const actual = ultimo?.valores[key] ?? null;
   const [editar, setEditar] = useState(actual === null);
   const [valor, setValor] = useState(actual === null ? "" : String(actual));
@@ -394,8 +547,8 @@ function Presupuesto({
           <span className="text-ink-2">{cap.presupuesto!.label}:</span>
           <span className="font-bold tabular text-ink">{fmtNumero(actual, "soles")}</span>
           <span className="text-muted">· gastado {fmtNumero(gastado, "soles")}</span>
-          <button type="button" onClick={() => setEditar(true)} className="ml-auto text-[13px] font-semibold text-brand hover:underline">
-            Cambiar
+          <button type="button" onClick={() => setEditar(true)} className="ml-auto inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+            <Pencil className="h-3.5 w-3.5" /> Editar
           </button>
         </div>
         {pct !== null && (
@@ -407,6 +560,7 @@ function Presupuesto({
     );
   }
 
+  const cambio = aNumero(valor) !== actual;
   return (
     <form
       className="flex flex-wrap items-end gap-3 border-b border-line-2 bg-gold-50/60 px-5 py-4"
@@ -414,7 +568,7 @@ function Presupuesto({
         e.preventDefault();
         setError(null);
         start(async () => {
-          const r = await guardarMovimiento({ indicadorId: ind.id, empresaId, fecha: hoy, tipo: "presupuesto", valores: { [key]: aNumero(valor) } });
+          const r = await guardarMovimiento({ id: ultimo?.id, indicadorId: ind.id, empresaId, fecha, tipo: "presupuesto", valores: { [key]: aNumero(valor) } });
           if (!r.ok) {
             setError(r.error);
             return;
@@ -427,21 +581,24 @@ function Presupuesto({
       <div className="min-w-[180px] flex-1">
         <CampoNumero id={`${ind.id}-presupuesto`} label={`${cap.presupuesto!.label} (recibido de Gerencia)`} unidad="soles" valor={valor} onChange={setValor} />
       </div>
-      <button type="submit" className={btn.secondary} disabled={pendiente}>
-        <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : "Guardar presupuesto"}
-      </button>
       {actual !== null && (
-        <button type="button" className={btn.ghost} onClick={() => setEditar(false)}>
+        <button
+          type="button"
+          className={btn.ghost}
+          onClick={() => {
+            setValor(String(actual));
+            setEditar(false);
+          }}
+        >
           Cancelar
         </button>
       )}
+      <button type="submit" className={btn.secondary} disabled={pendiente || !cambio || aNumero(valor) === null}>
+        <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : "Guardar presupuesto"}
+      </button>
       {error && <p className="basis-full text-[13px] text-bad">{error}</p>}
     </form>
   );
-}
-
-function diaLima(iso: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 }
 
 function detalleRatio(ind: Indicador, v: Record<string, number | null>) {
@@ -459,8 +616,10 @@ function resumen(ind: Indicador, m: Movimiento) {
   if (m.detalle) partes.push(m.detalle);
   if (cap.lineas) {
     const l = m.lineas ?? [];
-    const total = fmtNumero(m.valores[cap.lineas.key] ?? 0, cap.lineas.unidad);
-    partes.push(l.length > 1 ? `${l.length} ${cap.lineas.label.toLowerCase()}s · ${total}` : total);
+    const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);
+    const titulos = l.flatMap((x) => (typeof x === "number" || !x.titulo ? [] : [x.titulo]));
+    if (titulos.length) partes.push(`${titulos.join(", ")} · ${total}`);
+    else partes.push(l.length > 1 ? `${l.length} ${plural(cap.lineas.label).toLowerCase()} · ${total}` : total);
   }
   for (const c of cap.campos ?? []) {
     const v = m.valores[c.key];
@@ -470,7 +629,7 @@ function resumen(ind: Indicador, m: Movimiento) {
   return partes.join(" · ");
 }
 
-/** Campo numérico con la unidad a un costado (S/, N.º, de 5). */
+/** Campo numérico con la unidad a un costado (S/, N.º, de 5). Bloqueado: se lee, no se edita. */
 function CampoNumero({
   id,
   label,
@@ -478,6 +637,7 @@ function CampoNumero({
   valor,
   onChange,
   opcional,
+  bloqueado,
 }: {
   id: string;
   label: string;
@@ -485,6 +645,7 @@ function CampoNumero({
   valor: string;
   onChange: (v: string) => void;
   opcional?: boolean;
+  bloqueado?: boolean;
 }) {
   const prefijo = unidad === "soles" ? "S/" : unidad === "posicion" ? "N.º" : null;
   const sufijo = unidad === "rating" ? "de 5" : null;
@@ -495,7 +656,14 @@ function CampoNumero({
         {label}
         {opcional && <span className="ml-1 font-normal text-muted">(opcional)</span>}
       </label>
-      <div className="flex h-11 overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] transition-[border-color,box-shadow] hover:border-[#93a39a] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
+      <div
+        className={cx(
+          "flex h-11 overflow-hidden rounded-xl border-[1.5px] transition-[border-color,box-shadow]",
+          bloqueado
+            ? "border-line bg-tint"
+            : "border-field-line bg-field shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] hover:border-[#93a39a] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15",
+        )}
+      >
         {prefijo && <span className="grid min-w-[46px] place-items-center border-r border-line bg-tint px-2 text-[13.5px] font-semibold text-ink-2">{prefijo}</span>}
         <input
           id={id}
@@ -505,9 +673,11 @@ function CampoNumero({
           max={unidad === "rating" ? 5 : undefined}
           step={step}
           value={valor}
+          disabled={bloqueado}
           onChange={(e) => onChange(e.target.value)}
-          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[15px] font-medium tabular text-ink outline-none"
+          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[15px] font-medium tabular text-ink outline-none disabled:text-ink"
         />
+        {bloqueado && <Lock className="mr-3 h-3.5 w-3.5 shrink-0 self-center text-faint" aria-hidden />}
         {sufijo && <span className="grid place-items-center whitespace-nowrap border-l border-line bg-tint px-3 text-[13px] text-ink-2">{sufijo}</span>}
       </div>
     </div>

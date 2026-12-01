@@ -1,5 +1,6 @@
 "use client";
 
+import { recordarEmpresa } from "@/lib/empresa-cliente";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useTransition } from "react";
@@ -36,6 +37,7 @@ export function ElegirNegocio({
             disabled={pendiente}
             onClick={() =>
               start(async () => {
+                recordarEmpresa(e.slug);
                 iniciarCarga();
                 await cambiarEmpresa(e.slug);
                 router.refresh();

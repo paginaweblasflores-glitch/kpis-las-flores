@@ -1,5 +1,6 @@
 "use client";
 
+import { recordarEmpresa } from "@/lib/empresa-cliente";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -157,6 +158,9 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
     setAbierto(false);
     if (slug === seleccionLocal) return;
     setSeleccionLocal(slug);
+    // Se guarda al instante en el navegador: si el usuario abre otra página antes de que
+    // responda el servidor, esa página ya llega con el negocio elegido (sin pedirlo otra vez)
+    recordarEmpresa(slug);
     iniciarCarga();
     start(async () => {
       await cambiarEmpresa(slug);

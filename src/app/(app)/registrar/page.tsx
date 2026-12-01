@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { crearLector, obtenerCatalogo, obtenerDataset, registroDe } from "@/lib/data";
-import { leerPeriodo, type SearchParams } from "@/lib/periodo";
+import { leerPeriodo, param, type SearchParams } from "@/lib/periodo";
 import { MESES, MESES_CORTOS, fmtFecha, periodoLabel, ultimosMeses } from "@/lib/format";
 import { puedeRegistrar } from "@/lib/permisos";
 import { db } from "@/lib/supabase";
@@ -14,6 +14,7 @@ import { RegistroForm, type Historico } from "./registro-form";
 import { ElegirNegocio } from "./elegir-negocio";
 import { MesVisible } from "./mes-visible";
 import { RegistroDiario } from "./registro-diario";
+import { SelectorFecha } from "@/components/selector-fecha";
 import { esDiaria, hoyLima, partesFecha } from "@/lib/diario";
 import type { Auditoria, Movimiento, Valores } from "@/lib/types";
 
@@ -31,7 +32,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
   const inds = cat.indicadores.filter((i) => i.area_id === area.id);
 
   // Ventas y Marketing: registro diario, cada indicador por separado
-  if (esDiaria(area)) return <RegistrarDiario area={area} empresa={empresa} empresas={cat.empresas} inds={inds} />;
+  if (esDiaria(area)) return <RegistrarDiario area={area} empresa={empresa} empresas={cat.empresas} inds={inds} sp={sp} />;
 
   const [dsPropio, dsPublico] = await Promise.all([
     obtenerDataset(true, u.area_id ?? undefined),
@@ -254,36 +255,48 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
 
 type Cat = Awaited<ReturnType<typeof obtenerCatalogo>>;
 
-async function RegistrarDiario({ area, empresa, empresas, inds }: { area: Cat["areas"][number]; empresa: Cat["empresas"][number] | null; empresas: Cat["empresas"]; inds: Cat["indicadores"] }) {
+async function RegistrarDiario({
+  area,
+  empresa,
+  empresas,
+  inds,
+  sp,
+}: {
+  area: Cat["areas"][number];
+  empresa: Cat["empresas"][number] | null;
+  empresas: Cat["empresas"];
+  inds: Cat["indicadores"];
+  sp: Awaited<SearchParams>;
+}) {
   const hoy = hoyLima();
-  const { anio, mes, dia } = partesFecha(hoy);
-  const fechaTexto = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(Date.UTC(anio, mes - 1, dia))).replace(",", "");
+  // Fecha a registrar: por defecto hoy; se puede elegir cualquier día pasado
+  const pedida = param(sp, "fecha");
+  const fecha = pedida && /^\d{4}-\d{2}-\d{2}$/.test(pedida) && pedida <= hoy && pedida >= "2020-01-01" ? pedida : hoy;
+  const { anio, mes, dia } = partesFecha(fecha);
+  const fechaTexto = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
+    .format(new Date(Date.UTC(anio, mes - 1, dia)))
+    .replace(",", "");
 
-  const encabezado = (
-    <PageHeader
-      title="Registrar datos"
-      subtitle={
-        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-            <AreaIcon icono={area.icono} className="h-4 w-4 text-brand" /> {area.nombre}
-          </span>
-          {empresa && (
-            <>
-              <span className="text-faint">/</span>
-              <span>{empresa.nombre}</span>
-            </>
-          )}
+  const migas = (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+        <AreaIcon icono={area.icono} className="h-4 w-4 text-brand" /> {area.nombre}
+      </span>
+      {empresa && (
+        <>
           <span className="text-faint">/</span>
-          <span className="first-letter:uppercase">Hoy, {fechaTexto}</span>
-        </span>
-      }
-    />
+          <span>{empresa.nombre}</span>
+        </>
+      )}
+      <span className="text-faint">/</span>
+      <span className="first-letter:uppercase">{fecha === hoy ? `Hoy, ${fechaTexto}` : fechaTexto}</span>
+    </span>
   );
 
   if (!empresa) {
     return (
       <div className="mx-auto max-w-[1180px]">
-        {encabezado}
+        <PageHeader title="Registrar datos" subtitle={migas} />
         <ElegirNegocio
           empresas={empresas.map((e) => ({ slug: e.slug, nombre: e.nombre, icono: e.icono, color: e.color, estado: null }))}
         />
@@ -291,27 +304,38 @@ async function RegistrarDiario({ area, empresa, empresas, inds }: { area: Cat["a
     );
   }
 
+  // Todo el mes de la fecha elegida (totales del mes y días con registros)
   const desde = `${anio}-${String(mes).padStart(2, "0")}-01`;
+  const hasta = `${anio}-${String(mes).padStart(2, "0")}-${String(new Date(Date.UTC(anio, mes, 0)).getUTCDate()).padStart(2, "0")}`;
   const { data } = await db()
     .from("movimientos")
     .select("id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
     .eq("empresa_id", empresa.id)
     .eq("area_id", area.id)
     .gte("fecha", desde)
+    .lte("fecha", hasta)
     .order("fecha", { ascending: false })
     .order("creado_en", { ascending: false })
-    .limit(2000);
+    .limit(3000);
+  const movimientos = (data ?? []) as Movimiento[];
+  const marcados = [...new Set(movimientos.filter((m) => m.tipo === "registro").map((m) => m.fecha))];
 
   return (
     <div className="mx-auto max-w-[1320px]">
-      {encabezado}
+      <header className="mb-7">
+        <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Registrar datos</h1>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 text-[14.5px] text-ink-2">
+          {migas}
+          <SelectorFecha key={fecha} fecha={fecha} hoy={hoy} marcados={marcados} />
+        </div>
+      </header>
       <RegistroDiario
-        key={empresa.id}
+        key={`${empresa.id}-${fecha}`}
         empresaId={empresa.id}
         areaId={area.id}
         indicadores={inds.filter((i) => i.captura)}
-        movimientos={(data ?? []) as Movimiento[]}
-        hoy={hoy}
+        movimientos={movimientos}
+        fecha={fecha}
         mesLabel={MESES[mes - 1]}
       />
     </div>

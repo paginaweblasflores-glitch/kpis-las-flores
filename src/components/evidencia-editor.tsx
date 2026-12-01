@@ -132,6 +132,7 @@ export function EvidenciaEditor({
           ))}
         </ul>
       )}
+      {disabled && valor.length === 0 && <p className="text-[13.5px] text-muted">Sin evidencia</p>}
       {!disabled && valor.length < MAX_EVIDENCIAS && (
         <div className="flex flex-wrap gap-2">
           <label className={cx(btnSm.secondary, "cursor-pointer", subiendo && "pointer-events-none opacity-55")}>

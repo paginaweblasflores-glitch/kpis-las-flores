@@ -52,7 +52,15 @@ export interface CampoCaptura {
 /** Formulario de captura de un indicador diario (Ventas, Marketing). */
 export interface Captura {
   /** Montos sueltos que se suman: venta 1, venta 2... */
-  lineas?: { key: string; label: string; unidad: UnidadCampo };
+  lineas?: {
+    key: string;
+    label: string;
+    unidad: UnidadCampo;
+    /** Cada línea lleva un título (p. ej. «Eventos nocturnos») */
+    titulo?: { label: string; ayuda?: string };
+    /** Monto por red (Facebook, Instagram, TikTok): se puede pagar en una, dos o todas */
+    redes?: { key: string; label: string }[];
+  };
   campos?: CampoCaptura[];
   /** Un texto por registro (p. ej. el convenio firmado) */
   texto?: { label: string; ayuda?: string };
@@ -66,6 +74,11 @@ export interface Captura {
   grafico?: boolean;
 }
 
+export interface LineaDetalle {
+  titulo: string;
+  montos: Record<string, number>;
+}
+
 export interface Movimiento {
   id: string;
   empresa_id: number;
@@ -74,7 +87,8 @@ export interface Movimiento {
   fecha: string;
   tipo: "registro" | "presupuesto";
   valores: Valores;
-  lineas: number[] | null;
+  /** Montos sueltos (ventas) o publicidades con título y monto por red */
+  lineas: (number | LineaDetalle)[] | null;
   detalle: string | null;
   evidencia: string | null;
   creado_por: string | null;

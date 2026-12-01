@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, hoyLima, partesFecha, principalDe } from "@/lib/diario";
+import { agregar, claveRed, hoyLima, partesFecha, plural, principalDe, totalLinea } from "@/lib/diario";
 import { fmtNumero } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
 import { GraficoDiario, type Serie } from "@/components/charts";
@@ -124,6 +124,8 @@ function resumenRango(ind: Indicador, movs: Movimiento[]) {
   const agg = agregar(ind, movs);
   let principal = principalDe(ind, agg);
   const lineas: string[] = [];
+  let titulo = "En el rango";
+  let unidad: UnidadIndicador = ind.unidad;
 
   // Publicidad: presupuesto de cada mes del rango (el último registrado de cada mes)
   if (cap.presupuesto && cap.lineas) {
@@ -133,8 +135,18 @@ function resumenRango(ind: Indicador, movs: Movimiento[]) {
     }
     const presupuesto = [...porMes.values()].reduce((s, m) => s + (m.valores[cap.presupuesto!.key] ?? 0), 0);
     const gastado = agg?.[cap.lineas.key] ?? 0;
-    principal = presupuesto > 0 ? (gastado / presupuesto) * 100 : null;
-    lineas.push(`Gastado ${fmtNumero(gastado, "soles")} de ${porMes.size ? fmtNumero(presupuesto, "soles") : "— (sin presupuesto)"}`);
+    if (presupuesto > 0) {
+      principal = (gastado / presupuesto) * 100;
+      unidad = "porcentaje";
+      titulo = "Presupuesto gastado";
+      lineas.push(`Gastado ${fmtNumero(gastado, "soles")} de ${fmtNumero(presupuesto, "soles")}`);
+    } else {
+      // Sin presupuesto registrado: se muestra lo gastado
+      principal = regs.length ? gastado : null;
+      unidad = "soles";
+      titulo = "Gastado";
+      lineas.push("Sin presupuesto registrado");
+    }
   } else if (ind.calculo === "ratio" && agg) {
     const num = ind.campos.find((c) => c.rol === "num")!;
     const den = ind.campos.find((c) => c.rol === "den")!;
@@ -165,8 +177,7 @@ function resumenRango(ind: Indicador, movs: Movimiento[]) {
   }
   lineas.push(`${regs.length} ${regs.length === 1 ? "registro" : "registros"}`);
 
-  const unidad: UnidadIndicador = cap.presupuesto ? "porcentaje" : ind.unidad;
-  return { principal, unidad, lineas };
+  return { principal, unidad, lineas, titulo };
 }
 
 /** Serie por fecha para el gráfico. */
@@ -175,14 +186,20 @@ function seriePorDia(ind: Indicador, movs: Movimiento[]) {
   const regs = registrosDe(movs);
   const fechas = [...new Set(regs.map((m) => m.fecha))].sort();
   const stock = camposStock(ind);
+  const redes = cap.lineas?.redes ?? [];
   const multi = !cap.lineas && stock.length > 1;
-  const series: Serie[] = multi
-    ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
-    : [{ key: "v", nombre: cap.lineas ? `${cap.lineas.label}s del día` : ind.nombre, color: "#2e5e4e" }];
+  // Publicidad: barras apiladas por red (Facebook, Instagram, TikTok)
+  const series: Serie[] = redes.length
+    ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
+    : multi
+      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
+      : [{ key: "v", nombre: cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
   const datos = fechas.map((f) => {
     const delDia = regs.filter((m) => m.fecha === f);
     const fila: Record<string, string | number | null> = { label: fechaCorta(f) };
-    if (multi) {
+    if (redes.length) {
+      for (const r of redes) fila[r.key] = delDia.reduce((s, m) => s + (m.valores[claveRed(cap.lineas!.key, r.key)] ?? 0), 0);
+    } else if (multi) {
       const agg = agregar(ind, delDia);
       for (const c of stock) fila[c.key] = agg?.[c.key] ?? null;
     } else if (cap.lineas) {
@@ -216,7 +233,7 @@ function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movim
     <>
       <div className={cx("grid grid-cols-1", conGrafico && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
         <div className="p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">{cap.presupuesto ? "Presupuesto gastado" : "En el rango"}</p>
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">{r.titulo}</p>
           <p className={cx("mt-1 text-[30px] font-bold tracking-[-0.02em] tabular", r.principal === null ? "text-[20px] text-muted" : "text-ink")}>
             {r.principal === null ? "Sin datos" : fmtNumero(r.principal, r.unidad)}
           </p>
@@ -248,7 +265,7 @@ function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movim
                 <tr className="border-y border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
                   <th className="px-5 py-2 font-semibold">Fecha</th>
                   {cap.texto && <th className="px-3 py-2 font-semibold">{cap.texto.label}</th>}
-                  {cap.lineas && <th className="px-3 py-2 font-semibold">{cap.lineas.label}s</th>}
+                  {cap.lineas && <th className="px-3 py-2 font-semibold">{plural(cap.lineas.label)}</th>}
                   {cap.lineas && <th className="px-3 py-2 text-right font-semibold">Total</th>}
                   {(cap.campos ?? []).map((c) => (
                     <th key={c.key} className="px-3 py-2 text-right font-semibold">
@@ -269,7 +286,30 @@ function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movim
                       <td className="whitespace-nowrap px-5 py-2 font-medium text-ink">{fechaLarga(m.fecha)}</td>
                       {cap.texto && <td className="px-3 py-2 text-ink">{m.detalle}</td>}
                       {cap.lineas && (
-                        <td className="px-3 py-2 tabular text-ink-2">{(m.lineas ?? []).map((x) => fmtNumero(x, cap.lineas!.unidad)).join(" · ")}</td>
+                        <td className="px-3 py-2 tabular text-ink-2">
+                          {(m.lineas ?? []).every((x) => typeof x === "number") ? (
+                            (m.lineas ?? []).map((x) => fmtNumero(totalLinea(x), cap.lineas!.unidad)).join(" · ")
+                          ) : (
+                            <ul className="space-y-1">
+                              {(m.lineas ?? []).map((x, i) =>
+                                typeof x === "number" ? (
+                                  <li key={i}>{fmtNumero(x, cap.lineas!.unidad)}</li>
+                                ) : (
+                                  <li key={i}>
+                                    <span className="font-medium text-ink">{x.titulo}</span>
+                                    <span className="text-muted">
+                                      {" · "}
+                                      {(cap.lineas!.redes ?? [])
+                                        .filter((r) => x.montos[r.key] != null)
+                                        .map((r) => `${r.label} ${fmtNumero(x.montos[r.key], "soles")}`)
+                                        .join(" · ")}
+                                    </span>
+                                  </li>
+                                ),
+                              )}
+                            </ul>
+                          )}
+                        </td>
                       )}
                       {cap.lineas && <td className="px-3 py-2 text-right font-semibold tabular text-ink">{fmtNumero(m.valores[cap.lineas.key], cap.lineas.unidad)}</td>}
                       {(cap.campos ?? []).map((c) => (

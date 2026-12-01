@@ -12,7 +12,7 @@ import { AreaIcon } from "@/components/iconos";
 import { BotonVerAvisos } from "@/components/avisos-campana";
 import { Card, CardHeader, EmpresaChip, EstadoBadge, PageHeader, SectionTitle, SemaforoBadge, Tendencia, btn, cx } from "@/components/ui";
 import type { Empresa } from "@/lib/types";
-import { esDiaria, hoyLima } from "@/lib/diario";
+import { esDiaria, hoyLima, partesFecha } from "@/lib/diario";
 import { db } from "@/lib/supabase";
 
 export const metadata = { title: "Panel principal" };
@@ -22,9 +22,12 @@ const DESTACADOS = ["ventas_generadas", "satisfaccion_postventa", "costo_persona
 
 export default async function PanelPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
-  const { anio, mes } = leerPeriodo(sp);
   const u = await requerirUsuario();
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
+  // Ventas y Marketing registran a diario: por defecto ven el mes en curso (el resto, el mes cerrado)
+  const areaDiaria = !veTodo(u) && esDiaria(cat.areas.find((a) => a.id === u.area_id));
+  const hoyP = partesFecha(hoyLima());
+  const { anio, mes } = areaDiaria && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
   const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";

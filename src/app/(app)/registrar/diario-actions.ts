@@ -5,9 +5,9 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { esDiaria, hoyLima } from "@/lib/diario";
+import { claveRed, esDiaria, hoyLima, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida } from "@/lib/evidencia";
-import type { Movimiento, Valores } from "@/lib/types";
+import type { LineaDetalle, Movimiento, Valores } from "@/lib/types";
 
 export interface EntradaMovimiento {
   /** Para corregir un registro de hoy */
@@ -16,7 +16,8 @@ export interface EntradaMovimiento {
   empresaId: number;
   fecha: string;
   tipo: "registro" | "presupuesto";
-  lineas?: number[];
+  /** Montos sueltos (ventas) o publicidades con título y monto por red */
+  lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
   valores?: Valores;
   detalle?: string;
   evidencia?: string[];
@@ -27,9 +28,10 @@ export type RespuestaMovimiento = { ok: true; movimiento: Movimiento; mensaje: s
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 
-/** Un registro se puede corregir o borrar solo el mismo día en que se hizo. */
-const diaDeCreacion = (creadoEn: string) =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(creadoEn));
+/**
+ * Periodo de prueba (dic. 2026 – feb. 2027): los registros se pueden corregir o borrar
+ * en cualquier momento. Luego se volverá a limitar la edición (p. ej. solo el mismo día).
+ */
 
 async function contexto(indicadorId: number, empresaId: number) {
   const u = await requerirUsuario();
@@ -53,7 +55,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
   }
 
   const valores: Valores = {};
-  let lineas: number[] | null = null;
+  let lineas: (number | LineaDetalle)[] | null = null;
   let detalle: string | null = null;
 
   if (e.tipo === "presupuesto") {
@@ -63,12 +65,41 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
     valores[cap.presupuesto.key] = p;
   } else {
     if (cap.lineas) {
-      const l = (e.lineas ?? []).filter(isNum);
-      if (l.length === 0) return { ok: false, error: `Escribe al menos un monto de ${cap.lineas.label.toLowerCase()}.` };
-      if (l.some((x) => x <= 0)) return { ok: false, error: "Cada monto debe ser mayor que cero." };
-      if (l.length > 30) return { ok: false, error: "Máximo 30 montos por registro." };
-      lineas = l.map((x) => Math.round(x * 100) / 100);
-      valores[cap.lineas.key] = Math.round(lineas.reduce((a, b) => a + b, 0) * 100) / 100;
+      const nombre = cap.lineas.label.toLowerCase();
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      if (cap.lineas.redes?.length || cap.lineas.titulo) {
+        // Publicidad: título y monto por red (una, dos o todas)
+        const redes = cap.lineas.redes ?? [];
+        const l: LineaDetalle[] = [];
+        for (const [i, x] of (e.lineas ?? []).entries()) {
+          if (typeof x === "number") continue;
+          const titulo = (x.titulo ?? "").trim().slice(0, 120);
+          const montos: Record<string, number> = {};
+          for (const red of redes) {
+            const v = x.montos?.[red.key];
+            if (v === null || v === undefined) continue;
+            if (!isNum(v) || v < 0) return { ok: false, error: `${cap.lineas.label} ${i + 1}: el monto de ${red.label} no es válido.` };
+            if (v > 0) montos[red.key] = r2(v);
+          }
+          if (!titulo && Object.keys(montos).length === 0) continue; // fila vacía
+          if (cap.lineas.titulo && !titulo) return { ok: false, error: `${cap.lineas.label} ${i + 1}: falta ${cap.lineas.titulo.label.toLowerCase()}.` };
+          if (Object.keys(montos).length === 0) return { ok: false, error: `${cap.lineas.label} ${i + 1}: escribe el monto de al menos una red.` };
+          l.push({ titulo, montos });
+        }
+        if (l.length === 0) return { ok: false, error: `Registra al menos una ${nombre}.` };
+        if (l.length > 30) return { ok: false, error: `Máximo 30 ${nombre}s por registro.` };
+        lineas = l;
+        valores[cap.lineas.key] = r2(l.reduce((s, x) => s + totalLinea(x), 0));
+        for (const red of redes) valores[claveRed(cap.lineas.key, red.key)] = r2(l.reduce((s, x) => s + (x.montos[red.key] ?? 0), 0));
+      } else {
+        const l = (e.lineas ?? []).filter(isNum);
+        if (l.length === 0) return { ok: false, error: `Escribe al menos un monto de ${nombre}.` };
+        if (l.some((x) => x <= 0)) return { ok: false, error: "Cada monto debe ser mayor que cero." };
+        if (l.length > 30) return { ok: false, error: "Máximo 30 montos por registro." };
+        const nums = l.map(r2);
+        lineas = nums;
+        valores[cap.lineas.key] = r2(nums.reduce((a, b) => a + b, 0));
+      }
     }
     for (const campo of cap.campos ?? []) {
       const v = e.valores?.[campo.key];
@@ -116,14 +147,25 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
 
   const s = db();
   let guardado: Movimiento | null = null;
-  if (e.id) {
-    const { data: actual } = await s.from("movimientos").select("id, area_id, creado_en").eq("id", e.id).maybeSingle();
-    if (!actual || actual.area_id !== ind.area_id) return { ok: false, error: "El registro no existe." };
-    if (diaDeCreacion(actual.creado_en) !== hoy) return { ok: false, error: "Solo se puede corregir el mismo día en que se registró." };
+
+  // Un solo registro por día (y un solo presupuesto por mes): si ya existe, se actualiza
+  let id = e.id;
+  if (!id) {
+    let q = s.from("movimientos").select("id").eq("empresa_id", c.empresa.id).eq("indicador_id", ind.id).eq("tipo", e.tipo);
+    q = e.tipo === "presupuesto" ? q.gte("fecha", `${e.fecha.slice(0, 7)}-01`).lte("fecha", `${e.fecha.slice(0, 7)}-31`) : q.eq("fecha", e.fecha);
+    const { data: previo } = await q.order("creado_en", { ascending: false }).limit(1).maybeSingle();
+    id = previo?.id;
+  }
+
+  if (id) {
+    const { data: actual } = await s.from("movimientos").select("id, area_id, empresa_id, indicador_id").eq("id", id).maybeSingle();
+    if (!actual || actual.area_id !== ind.area_id || actual.empresa_id !== c.empresa.id || actual.indicador_id !== ind.id) {
+      return { ok: false, error: "El registro no existe." };
+    }
     const { data, error } = await s
       .from("movimientos")
       .update({ ...fila, actualizado_en: new Date().toISOString() })
-      .eq("id", e.id)
+      .eq("id", id)
       .select(COLUMNAS)
       .single();
     if (error) return { ok: false, error: "No se pudo guardar. Inténtalo nuevamente." };
@@ -145,13 +187,13 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
 
   await s.from("auditoria").insert({
     usuario_id: u.id,
-    accion: e.id ? "registro corregido" : "registro diario",
+    accion: id ? "registro corregido" : "registro diario",
     detalle: { indicador: ind.nombre, empresa: c.empresa.nombre, fecha: e.fecha, tipo: e.tipo, valores, lineas, detalle },
   });
   // La pantalla de registro actualiza su lista sola; solo se renueva lo que leen Panel e Indicadores
   updateTag("datos-kpis");
 
-  return { ok: true, movimiento: guardado, mensaje: e.id ? "Corregido" : "Guardado" };
+  return { ok: true, movimiento: guardado, mensaje: id ? "Cambios guardados" : "Guardado" };
 }
 
 export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; error?: string }> {
@@ -159,7 +201,6 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
   const s = db();
   const { data: actual } = await s.from("movimientos").select(COLUMNAS).eq("id", id).maybeSingle();
   if (!actual || !puedeRegistrar(u, actual.area_id)) return { ok: false, error: "El registro no existe." };
-  if (diaDeCreacion(actual.creado_en) !== hoyLima()) return { ok: false, error: "Solo se puede borrar el mismo día en que se registró." };
   const { error } = await s.from("movimientos").delete().eq("id", id);
   if (error) return { ok: false, error: "No se pudo borrar." };
   const cat = await obtenerCatalogo();

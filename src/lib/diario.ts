@@ -7,6 +7,17 @@
  */
 import type { Area, Indicador, Movimiento, Valores } from "./types";
 
+/** Clave del total por red dentro de los valores: gastado_facebook, gastado_tiktok... */
+export const claveRed = (base: string, red: string) => `${base}_${red}`;
+
+/** Total de una línea: un monto suelto o la suma de sus montos por red. */
+export function totalLinea(l: number | { montos: Record<string, number> }) {
+  return typeof l === "number" ? l : Object.values(l.montos).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
+}
+
+/** Plural simple en español: Venta → Ventas, Publicidad → Publicidades. */
+export const plural = (x: string) => (/[aeiouáéó]$/i.test(x) ? `${x}s` : `${x}es`);
+
 export const esDiaria = (a: Pick<Area, "modo"> | null | undefined) => a?.modo === "diario";
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
@@ -35,8 +46,10 @@ export function agregar(ind: Indicador, movs: MovAgregable[]): Valores | null {
   const out: Valores = {};
 
   if (cap.lineas) {
-    const k = cap.lineas.key;
-    out[k] = registros.length ? registros.reduce((s, m) => s + (isNum(m.valores[k]) ? m.valores[k]! : 0), 0) : null;
+    // total y, si hay redes, el total de cada red (gastado_facebook, gastado_instagram...)
+    for (const k of [cap.lineas.key, ...(cap.lineas.redes ?? []).map((r) => claveRed(cap.lineas!.key, r.key))]) {
+      out[k] = registros.length ? registros.reduce((s, m) => s + (isNum(m.valores[k]) ? m.valores[k]! : 0), 0) : null;
+    }
   }
   if (cap.conteo) out[cap.conteo] = registros.length;
   for (const c of cap.campos ?? []) {

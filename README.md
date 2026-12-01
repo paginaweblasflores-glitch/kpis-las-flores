@@ -19,6 +19,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/08_avisos.sql`: avisos vistos por usuario (campana)
    - `database/09_evidencias_imagenes.sql`: si ya tenías el bucket de solo PDF, habilita imágenes
    - `database/10_registro_diario.sql`: Ventas y Marketing registran por día (tabla `movimientos`, Yama Food)
+   - `database/11_publicidad_redes.sql`: cada publicidad con título y monto por red (Facebook, Instagram, TikTok)
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
