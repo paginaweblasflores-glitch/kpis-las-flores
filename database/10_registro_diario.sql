@@ -147,12 +147,12 @@ update indicadores set
               "evidencia":"opcional"}'
 where codigo = 'publicidad_pagada';
 
--- Visitas a la web sale (no hay un número que sirva); entra Yama Food
+-- Visitas a la web sale (no hay un número que sirva); entra LlamaFood
 update indicadores set activo = false where codigo = 'visitas_web';
 
 insert into indicadores (area_id, codigo, nombre, dato, resultado, calculo, unidad, sentido,
                          acumulado_anual, permite_exceso, campos, captura, orden)
-select a.id, 'yama_food', 'Yama Food',
+select a.id, 'yama_food', 'LlamaFood',
        'Venta, pedidos, errores y calificación de la semana.',
        'Venta por semana y tendencia.',
        'valor', 'soles', 'mayor', false, false,
