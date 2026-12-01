@@ -15,6 +15,8 @@ export interface EntradaMovimiento {
   indicadorId: number;
   empresaId: number;
   fecha: string;
+  /** Indicadores por periodo (LlamaFood): último día del periodo */
+  fechaHasta?: string;
   tipo: "registro" | "presupuesto";
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
   lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
@@ -26,7 +28,8 @@ export interface EntradaMovimiento {
 export type RespuestaMovimiento = { ok: true; movimiento: Movimiento; mensaje: string } | { ok: false; error: string };
 
 const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
-const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
+const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
+const fechaTexto = (f: string) => f.split("-").reverse().join("/");
 
 /**
  * Periodo de prueba (dic. 2026 – feb. 2027): los registros se pueden corregir o borrar
@@ -52,6 +55,16 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
   const hoy = hoyLima();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.fecha) || e.fecha > hoy || e.fecha < "2020-01-01") {
     return { ok: false, error: "La fecha no es válida (no puede ser futura)." };
+  }
+
+  // Periodo elegido (LlamaFood): desde «fecha» hasta «fechaHasta»
+  const porRango = cap.frecuencia === "rango" && e.tipo === "registro";
+  let fechaHasta: string | null = null;
+  if (porRango) {
+    fechaHasta = e.fechaHasta ?? "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaHasta) || fechaHasta > hoy) return { ok: false, error: "Elige la fecha final del periodo (no puede ser futura)." };
+    if (fechaHasta < e.fecha) return { ok: false, error: "La fecha final no puede ser anterior a la inicial." };
+    if ((Date.parse(fechaHasta) - Date.parse(e.fecha)) / 864e5 > 92) return { ok: false, error: "El periodo no puede pasar de 3 meses." };
   }
 
   const valores: Valores = {};
@@ -151,6 +164,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
     lineas,
     detalle,
     evidencia: evidencia.length ? evidencia.join("\n") : null,
+    ...(porRango ? { fecha_hasta: fechaHasta } : {}),
   };
 
   const s = db();
@@ -158,7 +172,27 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
 
   // Un solo registro por día (y un solo presupuesto por mes): si ya existe, se actualiza
   let id = e.id;
-  if (!id) {
+
+  // Periodos: no pueden cruzarse con otro registro del mismo indicador y negocio
+  if (porRango && fechaHasta) {
+    let q = s
+      .from("movimientos")
+      .select("id, fecha, fecha_hasta")
+      .eq("empresa_id", c.empresa.id)
+      .eq("indicador_id", ind.id)
+      .eq("tipo", "registro")
+      .lte("fecha", fechaHasta)
+      .or(`fecha_hasta.gte.${e.fecha},and(fecha_hasta.is.null,fecha.gte.${e.fecha})`);
+    if (id) q = q.neq("id", id);
+    const { data: cruce, error: errCruce } = await q.limit(1);
+    if (errCruce) return { ok: false, error: /fecha_hasta/.test(errCruce.message) ? "Falta ejecutar database/13_periodo_llamafood.sql." : "No se pudo revisar el periodo." };
+    if (cruce?.length) {
+      const x = cruce[0];
+      return { ok: false, error: `Ya hay un registro del ${fechaTexto(x.fecha)} al ${fechaTexto(x.fecha_hasta ?? x.fecha)} que se cruza con este periodo.` };
+    }
+  }
+
+  if (!id && !porRango) {
     let q = s.from("movimientos").select("id, fecha").eq("empresa_id", c.empresa.id).eq("indicador_id", ind.id).eq("tipo", e.tipo);
     if (e.tipo === "presupuesto") q = q.gte("fecha", `${e.fecha.slice(0, 7)}-01`).lte("fecha", `${e.fecha.slice(0, 7)}-31`);
     else if (cap.frecuencia === "semanal") {

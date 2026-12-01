@@ -310,11 +310,13 @@ async function RegistrarDiario({
   // Se carga también la semana completa (lunes a domingo) de la fecha elegida: los indicadores
   // semanales (LlamaFood) buscan su registro en toda la semana aunque cruce de mes
   const sem = semanaDe(fecha);
-  const desde = sem.lunes < inicioMes ? sem.lunes : inicioMes;
+  // Periodos elegidos (LlamaFood, hasta 3 meses): un registro que empezó antes puede cubrir la fecha elegida
+  const atras = new Date(Date.UTC(anio, mes - 1, dia) - 92 * 864e5).toISOString().slice(0, 10);
+  const desde = [inicioMes, sem.lunes, atras].sort()[0];
   const hasta = sem.domingo > finMes ? sem.domingo : finMes;
   const { data } = await db()
     .from("movimientos")
-    .select("id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
+    .select("id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
     .eq("empresa_id", empresa.id)
     .eq("area_id", area.id)
     .gte("fecha", desde)

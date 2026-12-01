@@ -69,7 +69,8 @@ export interface Captura {
   /** Presupuesto del mes, registrado aparte */
   presupuesto?: { key: string; label: string };
   evidencia: "obligatoria" | "opcional";
-  frecuencia?: "diaria" | "semanal";
+  /** rango: el área elige desde qué día hasta qué día es el registro (LlamaFood) */
+  frecuencia?: "diaria" | "semanal" | "rango";
   /** false = solo tabla por fecha, sin gráfico (p. ej. TripAdvisor) */
   grafico?: boolean;
 }
@@ -85,6 +86,8 @@ export interface Movimiento {
   area_id: number;
   indicador_id: number;
   fecha: string;
+  /** Último día del periodo (indicadores por rango); null = un solo día */
+  fecha_hasta?: string | null;
   tipo: "registro" | "presupuesto";
   valores: Valores;
   /** Montos sueltos (ventas) o publicidades con título y monto por red */

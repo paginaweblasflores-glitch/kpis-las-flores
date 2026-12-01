@@ -46,7 +46,15 @@ export function RegistroDiario(props: {
         // Indicadores semanales (LlamaFood): un registro por semana, de lunes a domingo
         const sem = ind.captura?.frecuencia === "semanal" ? semanaDe(props.fecha) : null;
         const delDia = delInd
-          .filter((m) => m.tipo === "registro" && (sem ? m.fecha >= sem.lunes && m.fecha <= sem.domingo : m.fecha === props.fecha))
+          .filter(
+            (m) =>
+              m.tipo === "registro" &&
+              (ind.captura?.frecuencia === "rango"
+                ? m.fecha <= props.fecha && (m.fecha_hasta ?? m.fecha) >= props.fecha
+                : sem
+                  ? m.fecha >= sem.lunes && m.fecha <= sem.domingo
+                  : m.fecha === props.fecha),
+          )
           .sort(cronologico)
           .at(-1);
         return (
@@ -81,12 +89,15 @@ interface Form {
   valores: Record<string, string>;
   detalle: string;
   evidencias: string[];
+  /** Periodo elegido (LlamaFood) */
+  desde: string;
+  hasta: string;
 }
 
 const esDetallada = (cap: Captura) => Boolean(cap.lineas?.redes?.length || cap.lineas?.titulo);
 const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, ""])) });
 
-function formDe(cap: Captura, areaId: number, m: Movimiento | null): Form {
+function formDe(cap: Captura, areaId: number, m: Movimiento | null, fecha: string): Form {
   const detallada = esDetallada(cap);
   const guardadas = (m?.lineas ?? []).filter((x): x is LineaDetalle => typeof x !== "number");
   const sueltas = (m?.lineas ?? []).filter((x): x is number => typeof x === "number");
@@ -103,6 +114,8 @@ function formDe(cap: Captura, areaId: number, m: Movimiento | null): Form {
     valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m?.valores[c.key] == null ? "" : String(m.valores[c.key])])),
     detalle: m?.detalle ?? "",
     evidencias: m ? partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)) : [],
+    desde: m?.fecha ?? fecha,
+    hasta: m?.fecha_hasta ?? m?.fecha ?? fecha,
   };
 }
 
@@ -116,6 +129,7 @@ const huella = (f: Form) =>
     v: Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)]),
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
+    r: [f.desde, f.hasta],
   });
 
 function TarjetaIndicador({
@@ -142,7 +156,7 @@ function TarjetaIndicador({
   const cap = ind.captura!;
   const router = useRouter();
   const pathname = usePathname();
-  const inicial = useMemo(() => formDe(cap, areaId, existente), [cap, areaId, existente]);
+  const inicial = useMemo(() => formDe(cap, areaId, existente, fecha), [cap, areaId, existente, fecha]);
   const [f, setF] = useState<Form>(inicial);
   const [editando, setEditando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -152,6 +166,9 @@ function TarjetaIndicador({
 
   const bloqueado = Boolean(existente) && !editando;
   const semanal = cap.frecuencia === "semanal";
+  const porRango = cap.frecuencia === "rango";
+  // Fecha máxima para el periodo: hoy (en Perú)
+  const hoyMax = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
   const cambio = huella(f) !== huella(inicial);
   // Totales y lista: solo el mes de la fecha elegida (la semana puede traer días de otro mes)
   const delMes = useMemo(() => movs.filter((m) => m.fecha.slice(0, 7) === fecha.slice(0, 7)), [movs, fecha]);
@@ -175,7 +192,8 @@ function TarjetaIndicador({
         id: existente?.id,
         indicadorId: ind.id,
         empresaId,
-        fecha: existente?.fecha ?? fecha,
+        fecha: porRango ? f.desde : (existente?.fecha ?? fecha),
+        fechaHasta: porRango ? f.hasta : undefined,
         tipo: "registro",
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
@@ -240,7 +258,9 @@ function TarjetaIndicador({
         {existente && (
           <p className={cx("flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium", editando ? "bg-gold-50 text-ink" : "bg-ok-50 text-ok")}>
             {editando ? <Pencil className="h-4 w-4 text-ink-2" /> : <Check className="h-4 w-4" />}
-            {semanal
+            {porRango
+              ? `${editando ? "Editando" : "Registrado"}: del ${fechaCorta(existente.fecha)} al ${fechaCorta(existente.fecha_hasta ?? existente.fecha)}`
+              : semanal
               ? `${editando ? "Editando" : "Registrado"}: semana ${textoSemana(existente.fecha)}`
               : editando
                 ? `Editando el registro del ${fechaCorta(fecha)}`
@@ -249,6 +269,42 @@ function TarjetaIndicador({
         )}
 
         <fieldset disabled={bloqueado} className="space-y-4">
+          {/* Periodo elegido por el área (LlamaFood): desde qué día hasta qué día */}
+          {porRango && (
+            <div>
+              <p className={labelCls}>
+                Periodo <span className="text-bad">*</span>
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    ["desde", "Desde"],
+                    ["hasta", "Hasta"],
+                  ] as const
+                ).map(([k, etiqueta]) => (
+                  <label key={k} className="block">
+                    <span className="mb-1 block text-[12.5px] font-medium text-ink-2">{etiqueta}</span>
+                    <input
+                      type="date"
+                      value={f[k]}
+                      max={k === "desde" ? f.hasta || hoyMax : hoyMax}
+                      min={k === "hasta" ? f.desde : undefined}
+                      onChange={(e) => cambiar({ [k]: e.target.value } as Partial<Form>)}
+                      className={cx(inputCls, "h-11 text-[14px]", bloqueado && "border-line bg-tint")}
+                    />
+                  </label>
+                ))}
+              </div>
+              {f.desde && f.hasta && f.hasta >= f.desde && (
+                <p className="mt-1.5 text-[12.5px] text-muted">
+                  {(() => {
+                    const n = Math.round((Date.parse(f.hasta) - Date.parse(f.desde)) / 864e5) + 1;
+                    return `${n} ${n === 1 ? "día" : "días"} · del ${fechaCorta(f.desde)} al ${fechaCorta(f.hasta)}`;
+                  })()}
+                </p>
+              )}
+            </div>
+          )}
           {/* Publicidades: título y monto por red */}
           {cap.lineas && detallada && (
             <div>
@@ -480,7 +536,7 @@ function TarjetaIndicador({
             <ul className="divide-y divide-line-2">
               {visibles.map((m) => {
                 const nEv = partirEvidencias(m.evidencia).length;
-                const actual = m.fecha === fecha;
+                const actual = porRango ? m.fecha <= fecha && (m.fecha_hasta ?? m.fecha) >= fecha : m.fecha === fecha;
                 return (
                   <li key={m.id} className={cx("flex items-center gap-1 pr-3 text-[13.5px]", actual && "bg-white")}>
                     <button
@@ -489,7 +545,9 @@ function TarjetaIndicador({
                       title={semanal ? `Semana ${textoSemana(m.fecha)}` : actual ? undefined : "Ver este día"}
                       className={cx("flex min-w-0 flex-1 items-center gap-3 px-5 py-2.5 text-left", !actual && "hover:text-brand")}
                     >
-                      <span className={cx("w-[86px] shrink-0 capitalize", actual ? "font-semibold text-brand" : "text-ink-2")}>{fechaCorta(m.fecha)}</span>
+                      <span className={cx("shrink-0 capitalize", porRango ? "w-[150px]" : "w-[86px]", actual ? "font-semibold text-brand" : "text-ink-2")}>
+                        {porRango && m.fecha_hasta && m.fecha_hasta !== m.fecha ? `${fechaCorta(m.fecha)} – ${fechaCorta(m.fecha_hasta)}` : fechaCorta(m.fecha)}
+                      </span>
                       <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumen(ind, m)}</span>
                       {nEv > 0 && (
                         <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted" title={`${nEv} evidencia(s)`}>

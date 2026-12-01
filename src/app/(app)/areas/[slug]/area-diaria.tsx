@@ -10,7 +10,7 @@ import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, btn, cx } from "@/components/ui";
 import type { Area, Empresa, Indicador, Movimiento, UnidadIndicador } from "@/lib/types";
 
-const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
+const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
@@ -319,7 +319,10 @@ function DetalleIndicador({
                   const dif = actual !== null && prev !== null ? actual - prev : null;
                   return (
                     <tr key={m.id} className="border-b border-line-2 align-top last:border-0">
-                      <td className="whitespace-nowrap px-5 py-2 font-medium text-ink">{fechaLarga(m.fecha)}</td>
+                      <td className="whitespace-nowrap px-5 py-2 font-medium text-ink">
+                        {fechaLarga(m.fecha)}
+                        {m.fecha_hasta && m.fecha_hasta !== m.fecha && <span className="block text-[12px] font-normal text-muted">al {fechaLarga(m.fecha_hasta)}</span>}
+                      </td>
                       {cap.texto && <td className="px-3 py-2 text-ink">{m.detalle}</td>}
                       {cap.lineas && (
                         <td className="px-3 py-2 tabular text-ink-2">

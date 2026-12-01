@@ -21,6 +21,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/10_registro_diario.sql`: Ventas y Marketing registran por día (tabla `movimientos`, LlamaFood)
    - `database/11_publicidad_redes.sql`: cada publicidad con título y monto por red (Facebook, Instagram, TikTok)
    - `database/12_registro_diario_todas.sql`: todas las áreas registran por día, con un Guardar por indicador
+   - `database/13_periodo_llamafood.sql`: LlamaFood por periodo elegido (desde – hasta)
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
