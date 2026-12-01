@@ -502,7 +502,7 @@ function agrupar(campos: Campo[]) {
 function CampoInput({ id, campo, valor, onChange, disabled }: { id: string; campo: Campo; valor: string; onChange: (v: string) => void; disabled: boolean }) {
   const prefijo = campo.unidad === "soles" ? "S/" : campo.unidad === "posicion" ? "N.º" : null;
   const sufijo = campo.unidad === "rating" ? "de 5" : null;
-  const step = campo.unidad === "soles" ? "0.01" : campo.unidad === "rating" ? "0.1" : "1";
+  const step = "any"; // se acepta cualquier decimal tal como lo escriban (3.78); el servidor valida enteros en cantidades
   const lleno = valor.trim() !== "";
   return (
     <div>

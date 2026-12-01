@@ -101,6 +101,13 @@ export function principalDe(ind: Indicador, v: Valores | null): number | null {
     }
     case "rating":
       return isNum(v.calificacion) ? v.calificacion : null;
+    case "saldo": {
+      // Casos (incidencias, hallazgos, reclamos): % resueltos sobre los nuevos del periodo.
+      // El saldo pendiente acumulado de meses anteriores lo calcula el motor mensual.
+      const ab = v.abiertos;
+      const re = v.resueltos;
+      return isNum(ab) && isNum(re) && ab > 0 ? Math.min(100, (re / ab) * 100) : null;
+    }
     default: {
       const nums = ind.campos.filter((c) => !c.extra).map((c) => v[c.key]);
       if (nums.every((x) => !isNum(x))) return null;

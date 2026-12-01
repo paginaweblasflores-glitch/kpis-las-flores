@@ -649,7 +649,7 @@ function CampoNumero({
 }) {
   const prefijo = unidad === "soles" ? "S/" : unidad === "posicion" ? "N.º" : null;
   const sufijo = unidad === "rating" ? "de 5" : null;
-  const step = unidad === "soles" ? "0.01" : unidad === "rating" ? "0.1" : "1";
+  const step = "any"; // se acepta cualquier decimal tal como lo escriban (3.78); el servidor valida enteros en cantidades
   return (
     <div>
       <label htmlFor={id} className={labelCls}>

@@ -37,7 +37,7 @@ async function cargarCatalogo(): Promise<Catalogo> {
   };
 }
 
-const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v3"], { revalidate: 300, tags: ["catalogo-kpis"] });
+const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v4"], { revalidate: 300, tags: ["catalogo-kpis"] });
 export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
 
 export interface Dataset {

@@ -12,6 +12,8 @@ export const PENDIENTE = "Pendiente";
 const nfEntero = new Intl.NumberFormat("es-PE", { maximumFractionDigits: 0 });
 const nfSoles = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const nfDec1 = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Calificaciones y cifras con decimales: se muestran tal como se registraron (3.78, 4.3) */
+const nfDec2 = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 export function nombreMes(mes: number) {
   return MESES[mes - 1] ?? "";
@@ -55,11 +57,11 @@ export function fmtNumero(v: number | null | undefined, unidad: UnidadIndicador 
     case "porcentaje":
       return `${nfDec1.format(v)} %`;
     case "rating":
-      return `${nfDec1.format(v)} / 5`;
+      return `${nfDec2.format(v)} / 5`;
     case "posicion":
       return `N.º ${nfEntero.format(v)}`;
     default:
-      return Number.isInteger(v) ? nfEntero.format(v) : nfDec1.format(v);
+      return Number.isInteger(v) ? nfEntero.format(v) : nfDec2.format(v);
   }
 }
 
@@ -79,7 +81,7 @@ export function fmtVariacion(v: number | null, unidad: UnidadIndicador) {
   const abs = Math.abs(v);
   if (unidad === "porcentaje") return `${signo}${nfDec1.format(abs)} pp`;
   if (unidad === "soles") return `${signo}S/ ${nfSoles.format(abs)}`;
-  if (unidad === "rating") return `${signo}${nfDec1.format(abs)}`;
+  if (unidad === "rating") return `${signo}${nfDec2.format(abs)}`;
   return `${signo}${Number.isInteger(abs) ? nfEntero.format(abs) : nfDec1.format(abs)}`;
 }
 

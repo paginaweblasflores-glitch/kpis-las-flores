@@ -26,8 +26,10 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
   // Ventas y Marketing registran a diario: por defecto ven el mes en curso (el resto, el mes cerrado)
   const areaDiaria = !veTodo(u) && esDiaria(cat.areas.find((a) => a.id === u.area_id));
+  // Si todas las áreas registran por día, Gerencia y Administración también ven el mes en curso
+  const todoDiario = veTodo(u) && cat.areas.every((a) => esDiaria(a));
   const hoyP = partesFecha(hoyLima());
-  const { anio, mes } = areaDiaria && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
+  const { anio, mes } = (areaDiaria || todoDiario) && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
   const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";
@@ -56,6 +58,20 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
     registrosHoy = (data ?? []).reduce((m, r) => m.set(r.empresa_id, (m.get(r.empresa_id) ?? 0) + 1), new Map<number, number>());
   }
 
+  // Gerencia y Administración: registros de hoy de cada área con registro diario, por negocio
+  const areasDiarias = veTodo(u) ? areas.filter((a) => esDiaria(a)) : [];
+  const hoyPorArea = new Map<string, number>();
+  if (areasDiarias.length) {
+    const { data } = await db()
+      .from("movimientos")
+      .select("area_id, empresa_id")
+      .eq("fecha", hoyLima())
+      .eq("tipo", "registro")
+      .in("area_id", areasDiarias.map((a) => a.id))
+      .in("empresa_id", empresas.map((e) => e.id));
+    for (const r of data ?? []) hoyPorArea.set(`${r.area_id}|${r.empresa_id}`, (hoyPorArea.get(`${r.area_id}|${r.empresa_id}`) ?? 0) + 1);
+  }
+
   const subtitulo = (
     <>
       <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {periodoLabel(anio, mes)}
@@ -76,9 +92,60 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       {/* Estado del reporte: un solo nicho con la banda segmentada */}
       {veTodo(u) ? (
         <>
-          {/* Administración y Gerencia: avance del cierre de todas las áreas */}
-          <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
-          <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+          {/* Áreas con reporte mensual: avance del cierre (solo si queda alguna) */}
+          {total > 0 && (
+            <>
+              <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
+              <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
+            </>
+          )}
+          {/* Áreas con registro diario: quién registró hoy */}
+          {areasDiarias.length > 0 && (
+            <>
+              <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Registros de hoy por área</SectionTitle>
+              <Card>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-[13.5px]">
+                    <thead>
+                      <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
+                        <th className="px-5 py-2.5 font-semibold">Área</th>
+                        {empresas.map((e) => (
+                          <th key={e.id} className="px-3 py-2.5 font-semibold normal-case tracking-normal">
+                            {global ? <EmpresaChip empresa={e} className="text-[12px]" /> : "Hoy"}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {areasDiarias.map((a) => (
+                        <tr key={a.id} className="border-b border-line-2 last:border-0">
+                          <td className="px-5 py-2.5">
+                            <Link href={`/areas/${a.slug}`} className="inline-flex items-center gap-2 font-medium text-ink hover:text-brand">
+                              <AreaIcon icono={a.icono} className="h-4 w-4 text-brand" /> {a.nombre}
+                            </Link>
+                          </td>
+                          {empresas.map((e) => {
+                            const n = hoyPorArea.get(`${a.id}|${e.id}`) ?? 0;
+                            return (
+                              <td key={e.id} className="px-3 py-2.5">
+                                {n ? (
+                                  <span className="inline-flex items-center gap-1.5 font-semibold text-ok">
+                                    <span className="h-2 w-2 rounded-full bg-ok" /> {n} {n === 1 ? "registro" : "registros"}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted">Sin registros</span>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </>
+          )}
         </>
       ) : diaria ? (
         <>

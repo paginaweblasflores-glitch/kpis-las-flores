@@ -115,6 +115,14 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       if (campo.unidad === "posicion" && v < 1) return { ok: false, error: `${campo.label}: debe ser 1 o más.` };
       valores[campo.key] = v;
     }
+    // Lo logrado no puede superar al total (realizadas ≤ programadas, conformes ≤ revisados...)
+    if (ind.calculo === "ratio" && !ind.permite_exceso) {
+      const num = ind.campos.find((x) => x.rol === "num");
+      const den = ind.campos.find((x) => x.rol === "den");
+      const n = num ? valores[num.key] : null;
+      const d = den ? valores[den.key] : null;
+      if (num && den && isNum(n) && isNum(d) && n > d) return { ok: false, error: `${num.label} no puede ser mayor que ${den.label.toLowerCase()}.` };
+    }
     if (cap.campos?.length && Object.keys(valores).length === 0 && !cap.lineas) {
       return { ok: false, error: "Completa al menos un dato." };
     }

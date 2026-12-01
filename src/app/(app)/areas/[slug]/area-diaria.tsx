@@ -168,6 +168,9 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
       titulo = "Gastado";
       lineas.push("Sin presupuesto registrado");
     }
+  } else if (ind.calculo === "saldo" && agg) {
+    titulo = "Resueltos en el rango";
+    lineas.push(`${fmtNumero(agg.resueltos ?? 0)} resueltos de ${fmtNumero(agg.abiertos ?? 0)} nuevos`);
   } else if (ind.calculo === "ratio" && agg) {
     const num = ind.campos.find((c) => c.rol === "num")!;
     const den = ind.campos.find((c) => c.rol === "den")!;

@@ -1,6 +1,7 @@
 import { Sidebar } from "@/components/sidebar";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
+import { esDiaria } from "@/lib/diario";
 import { ROL_LABEL, areasVisibles, puedeRegistrar, veTodo, veValidacion } from "@/lib/permisos";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -17,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         empresas={cat.empresas}
         empresaSel={empresaSel}
         areas={areasVisibles(u, cat.areas)}
-        permisos={{ registrar: puedeRegistrar(u), comparativo: veTodo(u), validacion: veValidacion(u) }}
+        permisos={{ registrar: puedeRegistrar(u), comparativo: veTodo(u), validacion: veValidacion(u) && cat.areas.some((a) => !esDiaria(a)) }}
       />
       <main className="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
     </div>
