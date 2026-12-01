@@ -9,6 +9,7 @@ import { veValidacion } from "@/lib/permisos";
 import { AreaIcon } from "@/components/iconos";
 import { Card, EmpresaChip, EstadoBadge, PageHeader, Vacio, cx } from "@/components/ui";
 import type { EstadoRegistro } from "@/lib/types";
+import { esDiaria } from "@/lib/diario";
 
 export const metadata = { title: "Validación" };
 
@@ -27,13 +28,15 @@ export default async function ValidacionPage({ searchParams }: { searchParams: S
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
   const empresa = cat.empresas.find((e) => e.slug === empresaSel);
 
-  const registros = ds.registros
+  // Ventas y Marketing registran por día y no pasan por validación mensual
+  const mensuales = ds.registros.filter((r) => !esDiaria(cat.areas.find((a) => a.id === r.area_id)));
+  const registros = mensuales
     .filter((r) => (filtro === "todos" ? true : r.estado === filtro))
     .filter((r) => !empresa || r.empresa_id === empresa.id)
     .sort((a, b) => b.anio * 12 + b.mes - (a.anio * 12 + a.mes) || (b.fecha_envio ?? "").localeCompare(a.fecha_envio ?? ""))
     .slice(0, 300);
 
-  const conteo = (e: EstadoRegistro) => ds.registros.filter((r) => r.estado === e && (!empresa || r.empresa_id === empresa.id)).length;
+  const conteo = (e: EstadoRegistro) => mensuales.filter((r) => r.estado === e && (!empresa || r.empresa_id === empresa.id)).length;
 
   return (
     <div className="mx-auto max-w-[1180px]">

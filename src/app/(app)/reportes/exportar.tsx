@@ -20,7 +20,8 @@ export interface FilaReporte {
   crecimiento: string;
   complemento: string;
   estado: string;
-  estadoClave: EstadoRegistro;
+  /** null = registro diario (Ventas, Marketing): no pasa por validación */
+  estadoClave: EstadoRegistro | null;
   responsable: string;
   fechaEnvio: string;
   evidencia: string;

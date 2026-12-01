@@ -57,6 +57,27 @@ export async function AreaDiaria({
     .order("creado_en", { ascending: false })
     .limit(5000);
   const movs = (data ?? []) as Movimiento[];
+
+  // Totales (CRM, seguidores): último registro ANTES del rango, para medir el crecimiento desde ahí
+  const idsStock = inds.filter((i) => camposStock(i).length && i.calculo !== "rating").map((i) => i.id);
+  const previos = new Map<string, Movimiento>();
+  if (idsStock.length) {
+    const { data: antes } = await db()
+      .from("movimientos")
+      .select(COLUMNAS)
+      .eq("area_id", area.id)
+      .eq("tipo", "registro")
+      .in("empresa_id", empresas.map((e) => e.id))
+      .in("indicador_id", idsStock)
+      .lt("fecha", desde)
+      .order("fecha", { ascending: false })
+      .order("creado_en", { ascending: false })
+      .limit(500);
+    for (const m of (antes ?? []) as Movimiento[]) {
+      const k = `${m.empresa_id}|${m.indicador_id}`;
+      if (!previos.has(k)) previos.set(k, m);
+    }
+  }
   const firmadas = global ? new Map<string, string>() : await firmarEvidencias(movs.map((m) => m.evidencia));
 
   const rango = desde === hasta ? fechaLarga(desde) : `${fechaLarga(desde)} – ${fechaLarga(hasta)}`;
@@ -95,9 +116,9 @@ export async function AreaDiaria({
                 <p className="text-[13px] text-muted">{ind.resultado}</p>
               </div>
               {global ? (
-                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
+                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
               ) : (
-                <DetalleIndicador ind={ind} movs={delInd} firmadas={firmadas} />
+                <DetalleIndicador ind={ind} movs={delInd} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} />
               )}
             </Card>
           );
@@ -118,7 +139,7 @@ const registrosDe = (movs: Movimiento[]) => movs.filter((m) => m.tipo === "regis
 const camposStock = (ind: Indicador) => (ind.captura?.campos ?? []).filter((c) => c.agrega === "ultimo" && !ind.campos.find((x) => x.key === c.key)?.extra);
 
 /** Resumen del rango: valor principal y datos de apoyo. */
-function resumenRango(ind: Indicador, movs: Movimiento[]) {
+function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null) {
   const cap = ind.captura!;
   const regs = registrosDe(movs);
   const agg = agregar(ind, movs);
@@ -158,7 +179,8 @@ function resumenRango(ind: Indicador, movs: Movimiento[]) {
   if (stock.length && ind.calculo !== "rating" && regs.length) {
     const orden = [...regs].sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en));
     const valorEn = (m: Movimiento) => stock.reduce<number | null>((s, c) => (m.valores[c.key] == null ? s : (s ?? 0) + m.valores[c.key]!), null);
-    const conValor = orden.filter((m) => valorEn(m) !== null);
+    // Se compara con el último registro anterior al rango (si existe)
+    const conValor = [...(previo ? [previo] : []), ...orden].filter((m) => valorEn(m) !== null);
     if (conValor.length >= 2) {
       const dif = valorEn(conValor.at(-1)!)! - valorEn(conValor[0])!;
       lineas.push(`${dif >= 0 ? "+" : ""}${fmtNumero(dif)} desde el ${fechaCorta(conValor[0].fecha)}`);
@@ -181,9 +203,10 @@ function resumenRango(ind: Indicador, movs: Movimiento[]) {
 }
 
 /** Serie por fecha para el gráfico. */
-function seriePorDia(ind: Indicador, movs: Movimiento[]) {
+function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null) {
   const cap = ind.captura!;
-  const regs = registrosDe(movs);
+  // Totales (CRM, seguidores): la línea arranca en el último registro anterior al rango
+  const regs = [...(previo ? [previo] : []), ...registrosDe(movs)];
   const fechas = [...new Set(regs.map((m) => m.fecha))].sort();
   const stock = camposStock(ind);
   const redes = cap.lineas?.redes ?? [];
@@ -214,16 +237,26 @@ function seriePorDia(ind: Indicador, movs: Movimiento[]) {
   return { datos, series, tipo: acumula ? ("barra" as const) : ("linea" as const), unidad };
 }
 
-function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movimiento[]; firmadas: Map<string, string> }) {
+function DetalleIndicador({
+  ind,
+  movs,
+  previo,
+  firmadas,
+}: {
+  ind: Indicador;
+  movs: Movimiento[];
+  previo: Movimiento | null;
+  firmadas: Map<string, string>;
+}) {
   const cap = ind.captura!;
-  const r = resumenRango(ind, movs);
-  const g = seriePorDia(ind, movs);
+  const r = resumenRango(ind, movs, previo);
+  const g = seriePorDia(ind, movs, previo);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
   const conGrafico = cap.grafico !== false;
 
   // Diferencia con el registro anterior (para totales como CRM o seguidores)
-  const cronologico = [...regs].sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en));
+  const cronologico = [...(previo ? [previo] : []), ...[...regs].sort((a, b) => (a.fecha + a.creado_en).localeCompare(b.fecha + b.creado_en))];
   const anterior = new Map<string, Movimiento>();
   cronologico.forEach((m, i) => i > 0 && anterior.set(m.id, cronologico[i - 1]));
   const totalStock = (m: Movimiento | undefined) =>
@@ -337,7 +370,19 @@ function DetalleIndicador({ ind, movs, firmadas }: { ind: Indicador; movs: Movim
   );
 }
 
-function ResumenGlobal({ ind, empresas, movs, destino }: { ind: Indicador; empresas: Empresa[]; movs: Movimiento[]; destino: string }) {
+function ResumenGlobal({
+  ind,
+  empresas,
+  movs,
+  previos,
+  destino,
+}: {
+  ind: Indicador;
+  empresas: Empresa[];
+  movs: Movimiento[];
+  previos: Map<string, Movimiento>;
+  destino: string;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-[13.5px]">
@@ -352,7 +397,7 @@ function ResumenGlobal({ ind, empresas, movs, destino }: { ind: Indicador; empre
         <tbody>
           {empresas.map((e) => {
             const delE = movs.filter((m) => m.empresa_id === e.id);
-            const r = resumenRango(ind, delE);
+            const r = resumenRango(ind, delE, previos.get(`${e.id}|${ind.id}`) ?? null);
             const ultimo = registrosDe(delE)[0];
             return (
               <tr key={e.id} className="border-b border-line-2 last:border-0">

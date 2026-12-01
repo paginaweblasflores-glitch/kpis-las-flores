@@ -11,6 +11,7 @@ import { Card, EstadoBadge, PageHeader, Vacio, cx, estadoLabel } from "@/compone
 import { AreaIcon } from "@/components/iconos";
 import { Exportar, type FilaReporte } from "./exportar";
 import type { EstadoRegistro } from "@/lib/types";
+import { esDiaria } from "@/lib/diario";
 
 export const metadata = { title: "Reportes" };
 
@@ -38,7 +39,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
     .filter((r) => r.anio === fAnio)
     .filter((r) => !fMes || r.mes === Number(fMes))
     .filter((r) => !fEmpresa || cat.empresas.find((e) => e.id === r.empresa_id)?.slug === fEmpresa)
-    .filter((r) => areasPermitidas.some((a) => a.id === r.area_id))
+    .filter((r) => areasPermitidas.some((a) => a.id === r.area_id && !esDiaria(a)))
     .filter((r) => !fArea || cat.areas.find((a) => a.id === r.area_id)?.slug === fArea)
     .filter((r) => !fEstado || r.estado === fEstado)
     .filter((r) => !fResp || r.responsable === fResp)
@@ -70,7 +71,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
         unidad: res.unidad,
         variacion: res.principal === null ? "" : fmtVariacion(res.variacion, res.unidad),
         crecimiento: res.principal === null || res.unidad === "porcentaje" ? "" : fmtPct(res.crecimiento),
-        complemento: res.extras.map((x) => `${x.label}: ${x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)}`).join("; "),
+        complemento: res.extras.filter((x) => x.texto || x.valor !== null).map((x) => `${x.label}: ${x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)}`).join("; "),
         estado: estadoLabel(r.estado),
         estadoClave: r.estado,
         responsable: r.responsable ?? "",
@@ -78,6 +79,51 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
         evidencia: val?.evidencia ?? "",
       });
     }
+  }
+
+  // Ventas y Marketing registran por día: su mes se arma con esos registros (no hay reporte que validar)
+  if (!fEstado && !fResp) {
+    for (const e of cat.empresas.filter((x) => !fEmpresa || x.slug === fEmpresa)) {
+      const leer = crearLector(cat, ds, e.id);
+      for (const a of areasPermitidas.filter((x) => esDiaria(x) && (!fArea || x.slug === fArea))) {
+        const inds = cat.indicadores.filter((i) => i.area_id === a.id);
+        for (let mes = 1; mes <= 12; mes++) {
+          if (fMes && mes !== Number(fMes)) continue;
+          if (!inds.some((i) => ds.diario.has(`${e.id}|${i.id}|${fAnio}|${mes}`))) continue;
+          for (const ind of inds) {
+            const v = ds.diario.get(`${e.id}|${ind.id}|${fAnio}|${mes}`);
+            const res = calcular(ind, leer, fAnio, mes, { porCodigo, meta: metaPara(cat.metas, ind.id, e.id) });
+            filas.push({
+              empresa: e.nombre,
+              area: a.nombre,
+              periodo: periodoLabel(fAnio, mes),
+              anio: fAnio,
+              mes,
+              indicador: ind.nombre,
+              datos: v
+                ? ind.campos
+                    .filter((c) => v[c.key] != null)
+                    .map((c) => `${c.label}: ${fmtNumero(v[c.key], c.unidad)}`)
+                    .join("; ")
+                : "Sin registros",
+              resultado: textoPrincipal(res),
+              resultadoNum: res.principal,
+              unidad: res.unidad,
+              variacion: res.principal === null ? "" : fmtVariacion(res.variacion, res.unidad),
+              crecimiento: res.principal === null || res.unidad === "porcentaje" ? "" : fmtPct(res.crecimiento),
+              complemento: res.extras.filter((x) => x.texto || x.valor !== null).map((x) => `${x.label}: ${x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)}`).join("; "),
+              estado: "Registro diario",
+              estadoClave: null,
+              responsable: "",
+              fechaEnvio: "",
+              evidencia: "",
+            });
+          }
+        }
+      }
+    }
+    const ordenE = new Map(cat.empresas.map((x, i) => [x.nombre, i]));
+    filas.sort((x, y) => (ordenE.get(x.empresa) ?? 0) - (ordenE.get(y.empresa) ?? 0) || x.mes - y.mes);
   }
 
   const titulo = [
@@ -150,7 +196,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-bold text-ink">{titulo}</h2>
             <p className="text-[12px] text-muted">
-              {regs.length} registro(s) · {filas.length} indicador(es)
+              {filas.length} indicador(es)
             </p>
           </div>
           <Exportar filas={filas} titulo={titulo} usuario={u.nombre} />
@@ -202,7 +248,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
                             <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.variacion}</td>
                             <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.crecimiento}</td>
                             <td className="px-3 py-2">
-                              <EstadoBadge estado={f.estadoClave} />
+                              {f.estadoClave ? <EstadoBadge estado={f.estadoClave} /> : <span className="text-[12px] text-muted">{f.estado}</span>}
                             </td>
                             <td className="px-3 py-2 text-ink-2">{f.responsable}</td>
                           </tr>

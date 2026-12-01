@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, FileText, ImageIcon, Link2, Plus, Upload, X } from "lucide-react";
 import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { btnSm, cx, inputCls, labelCls } from "@/components/ui";
-import { subirEvidencia } from "@/app/(app)/registrar/actions";
+import { descartarEvidencia, subirEvidencia } from "@/app/(app)/registrar/actions";
 
 const LADO_MAX = 1600;
 const PESO_SIN_REDUCIR = 350 * 1024;
@@ -121,7 +121,11 @@ export function EvidenciaEditor({
               {!disabled && (
                 <button
                   type="button"
-                  onClick={() => onChange((l) => l.filter((_, j) => j !== k))}
+                  onClick={() => {
+                    onChange((l) => l.filter((_, j) => j !== k));
+                    // La foto quitada se borra del almacenamiento (si ningún registro guardado la usa)
+                    if (esArchivoEvidencia(ev)) void descartarEvidencia(ev).catch(() => undefined);
+                  }}
                   aria-label={`Quitar evidencia ${k + 1}`}
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
                 >

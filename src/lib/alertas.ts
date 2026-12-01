@@ -3,7 +3,7 @@ import { calcular, metaPara } from "./kpi";
 import { fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "./format";
 import { puedeValidar, veTodo, type UsuarioSesion } from "./permisos";
 import type { Area, Catalogo, Empresa } from "./types";
-import { esDiaria } from "./diario";
+import { esDiaria, hoyLima, partesFecha } from "./diario";
 
 export type TipoAlerta = "pendiente" | "observado" | "por_validar" | "meta" | "tendencia" | "incompleto" | "inconsistencia";
 
@@ -49,6 +49,9 @@ export function calcularAlertas(
   const periodo = periodoLabel(anio, mes);
   const porCodigo = new Map(cat.indicadores.map((i) => [i.codigo, i]));
   const params = `anio=${anio}&mes=${mes}`;
+  // El mes en curso aún no termina: sus sumas (ventas del 1 al hoy) no se comparan con un mes completo
+  const hoy = partesFecha(hoyLima());
+  const mesEnCurso = anio === hoy.anio && mes === hoy.mes;
 
   for (const e of empresas) {
     const leer = crearLector(cat, ds, e.id);
@@ -137,7 +140,7 @@ export function calcularAlertas(
             href: hrefArea,
           });
         }
-        if (r.favorable === false) {
+        if (r.favorable === false && !(esDiaria(a) && mesEnCurso)) {
           const caida =
             r.unidad === "porcentaje"
               ? Math.abs(r.variacion ?? 0) >= UMBRAL_PP

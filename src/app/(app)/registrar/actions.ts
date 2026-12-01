@@ -6,7 +6,7 @@ import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
 import { camposFaltantes } from "@/lib/kpi";
-import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias, tipoPorNombre } from "@/lib/evidencia";
+import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esArchivoDeArea, esEvidenciaValida, partirEvidencias, tipoPorNombre } from "@/lib/evidencia";
 import type { Valores } from "@/lib/types";
 
 export interface BloqueEntrada {
@@ -274,4 +274,27 @@ export async function guardarResponsable(nombre: string): Promise<ResultadoAccio
   revalidatePath("/registrar");
   revalidatePath("/configuracion");
   return { ok: true, mensaje: "Responsable guardado." };
+}
+
+/**
+ * Borra del almacenamiento una foto o PDF que el usuario quitó con la ✕.
+ * Solo si es de su área y ningún registro guardado (diario o mensual) la usa;
+ * si ya forma parte de un registro, se conserva hasta que se guarde el cambio.
+ */
+export async function descartarEvidencia(ruta: string): Promise<{ ok: boolean }> {
+  const u = await requerirUsuario();
+  if (!u.area_id || !puedeRegistrar(u, u.area_id) || !esArchivoDeArea(ruta, u.area_id)) return { ok: false };
+  // Forma exacta de las rutas que crea subirEvidencia: evidencias/<área>/<uuid>/<nombre limpio>
+  if (!/^evidencias\/\d+\/[0-9a-f-]{36}\/[A-Za-z0-9._-]+$/.test(ruta) || ruta.includes("..")) return { ok: false };
+  const s = db();
+  // La ruta ya pasó esArchivoDeArea: solo letras, números, «.», «_», «-» y «/», sin comodines peligrosos
+  const patron = `%${ruta}%`;
+  const [enDiario, enMensual] = await Promise.all([
+    s.from("movimientos").select("id", { count: "exact", head: true }).ilike("evidencia", patron),
+    s.from("registro_valores").select("registro_id", { count: "exact", head: true }).ilike("evidencia", patron),
+  ]);
+  // Ante cualquier duda (error al consultar), no se borra
+  if (enDiario.error || enMensual.error || (enDiario.count ?? 0) > 0 || (enMensual.count ?? 0) > 0) return { ok: false };
+  const { error } = await s.storage.from(EVIDENCIAS_BUCKET).remove([ruta]);
+  return { ok: !error };
 }

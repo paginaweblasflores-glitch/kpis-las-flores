@@ -8,7 +8,7 @@ import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
 import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
-import { guardarRegistro, subirEvidencia } from "./actions";
+import { descartarEvidencia, guardarRegistro, subirEvidencia } from "./actions";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
 
 /** codigo → "anio-mes" → valores */
@@ -352,7 +352,11 @@ export function RegistroForm(props: {
                               {!bloqueado && (
                                 <button
                                   type="button"
-                                  onClick={() => setEvidencias(ind.id, (l) => l.filter((_, j) => j !== k))}
+                                  onClick={() => {
+                                    setEvidencias(ind.id, (l) => l.filter((_, j) => j !== k));
+                                    // La foto quitada se borra del almacenamiento (si ningún registro guardado la usa)
+                                    if (esArchivoEvidencia(ev)) void descartarEvidencia(ev).catch(() => undefined);
+                                  }}
                                   aria-label={`Quitar evidencia ${k + 1}`}
                                   className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted hover:bg-line-2 hover:text-bad"
                                 >

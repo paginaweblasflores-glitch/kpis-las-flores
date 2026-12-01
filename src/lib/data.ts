@@ -121,8 +121,12 @@ export function crearLector(cat: Catalogo, ds: Dataset, empresaId: number): Lect
     const ind = porCodigo.get(codigo);
     if (!ind) return null;
     // Indicadores diarios: el mes se arma con sus registros sueltos
-    const dia = ds.diario.get(`${empresaId}|${ind.id}|${anio}|${mes}`);
-    if (dia) return { valores: dia, estado: "validado", evidencia: null };
+    // Indicadores diarios (Ventas, Marketing): el mes sale SOLO de sus registros por fecha;
+    // nunca de reportes mensuales antiguos o de demostración
+    if (ind.captura) {
+      const dia = ds.diario.get(`${empresaId}|${ind.id}|${anio}|${mes}`);
+      return dia ? { valores: dia, estado: "validado", evidencia: null } : null;
+    }
     const reg = registroDe(ds, empresaId, ind.area_id, anio, mes);
     if (!reg) return null;
     const val = ds.valPorClave.get(`${reg.id}|${ind.id}`);
