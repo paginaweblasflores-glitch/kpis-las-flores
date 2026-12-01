@@ -169,12 +169,15 @@ export function GraficoDiario({
   unidad,
   tipo,
   alto = 280,
+  leyenda = true,
 }: {
   datos: Record<string, string | number | null>[];
   series: Serie[];
   unidad: UnidadIndicador;
   tipo: "barra" | "linea";
   alto?: number;
+  /** false en gráficos pequeños que ya llevan el nombre arriba */
+  leyenda?: boolean;
 }) {
   // Tendencia de la suma de las series (o de la única serie)
   const ys = datos.map((d) => {
@@ -212,7 +215,7 @@ export function GraficoDiario({
             domain={unidad === "rating" ? [0, 5] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
           <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
-          {(multi || pts.length >= 2) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
+          {leyenda && (multi || pts.length >= 2) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
           {series.map((s) =>
             tipo === "barra" ? (
               <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />

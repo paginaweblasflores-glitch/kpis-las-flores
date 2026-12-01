@@ -281,7 +281,9 @@ function DetalleIndicador({
         </div>
         {conGrafico && (
           <div className="border-t border-line-2 p-4 lg:border-l lg:border-t-0">
-            {g.datos.length ? (
+            {g.datos.length && g.tipo === "linea" && g.series.length > 1 ? (
+              <GraficosPorSerie datos={g.datos} series={g.series} unidad={g.unidad} />
+            ) : g.datos.length ? (
               <GraficoDiario datos={g.datos} series={g.series} unidad={g.unidad} tipo={g.tipo} />
             ) : (
               <p className="grid h-[200px] place-items-center text-[13.5px] text-muted">Sin registros en este rango</p>
@@ -420,6 +422,38 @@ function ResumenGlobal({
           })}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * Totales de varias redes (Facebook, Instagram, TikTok): un gráfico por red, cada uno con su
+ * propia escala. En un solo eje, una red grande (11 mil) aplasta a las pequeñas y su crecimiento no se ve.
+ */
+function GraficosPorSerie({ datos, series, unidad }: { datos: Record<string, string | number | null>[]; series: Serie[]; unidad: UnidadIndicador }) {
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {series.map((s) => {
+        const vals = datos.map((d) => d[s.key]).filter((v): v is number => typeof v === "number");
+        const primero = vals[0] ?? null;
+        const ultimo = vals.at(-1) ?? null;
+        const dif = primero !== null && ultimo !== null && vals.length > 1 ? ultimo - primero : null;
+        const pct = dif !== null && primero ? (dif / primero) * 100 : null;
+        return (
+          <div key={s.key} className="min-w-0 rounded-xl border border-line-2 p-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+              <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} /> {s.nombre}
+              </p>
+              <p className="text-[15px] font-bold tabular text-ink">{ultimo === null ? "—" : fmtNumero(ultimo, unidad)}</p>
+            </div>
+            <p className={cx("text-[12.5px] font-semibold tabular", dif === null ? "text-muted" : dif > 0 ? "text-ok" : dif < 0 ? "text-bad" : "text-ink-2")}>
+              {dif === null ? "Sin comparación" : `${dif > 0 ? "+" : ""}${fmtNumero(dif)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)} %)` : ""}`}
+            </p>
+            <GraficoDiario datos={datos} series={[s]} unidad={unidad} tipo="linea" alto={150} leyenda={false} />
+          </div>
+        );
+      })}
     </div>
   );
 }
