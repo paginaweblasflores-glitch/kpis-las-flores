@@ -14,6 +14,8 @@ import type { Area, Empresa, Indicador, ItemLinea, Movimiento, UnidadIndicador }
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
+const COLORES_REDES: Record<string, string> = { facebook: "#0866ff", instagram: "#a100f2", tiktok: "#000000" };
+const colorSerie = (key: string, index: number) => COLORES_REDES[key] ?? SERIES_COLORES[index % SERIES_COLORES.length];
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
 const fechaCorta = (f: string) => {
@@ -265,9 +267,9 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
   const cuenta = cap.items?.cuenta;
   // Publicidad: barras apiladas por red (Facebook, Instagram, TikTok)
   const series: Serie[] = redes.length
-    ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
+    ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorSerie(r.key, i) }))
     : multi
-      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
+      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i) }))
       : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} del día` : cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
   const datos = fechas.map((f) => {
     const delDia = regs.filter((m) => m.fecha === f);
@@ -577,7 +579,16 @@ function GraficosPorSerie({
             <p className={cx("text-[12.5px] font-semibold tabular", dif === null ? "text-muted" : dif === 0 ? "text-ink-2" : dif > 0 !== Boolean(menorEsMejor) ? "text-ok" : "text-bad")}>
               {dif === null ? "Sin comparación" : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${fmtNumero(Math.abs(dif), unidad)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)} %)` : ""}`}
             </p>
-            <GraficoDiario datos={propios} series={[s]} unidad={unidad} tipo="linea" alto={150} leyenda={false} />
+            <GraficoDiario
+              datos={propios}
+              series={[s]}
+              unidad={unidad}
+              tipo="linea"
+              alto={150}
+              leyenda={false}
+              grosorLinea={COLORES_REDES[s.key] ? 3.4 : undefined}
+              mostrarTendencia={!COLORES_REDES[s.key]}
+            />
           </div>
         );
       })}

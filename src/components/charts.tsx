@@ -170,6 +170,8 @@ export function GraficoDiario({
   tipo,
   alto = 280,
   leyenda = true,
+  grosorLinea = 2.2,
+  mostrarTendencia = true,
 }: {
   datos: Record<string, string | number | null>[];
   series: Serie[];
@@ -178,6 +180,8 @@ export function GraficoDiario({
   alto?: number;
   /** false en gráficos pequeños que ya llevan el nombre arriba */
   leyenda?: boolean;
+  grosorLinea?: number;
+  mostrarTendencia?: boolean;
 }) {
   // Tendencia de la suma de las series (o de la única serie)
   const ys = datos.map((d) => {
@@ -220,10 +224,10 @@ export function GraficoDiario({
             tipo === "barra" ? (
               <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />
             ) : (
-              <Line key={s.key} type="linear" dataKey={s.key} name={s.nombre} stroke={s.color} strokeWidth={2.2} dot={{ r: 3, strokeWidth: 0, fill: s.color }} activeDot={{ r: 5 }} connectNulls />
+              <Line key={s.key} type="linear" dataKey={s.key} name={s.nombre} stroke={s.color} strokeWidth={grosorLinea} dot={{ r: 3, strokeWidth: 0, fill: s.color }} activeDot={{ r: 5 }} connectNulls />
             ),
           )}
-          {pts.length >= 2 && !multi && (
+          {mostrarTendencia && pts.length >= 2 && !multi && (
             <Line type="linear" dataKey="__t" name="Tendencia" stroke="#e2a81e" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
           )}
         </ComposedChart>
