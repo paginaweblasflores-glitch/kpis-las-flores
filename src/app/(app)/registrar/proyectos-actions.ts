@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 
-function resultado(tipo: string): never {
+/** Vuelve a Registrar; con proyecto, lo deja abierto. */
+function resultado(tipo: string, proyectoId?: string): never {
   revalidatePath("/cronograma/sistemas");
-  redirect(`/registrar?proyectos_guardado=${encodeURIComponent(tipo)}#proyectos`);
+  const guardado = `/registrar?proyectos_guardado=${encodeURIComponent(tipo)}`;
+  redirect(proyectoId ? `${guardado}&proyecto=${encodeURIComponent(proyectoId)}#proyecto-${proyectoId}` : `${guardado}#proyectos`);
 }
 
 function errorFormulario(mensaje: string): never {
@@ -71,7 +73,7 @@ export async function crearProyecto(formData: FormData) {
     .from("proyecto_actividades")
     .insert(repartir(fechaInicio, fechaFin).map((e) => ({ ...e, proyecto_id: proyecto.id, responsable, creado_por: usuario.id })));
   if (errorEtapas) errorFormulario("El proyecto se guardó, pero no sus etapas. Agrégalas a mano.");
-  resultado("proyecto");
+  resultado("proyecto", proyecto.id);
 }
 
 export async function crearActividad(formData: FormData) {
@@ -109,7 +111,7 @@ export async function crearActividad(formData: FormData) {
     creado_por: usuario.id,
   });
   if (error) errorFormulario("No se pudo guardar la actividad.");
-  resultado("actividad");
+  resultado("actividad", proyectoId);
 }
 
 export async function actualizarAvance(formData: FormData) {
@@ -122,12 +124,14 @@ export async function actualizarAvance(formData: FormData) {
     errorFormulario("El avance debe ser un número entero entre 0 y 100.");
   }
 
-  const { error } = await db()
+  const { data, error } = await db()
     .from("proyecto_actividades")
     .update({ avance, actualizado_en: new Date().toISOString() })
-    .eq("id", actividadId);
+    .eq("id", actividadId)
+    .select("proyecto_id")
+    .maybeSingle();
   if (error) errorFormulario("No se pudo actualizar el avance.");
-  resultado("avance");
+  resultado("avance", data?.proyecto_id);
 }
 
 export async function borrarProyecto(formData: FormData) {
@@ -140,7 +144,7 @@ export async function borrarProyecto(formData: FormData) {
 
 export async function borrarActividad(formData: FormData) {
   await requerirSistemas();
-  const { error } = await db().from("proyecto_actividades").delete().eq("id", texto(formData, "actividad_id", 36));
+  const { data, error } = await db().from("proyecto_actividades").delete().eq("id", texto(formData, "actividad_id", 36)).select("proyecto_id").maybeSingle();
   if (error) errorFormulario("No se pudo borrar la etapa.");
-  resultado("borrado");
+  resultado("borrado", data?.proyecto_id);
 }

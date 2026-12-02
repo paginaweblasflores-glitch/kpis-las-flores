@@ -361,7 +361,7 @@ async function RegistrarDiario({
       />
       {area.slug === "sistemas" && (
         <div className="mt-8">
-          <SeguimientoProyectos editable feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado") }} />
+          <SeguimientoProyectos editable feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado"), proyecto: param(sp, "proyecto") }} />
         </div>
       )}
     </div>

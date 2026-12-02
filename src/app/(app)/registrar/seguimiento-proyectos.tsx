@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BarChart3, BriefcaseBusiness, CalendarRange, ListChecks, Save, Trash2 } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, CalendarRange, ChevronDown, ListChecks, Save, Trash2 } from "lucide-react";
 import { Card, CardHeader, Vacio, btn, btnSm, inputCls, labelCls } from "@/components/ui";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -28,6 +28,8 @@ interface Actividad {
 interface SearchParams {
   error?: string;
   guardado?: string;
+  /** Proyecto que se acaba de tocar: queda abierto */
+  proyecto?: string;
 }
 
 /** Cronograma de proyectos de Sistemas: lo edita Sistemas en Registrar; Gerencia y Administración lo ven en Indicadores. */
@@ -66,6 +68,9 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
 
   const proyectos = (proyectosResult.data ?? []) as Proyecto[];
   const actividades = (actividadesResult.data ?? []) as Actividad[];
+  const abierto = proyectos.find((x) => x.id === feedback.proyecto)?.id;
+  const aviso =
+    feedback.guardado && (feedback.guardado === "proyecto" ? "Proyecto guardado." : feedback.guardado === "actividad" ? "Etapa agregada." : feedback.guardado === "borrado" ? "Borrado." : "Avance actualizado.");
 
   return (
     <div id="proyectos" className="scroll-mt-6">
@@ -81,9 +86,9 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
           {feedback.error}
         </p>
       )}
-      {feedback.guardado && (
+      {aviso && !abierto && (
         <p role="status" className="mb-5 rounded-xl border border-ok/20 bg-ok-50 px-4 py-3 text-[13.5px] text-ok">
-          {feedback.guardado === "proyecto" ? "Proyecto guardado." : feedback.guardado === "actividad" ? "Etapa agregada." : feedback.guardado === "borrado" ? "Borrado." : "Avance actualizado."}
+          {aviso}
         </p>
       )}
 
@@ -154,6 +159,8 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
                 proyecto={proyecto}
                 actividades={actividades.filter((actividad) => actividad.proyecto_id === proyecto.id)}
                 editable={editable}
+                abierto={proyecto.id === abierto}
+                aviso={proyecto.id === abierto ? aviso : undefined}
               />
             ))}
           </div>
@@ -172,32 +179,26 @@ function Campo({ label, id, children }: { label: string; id: string; children: R
   );
 }
 
-function AvanceProyecto({ proyecto, actividades, editable }: { proyecto: Proyecto; actividades: Actividad[]; editable: boolean }) {
+function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { proyecto: Proyecto; actividades: Actividad[]; editable: boolean; abierto: boolean; aviso?: string }) {
   // Todas las etapas valen lo mismo: 100 % entre la cantidad de etapas
   const total = actividades.length ? Math.round(actividades.reduce((s, a) => s + a.avance, 0) / actividades.length) : 0;
 
   return (
-    <Card>
-      <CardHeader
-        icon={<BriefcaseBusiness className="h-[18px] w-[18px]" />}
-        title={proyecto.nombre}
-        subtitle={`${proyecto.responsable} · ${fechaCorta(proyecto.fecha_inicio)} – ${fechaCorta(proyecto.fecha_fin)}`}
-        right={
-          <span className="flex items-center gap-2">
-            <span className="text-[20px] font-bold tabular text-ink">{total} %</span>
-            {editable && (
-              <FormBorrar action={borrarProyecto} campo="proyecto_id" valor={proyecto.id} pregunta={`¿Borrar «${proyecto.nombre}» y sus etapas?`}>
-                <BotonEnviar label="Borrar proyecto" enviando="…" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad">
-                  <Trash2 className="h-4 w-4" />
-                </BotonEnviar>
-              </FormBorrar>
-            )}
-          </span>
-        }
-      />
-      <div className="h-1.5 bg-line-2" role="img" aria-label={`${proyecto.nombre}: ${total} % de avance`}>
-        <div className="h-full bg-brand" style={{ width: `${total}%` }} />
-      </div>
+    <Card className="overflow-hidden">
+      <details id={`proyecto-${proyecto.id}`} open={abierto} className="group scroll-mt-6">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-tint [&::-webkit-details-marker]:hidden">
+        <ChevronDown className="h-5 w-5 text-muted transition group-open:rotate-180" aria-hidden />
+        <span className="min-w-[180px] flex-1">
+          <span className="block text-[16px] font-semibold text-ink">{proyecto.nombre}</span>
+          <span className="block text-[12.5px] text-muted">{proyecto.responsable} · {fechaCorta(proyecto.fecha_inicio)} – {fechaCorta(proyecto.fecha_fin)}</span>
+        </span>
+        <span className="block h-2 w-[200px] overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
+          <span className="block h-full rounded-full bg-brand" style={{ width: `${total}%` }} />
+        </span>
+        <span className="w-[64px] text-right text-[20px] font-bold tabular text-ink">{total} %</span>
+      </summary>
+      <div className="border-t border-line-2">
+      {aviso && <p role="status" className="bg-ok-50 px-5 py-2.5 text-[13.5px] text-ok">{aviso}</p>}
       {actividades.length === 0 ? (
         <Vacio titulo="Sin etapas" />
       ) : (
@@ -243,9 +244,20 @@ function AvanceProyecto({ proyecto, actividades, editable }: { proyecto: Proyect
                 </li>
             ))}
           </ul>
-          {editable && <p className="px-5 py-2 text-right text-[11.5px] text-muted">Edita el porcentaje y presiona Enter para guardar.</p>}
         </div>
       )}
+      {editable && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 px-5 py-2.5">
+          <p className="text-[12px] text-muted">Edita el porcentaje y presiona Enter para guardar.</p>
+          <FormBorrar action={borrarProyecto} campo="proyecto_id" valor={proyecto.id} pregunta={`¿Borrar «${proyecto.nombre}» y sus etapas?`}>
+            <BotonEnviar enviando="Borrando…" className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted hover:bg-line-2 hover:text-bad">
+              <Trash2 className="h-4 w-4" /> Borrar proyecto
+            </BotonEnviar>
+          </FormBorrar>
+        </div>
+      )}
+      </div>
+      </details>
     </Card>
   );
 }
