@@ -31,8 +31,8 @@ function fechaValida(fecha: string) {
   return !Number.isNaN(valor.getTime()) && valor.toISOString().slice(0, 10) === fecha;
 }
 
-/** Etapas de todo proyecto (reunión 01/12): cada una vale lo mismo, 100 % entre 5 = 20 %. */
-const ETAPAS = ["Requerimientos", "Diseño", "Piloto", "Prueba", "Aprobado y en producción"];
+/** Fases del desarrollo de software: cada una vale lo mismo, 100 % entre 5 = 20 %. */
+const ETAPAS = ["Análisis de requerimientos", "Diseño", "Desarrollo", "Pruebas", "Despliegue"];
 
 /** Reparte el periodo del proyecto en partes iguales para sus etapas. */
 function repartir(inicio: string, fin: string) {

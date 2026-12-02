@@ -104,7 +104,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
               <Campo label="Fin" id="proyecto-fin">
                 <input id="proyecto-fin" name="fecha_fin" type="date" required className={inputCls} />
               </Campo>
-              <p className="text-[12.5px] text-muted sm:col-span-2">Se crea con 5 etapas de 20 %: requerimientos, diseño, piloto, prueba y aprobado.</p>
+              <p className="text-[12.5px] text-muted sm:col-span-2">Se crea con 5 etapas de 20 %: análisis de requerimientos, diseño, desarrollo, pruebas y despliegue.</p>
               <BotonEnviar className={`${btn.primary} sm:col-span-2`}>Guardar proyecto</BotonEnviar>
             </form>
           </Card>
