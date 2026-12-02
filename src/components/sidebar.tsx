@@ -1,6 +1,6 @@
 "use client";
 
-import { recordarEmpresa } from "@/lib/empresa-cliente";
+import { negocioValido, recordarEmpresa } from "@/lib/empresa-cliente";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -138,7 +138,7 @@ function LogoEmpresa({ empresa, size = 28 }: { empresa: Empresa | null; size?: n
 /** Lee el negocio activo guardado en el navegador (cookie kpi_empresa). */
 function negocioGuardado() {
   const m = document.cookie.match(/(?:^|;\s*)kpi_empresa=([^;]*)/);
-  return m ? decodeURIComponent(m[1]) : "global";
+  return negocioValido(m ? decodeURIComponent(m[1]) : undefined);
 }
 
 /**
@@ -197,11 +197,6 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
     });
   };
 
-  const opciones: { slug: string; nombre: string; sub: string; e: Empresa | null }[] = [
-    { slug: "global", nombre: "Toda la corporación", sub: "Compara las 3 empresas", e: null },
-    ...empresas.map((e) => ({ slug: e.slug, nombre: e.nombre, sub: "Solo este negocio", e })),
-  ];
-
   return (
     <div ref={ref} className="relative mx-2.5">
       <p className="mb-1.5 px-1 text-[12px] font-medium text-side-muted">Negocio activo</p>
@@ -215,14 +210,14 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
       >
         <LogoEmpresa empresa={actual} size={30} />
         <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold leading-tight text-white">{actual?.nombre ?? "Toda la corporación"}</span>
+          <span className="block text-[14px] font-semibold leading-tight text-white">{actual?.nombre ?? "Elige un negocio"}</span>
           {pendiente && <span className="block text-[12px] text-side-muted">Cambiando…</span>}
         </span>
         <ChevronsUpDown className="h-4 w-4 shrink-0 text-side-muted" />
       </button>
       {abierto && (
         <ul role="listbox" className="absolute left-0 right-0 top-[calc(100%+6px)] z-10 overflow-hidden rounded-xl border border-line bg-white p-1.5 text-ink shadow-pop">
-          {opciones.map((o) => {
+          {empresas.map((o) => {
             const activa = o.slug === sel;
             return (
               <li key={o.slug} role="option" aria-selected={activa}>
@@ -231,15 +226,15 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
                   className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-brand-50 ${activa ? "bg-gold-50" : ""}`}
                 >
                   <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-white">
-                    {o.e?.icono ? (
-                      <Image src={o.e.icono} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+                    {o.icono ? (
+                      <Image src={o.icono} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
                     ) : (
                       <Landmark className="h-4 w-4 text-brand" />
                     )}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] font-semibold">{o.nombre}</span>
-                    <span className="block text-[12px] text-muted">{o.sub}</span>
+                    <span className="block text-[12px] text-muted">Solo este negocio</span>
                   </span>
                   {activa && <Check className="h-4 w-4 text-gold" />}
                 </button>

@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { negocioValido } from "@/lib/empresa-cliente";
 import { EMPRESA_COOKIE, opcionesCookie } from "@/lib/session";
 
 /**
@@ -7,7 +8,7 @@ import { EMPRESA_COOKIE, opcionesCookie } from "@/lib/session";
  *   /ir?empresa=umaru&to=/registrar?anio=2026&mes=10
  */
 export function GET(req: NextRequest) {
-  const empresa = req.nextUrl.searchParams.get("empresa") ?? "global";
+  const empresa = negocioValido(req.nextUrl.searchParams.get("empresa") ?? undefined);
   const to = req.nextUrl.searchParams.get("to") ?? "/";
   const destino = to.startsWith("/") && !to.startsWith("//") ? to : "/";
   const res = NextResponse.redirect(new URL(destino, req.nextUrl));

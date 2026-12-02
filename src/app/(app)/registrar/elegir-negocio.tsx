@@ -11,7 +11,7 @@ import { Card, EstadoBadge } from "@/components/ui";
 import type { EstadoRegistro } from "@/lib/types";
 
 /**
- * Aparece solo cuando el menú está en "Toda la corporación": para registrar se
+ * Solo aparece si no hay un negocio válido elegido en el menú: para registrar se
  * necesita un negocio. La elección cambia el negocio activo del menú (un solo control).
  */
 export function ElegirNegocio({

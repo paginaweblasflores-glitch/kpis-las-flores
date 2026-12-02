@@ -2,6 +2,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./supabase";
+import { negocioValido } from "./empresa-cliente";
 import { EMPRESA_COOKIE, SESSION_COOKIE, leerSesion } from "./session";
 import type { UsuarioSesion } from "./permisos";
 
@@ -32,8 +33,8 @@ export async function requerirUsuario() {
   return u;
 }
 
-/** Empresa seleccionada en el selector "Negocio": slug o "global". */
+/** Empresa seleccionada en el selector "Negocio" (slug). */
 export const empresaSeleccionada = cache(async () => {
   const store = await cookies();
-  return store.get(EMPRESA_COOKIE)?.value ?? "global";
+  return negocioValido(store.get(EMPRESA_COOKIE)?.value);
 });

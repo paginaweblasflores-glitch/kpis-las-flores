@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { EMPRESA_DEFECTO } from "@/lib/empresa-cliente";
 import { db } from "@/lib/supabase";
 import { EMPRESA_COOKIE, SESSION_COOKIE, firmarSesion, opcionesCookie } from "@/lib/session";
 
@@ -23,8 +24,8 @@ export async function iniciarSesion(_prev: EstadoLogin, form: FormData): Promise
   const token = await firmarSesion({ uid: u.id, rol: u.rol, area_id: u.area_id, nombre: u.nombre });
   const store = await cookies();
   store.set(SESSION_COOKIE, token, opcionesCookie);
-  if (!store.get(EMPRESA_COOKIE)) {
-    store.set(EMPRESA_COOKIE, "global", { ...opcionesCookie, httpOnly: false, maxAge: 60 * 60 * 24 * 365 });
+  if ([undefined, "global"].includes(store.get(EMPRESA_COOKIE)?.value)) {
+    store.set(EMPRESA_COOKIE, EMPRESA_DEFECTO, { ...opcionesCookie, httpOnly: false, maxAge: 60 * 60 * 24 * 365 });
   }
 
   await db().from("auditoria").insert({ usuario_id: u.id, accion: "inicio_sesion", detalle: null });
