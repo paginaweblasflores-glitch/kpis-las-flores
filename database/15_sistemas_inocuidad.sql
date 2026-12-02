@@ -9,16 +9,16 @@
 -- =====================================================================
 
 insert into indicadores (area_id, codigo, nombre, dato, resultado, calculo, unidad, sentido, campos, captura, orden)
-select a.id, 'tareas_atendidas', 'Tareas atendidas', 'Lo que reporta cada área y si se solucionó, con evidencia.', 'Porcentaje de tareas solucionadas.', 'ratio', 'porcentaje', 'mayor',
-       '[{"key":"solucionadas","label":"Tareas solucionadas","rol":"num","unidad":"numero"},{"key":"reportadas","label":"Tareas reportadas","rol":"den","unidad":"numero"}]', '{"items":{"label":"Tarea","titulo":{"label":"¿Qué reportó el área?","ayuda":"Ej.: Ventas reporta que no imprime la ticketera","largo":true},"cuenta":"reportadas","estado":{"key":"solucionadas","label":"¿Se solucionó?"}},"evidencia":"obligatoria"}', 2
+select a.id, 'tareas_atendidas', 'Tareas atendidas', 'Lo que reporta cada área y si se solucionó.', 'Porcentaje de tareas solucionadas.', 'ratio', 'porcentaje', 'mayor',
+       '[{"key":"solucionadas","label":"Tareas solucionadas","rol":"num","unidad":"numero"},{"key":"reportadas","label":"Tareas reportadas","rol":"den","unidad":"numero"}]', '{"items":{"label":"Tarea","titulo":{"label":"¿Qué reportó el área?","ayuda":"Ej.: Ventas reporta que no imprime la ticketera","largo":true},"cuenta":"reportadas","estado":{"key":"solucionadas","label":"¿Se solucionó?"}},"evidencia":"opcional"}', 2
 from areas a where a.slug = 'sistemas'
 on conflict (codigo) do nothing;
 
 update indicadores i set
-  nombre = 'Tareas atendidas', dato = 'Lo que reporta cada área y si se solucionó, con evidencia.', resultado = 'Porcentaje de tareas solucionadas.',
+  nombre = 'Tareas atendidas', dato = 'Lo que reporta cada área y si se solucionó.', resultado = 'Porcentaje de tareas solucionadas.',
   calculo = 'ratio', unidad = 'porcentaje', permite_exceso = false, orden = 2, activo = true,
   campos = '[{"key":"solucionadas","label":"Tareas solucionadas","rol":"num","unidad":"numero"},{"key":"reportadas","label":"Tareas reportadas","rol":"den","unidad":"numero"}]',
-  captura = '{"items":{"label":"Tarea","titulo":{"label":"¿Qué reportó el área?","ayuda":"Ej.: Ventas reporta que no imprime la ticketera","largo":true},"cuenta":"reportadas","estado":{"key":"solucionadas","label":"¿Se solucionó?"}},"evidencia":"obligatoria"}'::jsonb
+  captura = '{"items":{"label":"Tarea","titulo":{"label":"¿Qué reportó el área?","ayuda":"Ej.: Ventas reporta que no imprime la ticketera","largo":true},"cuenta":"reportadas","estado":{"key":"solucionadas","label":"¿Se solucionó?"}},"evidencia":"opcional"}'::jsonb
 where i.codigo = 'tareas_atendidas';
 
 update indicadores i set
