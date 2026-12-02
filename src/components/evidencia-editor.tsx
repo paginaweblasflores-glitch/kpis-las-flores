@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, FileText, ImageIcon, Link2, Plus, Upload, X } from "lucide-react";
-import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
+import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, subirEvidencia } from "@/app/(app)/registrar/actions";
 
@@ -44,6 +44,7 @@ export function EvidenciaEditor({
   valor,
   onChange,
   obligatoria,
+  archivo,
   disabled,
   onSubiendo,
 }: {
@@ -52,6 +53,8 @@ export function EvidenciaEditor({
   valor: string[];
   onChange: (f: (l: string[]) => string[]) => void;
   obligatoria: boolean;
+  /** Nombre del campo cuando pide un archivo (Excel, PDF o imagen) en vez de evidencia */
+  archivo?: string;
   disabled?: boolean;
   onSubiendo?: (v: boolean) => void;
 }) {
@@ -63,17 +66,17 @@ export function EvidenciaEditor({
     setError(null);
     const libres = MAX_EVIDENCIAS - valor.length;
     if (archivos.length > libres) {
-      setError(`Máximo ${MAX_EVIDENCIAS} evidencias.`);
+      setError(`Máximo ${MAX_EVIDENCIAS} ${archivo ? "archivos" : "evidencias"}.`);
       archivos = archivos.slice(0, Math.max(0, libres));
     }
     setSubiendo(true);
     onSubiendo?.(true);
     try {
       for (const original of archivos) {
-        const archivo = await reducirImagen(original);
+        const reducido = await reducirImagen(original);
         const fd = new FormData();
         fd.set("areaId", String(areaId));
-        fd.set("archivo", archivo);
+        fd.set("archivo", reducido);
         const r = await subirEvidencia(fd);
         if (!r.ok || !r.ruta) {
           setError(`${original.name}: ${r.error ?? "no se pudo cargar."}`);
@@ -93,7 +96,7 @@ export function EvidenciaEditor({
   return (
     <div>
       <p className={labelCls}>
-        Evidencia {obligatoria ? <span className="text-bad">*</span> : <span className="font-normal text-muted">(opcional)</span>}
+        {archivo ?? "Evidencia"} {obligatoria ? <span className="text-bad">*</span> : <span className="font-normal text-muted">(opcional)</span>}
       </p>
       {valor.length > 0 && (
         <ul className="mb-2 space-y-2">
@@ -136,15 +139,15 @@ export function EvidenciaEditor({
           ))}
         </ul>
       )}
-      {disabled && valor.length === 0 && <p className="text-[13.5px] text-muted">Sin evidencia</p>}
+      {disabled && valor.length === 0 && <p className="text-[13.5px] text-muted">{archivo ? "Sin archivo" : "Sin evidencia"}</p>}
       {!disabled && valor.length < MAX_EVIDENCIAS && (
         <div className="flex flex-wrap gap-2">
           <label className={cx(btnSm.secondary, "cursor-pointer", subiendo && "pointer-events-none opacity-55")}>
-            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : "Subir foto o PDF"}
+            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : archivo ? "Subir Excel, PDF o imagen" : "Subir foto o PDF"}
             <input
               id={id}
               type="file"
-              accept={ACCEPT_EVIDENCIA}
+              accept={archivo ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
               multiple
               className="sr-only"
               disabled={subiendo}
@@ -155,9 +158,11 @@ export function EvidenciaEditor({
               }}
             />
           </label>
-          <button type="button" onClick={() => onChange((l) => [...l, ""])} className={btnSm.ghost}>
-            <Plus className="h-4 w-4" /> Enlace
-          </button>
+          {!archivo && (
+            <button type="button" onClick={() => onChange((l) => [...l, ""])} className={btnSm.ghost}>
+              <Plus className="h-4 w-4" /> Enlace
+            </button>
+          )}
         </div>
       )}
       {error && <p className="mt-1.5 text-[12.5px] text-bad">{error}</p>}

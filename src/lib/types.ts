@@ -69,6 +69,8 @@ export interface ItemsCaptura {
   tipos?: { key: string; label: string }[];
   /** Cada fila lleva su propia evidencia */
   evidencia?: boolean;
+  /** La evidencia de la fila es un archivo con este nombre (Excel, PDF o imagen) */
+  archivo?: string;
   /** fija: la define Sistemas, el área no la edita; permanente: el área la define una vez (productos) y edita cada uno en su fila */
   lista?: "fija" | "permanente";
   /** plan: avance del año sobre la lista; vencimientos: cuántos están vigentes; precios: último precio de cada producto */

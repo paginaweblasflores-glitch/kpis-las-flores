@@ -1,5 +1,5 @@
 import { ExternalLink } from "lucide-react";
-import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
+import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, esExcelEvidencia, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { db } from "@/lib/supabase";
 import { cx } from "./ui";
 
@@ -55,7 +55,7 @@ export async function EvidenciaEnlaces({
           {href && /^https?:\/\//i.test(href) ? (
             <a href={href} target="_blank" rel="noreferrer" title={item} className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
               {item.startsWith(EVIDENCIAS_PREFIX)
-                ? compacto ? (esImagenEvidencia(item) ? "Imagen" : "PDF") : etiqueta(nombreEvidencia(item), 60)
+                ? compacto ? (esImagenEvidencia(item) ? "Imagen" : esExcelEvidencia(item) ? "Excel" : "PDF") : etiqueta(nombreEvidencia(item), 60)
                 : compacto ? `Enlace ${items.length > 1 ? i + 1 : ""}`.trim() : etiqueta(item, 60)}
               <ExternalLink className="h-3 w-3 shrink-0" />
             </a>

@@ -209,6 +209,7 @@ export function ItemsEditor({
                   valor={x.evidencias}
                   onChange={(fn) => onChange((l) => l.map((y, j) => (j === k ? { ...y, evidencias: fn(y.evidencias) } : y)))}
                   obligatoria={evidenciaObligatoria}
+                  archivo={it.archivo}
                   disabled={bloqueado}
                   onSubiendo={onSubiendo}
                 />

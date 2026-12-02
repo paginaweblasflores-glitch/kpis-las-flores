@@ -32,10 +32,10 @@ interface SearchParams {
   proyecto?: string;
 }
 
-/** Cronograma de proyectos de Sistemas: lo edita Sistemas en Registrar; Gerencia y Administración lo ven en Indicadores. */
-export async function SeguimientoProyectos({ editable = false, feedback = {} }: { editable?: boolean; feedback?: SearchParams }) {
+/** Cronograma de proyectos de Sistemas: lo edita Sistemas en Registrar, al lado de sus indicadores (children); Gerencia y Administración lo ven en Indicadores. */
+export async function SeguimientoProyectos({ editable = false, feedback = {}, children }: { editable?: boolean; feedback?: SearchParams; children?: React.ReactNode }) {
   const usuario = await requerirUsuario();
-  if (usuario.rol !== "sistemas" && !veTodo(usuario)) return null;
+  if (usuario.rol !== "sistemas" && !veTodo(usuario)) return <>{children}</>;
   if (usuario.rol !== "sistemas") editable = false;
   const [proyectosResult, actividadesResult] = await Promise.all([
     db().from("proyectos").select("id, nombre, responsable, fecha_inicio, fecha_fin").order("creado_en", { ascending: false }),
@@ -50,6 +50,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
     const faltaMigracion = errorCarga.code === "42P01" || errorCarga.code === "PGRST205";
     return (
       <div className="mx-auto max-w-[1280px]">
+        {children && <div className="mb-8">{children}</div>}
         <h2 className="mb-4 text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
         <Card className="border-warn/30 bg-warn-50 p-5">
           <p className="text-[14px] font-semibold text-ink">
@@ -72,9 +73,9 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
   const aviso =
     feedback.guardado && (feedback.guardado === "proyecto" ? "Proyecto guardado." : feedback.guardado === "actividad" ? "Etapa agregada." : feedback.guardado === "borrado" ? "Borrado." : "Avance actualizado.");
 
-  return (
-    <div id="proyectos" className="scroll-mt-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+  const encabezado = (
+    <>
+      <div id="proyectos" className="mb-4 flex scroll-mt-6 flex-wrap items-center justify-between gap-3">
         <h2 className="text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
         <Link href="/cronograma/sistemas" className={btnSm.secondary}>
           <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
@@ -91,9 +92,17 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
           {aviso}
         </p>
       )}
+    </>
+  );
 
+  return (
+    <div>
       {editable ? (
-        <div className="mb-8 grid gap-5 lg:grid-cols-2">
+        <div className="mb-8 grid grid-cols-1 items-start gap-x-5 gap-y-8 xl:grid-cols-2">
+          {children}
+          <div>
+          {encabezado}
+          <div className="space-y-5">
           <Card>
             <CardHeader icon={<BriefcaseBusiness className="h-[18px] w-[18px]" />} title="Nuevo proyecto" />
             <form action={crearProyecto} className="grid gap-3 p-5 sm:grid-cols-2">
@@ -141,8 +150,15 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
               <Vacio titulo="Primero registra un proyecto" texto="Luego podrás agregarle más etapas." />
             )}
           </Card>
+          </div>
+          </div>
         </div>
-      ) : null}
+      ) : (
+        <>
+          {children && <div className="mb-8">{children}</div>}
+          {encabezado}
+        </>
+      )}
 
       <section>
         <div className="mb-3 flex items-center gap-2 text-brand">

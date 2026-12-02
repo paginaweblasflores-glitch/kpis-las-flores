@@ -43,12 +43,16 @@ function firmaValida(bytes: Uint8Array, mime: string) {
       return empieza(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
     case "image/webp":
       return new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" && new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP";
+    case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+      return empieza(0x50, 0x4b, 0x03, 0x04);
+    case "application/vnd.ms-excel":
+      return empieza(0xd0, 0xcf, 0x11, 0xe0);
     default:
       return false;
   }
 }
 
-/** Sube un archivo de evidencia (PDF o imagen JPG, PNG, WebP) al almacenamiento privado. */
+/** Sube un archivo de evidencia (PDF, imagen JPG, PNG, WebP o Excel) al almacenamiento privado. */
 export async function subirEvidencia(formData: FormData): Promise<{ ok: boolean; ruta?: string; error?: string }> {
   const u = await requerirUsuario();
   const areaId = Number(formData.get("areaId"));
@@ -62,11 +66,11 @@ export async function subirEvidencia(formData: FormData): Promise<{ ok: boolean;
   }
   const tipo = tipoPorNombre(archivo.name);
   if (!tipo || (archivo.type && archivo.type !== tipo.mime)) {
-    return { ok: false, error: "Solo se permiten PDF o imágenes JPG, PNG o WebP." };
+    return { ok: false, error: "Solo se permiten PDF, imágenes JPG, PNG o WebP, o Excel donde se pide." };
   }
   const bytes = new Uint8Array(await archivo.arrayBuffer());
   if (!firmaValida(bytes, tipo.mime)) {
-    return { ok: false, error: tipo.tipo === "pdf" ? "El archivo no es un PDF válido." : "El archivo no es una imagen válida." };
+    return { ok: false, error: tipo.tipo === "pdf" ? "El archivo no es un PDF válido." : tipo.tipo === "excel" ? "El archivo no es un Excel válido." : "El archivo no es una imagen válida." };
   }
 
   const nombre = archivo.name.replace(/^.*[\\/]/, "").replace(/[^a-zA-Z0-9._-]/g, "_");
@@ -76,7 +80,7 @@ export async function subirEvidencia(formData: FormData): Promise<{ ok: boolean;
     return {
       ok: false,
       error: /mime|type/i.test(error.message)
-        ? "El almacenamiento aún no acepta imágenes: ejecuta database/09_evidencias_imagenes.sql."
+        ? "El almacenamiento aún no acepta este tipo de archivo: ejecuta database/09_evidencias_imagenes.sql."
         : "No se pudo guardar el archivo. Inténtalo nuevamente.",
     };
   }

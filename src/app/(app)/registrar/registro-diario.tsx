@@ -41,10 +41,12 @@ export function RegistroDiario(props: {
   movimientos: Movimiento[];
   fecha: string;
   mesLabel: string;
+  /** Una sola columna: hay otro contenido al lado (Sistemas) */
+  unaColumna?: boolean;
 }) {
   const [movs, setMovs] = useState(props.movimientos);
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+    <div className={cx("grid grid-cols-1 gap-5", !props.unaColumna && "xl:grid-cols-2")}>
       {props.indicadores.map((ind) => {
         const delInd = movs.filter((m) => m.indicador_id === ind.id);
         // Indicadores semanales (LlamaFood): un registro por semana, de lunes a domingo

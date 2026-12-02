@@ -2,15 +2,19 @@ export const EVIDENCIAS_BUCKET = "evidencias";
 export const EVIDENCIAS_PREFIX = "evidencias/";
 export const MAX_EVIDENCIA_BYTES = 20 * 1024 * 1024;
 
-/** Archivos aceptados como evidencia: PDF e imágenes (fotos, capturas). */
+/** Archivos aceptados: PDF e imágenes (fotos, capturas); Excel solo donde se pide. */
 export const TIPOS_EVIDENCIA = [
   { ext: [".pdf"], mime: "application/pdf", tipo: "pdf" },
   { ext: [".jpg", ".jpeg"], mime: "image/jpeg", tipo: "imagen" },
   { ext: [".png"], mime: "image/png", tipo: "imagen" },
   { ext: [".webp"], mime: "image/webp", tipo: "imagen" },
+  { ext: [".xlsx"], mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", tipo: "excel" },
+  { ext: [".xls"], mime: "application/vnd.ms-excel", tipo: "excel" },
 ] as const;
 
-export const ACCEPT_EVIDENCIA = [...TIPOS_EVIDENCIA.flatMap((t) => t.ext), ...TIPOS_EVIDENCIA.map((t) => t.mime)].join(",");
+const aceptar = (tipos: readonly (typeof TIPOS_EVIDENCIA)[number][]) => [...tipos.flatMap((t) => [...t.ext]), ...tipos.map((t) => t.mime)].join(",");
+export const ACCEPT_EVIDENCIA = aceptar(TIPOS_EVIDENCIA.filter((t) => t.tipo !== "excel"));
+export const ACCEPT_CON_EXCEL = aceptar(TIPOS_EVIDENCIA);
 
 /** Tipo de archivo según la extensión de la ruta o del nombre (null si no es aceptado). */
 export function tipoPorNombre(nombre: string) {
@@ -26,6 +30,7 @@ export function esArchivoDeArea(ruta: string, areaId: number) {
 /** Se mantiene por compatibilidad con el código anterior. */
 export const esPdfDeArea = esArchivoDeArea;
 
+export const esExcelEvidencia = (ruta: string) => tipoPorNombre(ruta)?.tipo === "excel";
 export const esImagenEvidencia = (ruta: string) => tipoPorNombre(ruta)?.tipo === "imagen";
 
 export function nombreEvidencia(ruta: string) {

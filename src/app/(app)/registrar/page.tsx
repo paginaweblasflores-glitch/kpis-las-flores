@@ -341,6 +341,19 @@ async function RegistrarDiario({
   }
   const marcados = [...new Set(movimientos.filter((m) => m.tipo === "registro").map((m) => m.fecha))];
 
+  const registro = (
+    <RegistroDiario
+      key={`${empresa.id}-${fecha}`}
+      empresaId={empresa.id}
+      areaId={area.id}
+      indicadores={inds.filter((i) => i.captura).map((i) => paraEmpresa(i, empresa.id))}
+      movimientos={movimientos}
+      fecha={fecha}
+      mesLabel={MESES[mes - 1]}
+      unaColumna={area.slug === "sistemas"}
+    />
+  );
+
   return (
     <div className="mx-auto max-w-[1320px]">
       <header className="mb-7">
@@ -350,19 +363,12 @@ async function RegistrarDiario({
           <SelectorFecha key={fecha} fecha={fecha} hoy={hoy} marcados={marcados} />
         </div>
       </header>
-      <RegistroDiario
-        key={`${empresa.id}-${fecha}`}
-        empresaId={empresa.id}
-        areaId={area.id}
-        indicadores={inds.filter((i) => i.captura).map((i) => paraEmpresa(i, empresa.id))}
-        movimientos={movimientos}
-        fecha={fecha}
-        mesLabel={MESES[mes - 1]}
-      />
-      {area.slug === "sistemas" && (
-        <div className="mt-8">
-          <SeguimientoProyectos editable feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado"), proyecto: param(sp, "proyecto") }} />
-        </div>
+      {area.slug === "sistemas" ? (
+        <SeguimientoProyectos editable feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado"), proyecto: param(sp, "proyecto") }}>
+          {registro}
+        </SeguimientoProyectos>
+      ) : (
+        registro
       )}
     </div>
   );

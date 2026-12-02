@@ -143,7 +143,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
           if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
         } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
-        if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: `${nombre}: adjunta su evidencia.` };
+        if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: it.archivo ? `${nombre}: sube el archivo de ${it.archivo.toLowerCase()}.` : `${nombre}: adjunta su evidencia.` };
         const textos: Record<string, string> = {};
         for (const t of it.textos ?? []) {
           const v = (x.textos?.[t.key] ?? "").trim().slice(0, 2000);
