@@ -149,7 +149,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
         ) : (
           <div className="space-y-5">
             {proyectos.map((proyecto) => (
-              <GanttProyecto
+              <AvanceProyecto
                 key={proyecto.id}
                 proyecto={proyecto}
                 actividades={actividades.filter((actividad) => actividad.proyecto_id === proyecto.id)}
@@ -172,11 +172,7 @@ function Campo({ label, id, children }: { label: string; id: string; children: R
   );
 }
 
-function GanttProyecto({ proyecto, actividades, editable }: { proyecto: Proyecto; actividades: Actividad[]; editable: boolean }) {
-  const inicio = new Date(`${proyecto.fecha_inicio}T00:00:00.000Z`);
-  const fin = new Date(`${proyecto.fecha_fin}T00:00:00.000Z`);
-  const dias = Math.floor((fin.getTime() - inicio.getTime()) / 86400000) + 1;
-  const meses = mesesEnRango(inicio, fin);
+function AvanceProyecto({ proyecto, actividades, editable }: { proyecto: Proyecto; actividades: Actividad[]; editable: boolean }) {
   // Todas las etapas valen lo mismo: 100 % entre la cantidad de etapas
   const total = actividades.length ? Math.round(actividades.reduce((s, a) => s + a.avance, 0) / actividades.length) : 0;
 
@@ -205,53 +201,15 @@ function GanttProyecto({ proyecto, actividades, editable }: { proyecto: Proyecto
       {actividades.length === 0 ? (
         <Vacio titulo="Sin etapas" />
       ) : (
-        <div className="overflow-x-auto">
-          <div className="min-w-[760px]">
-            <div className="grid items-end border-b border-line-2 bg-tint text-[11px] font-semibold uppercase tracking-wider text-muted" style={{ gridTemplateColumns: "230px minmax(0,1fr) 172px" }}>
-              <div className="px-5 py-3">Etapa / responsable</div>
-              <div className="overflow-hidden px-2">
-                <div className="flex">
-                  {meses.map((mes) => (
-                    <div key={mes.clave} className="shrink-0 border-l border-line-2 px-2 py-3 normal-case tracking-normal" style={{ width: `${(mes.dias / dias) * 100}%` }}>
-                      {mes.nombre}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="px-3 py-3 text-right">Avance</div>
-            </div>
-            {actividades.map((actividad) => {
-              const desde = new Date(`${actividad.fecha_inicio}T00:00:00.000Z`);
-              const hasta = new Date(`${actividad.fecha_fin}T00:00:00.000Z`);
-              const offset = Math.floor((desde.getTime() - inicio.getTime()) / 86400000);
-              const duracion = Math.floor((hasta.getTime() - desde.getTime()) / 86400000) + 1;
-              const left = (offset / dias) * 100;
-              const width = (duracion / dias) * 100;
-              return (
-                <div key={actividad.id} className="grid min-h-[72px] items-center border-b border-line-2 last:border-0" style={{ gridTemplateColumns: "230px minmax(0,1fr) 172px" }}>
-                  <div className="min-w-0 px-5 py-2">
-                    <p className="truncate text-[13px] font-semibold text-ink" title={actividad.nombre}>{actividad.nombre}</p>
-                    <p className="truncate text-[11.5px] text-muted">{actividad.responsable} · {fechaCorta(actividad.fecha_inicio)} – {fechaCorta(actividad.fecha_fin)}</p>
+        <div>
+          <ul className="divide-y divide-line-2">
+            {actividades.map((actividad) => (
+                <li key={actividad.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
+                  <div className="min-w-[180px] flex-1">
+                    <p className="text-[13.5px] font-semibold text-ink">{actividad.nombre}</p>
+                    <p className="text-[12px] text-muted">{actividad.responsable} · {fechaCorta(actividad.fecha_inicio)} – {fechaCorta(actividad.fecha_fin)}</p>
                   </div>
-                  <div className="overflow-hidden px-2">
-                    <div className="relative h-8 rounded-md bg-canvas">
-                      <div className="absolute inset-0 flex" aria-hidden="true">
-                        {meses.map((mes) => (
-                          <div key={mes.clave} className="h-full shrink-0 border-l border-dashed border-line-2" style={{ width: `${(mes.dias / dias) * 100}%` }} />
-                        ))}
-                      </div>
-                      <div
-                        role="img"
-                        aria-label={`${actividad.nombre}: ${actividad.avance}% completado`}
-                        className="absolute top-1 h-6 overflow-hidden rounded bg-brand/20 ring-1 ring-inset ring-brand/20"
-                        style={{ left: `${left}%`, width: `${width}%` }}
-                        title={`${actividad.nombre} · ${actividad.avance}%`}
-                      >
-                        <div className="h-full bg-brand" style={{ width: `${actividad.avance}%` }} />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="px-3 py-2">
+                  <div>
                     {editable ? (
                       <div className="flex items-center justify-end gap-1">
                       <form action={actualizarAvance} className="flex items-center gap-1">
@@ -282,34 +240,14 @@ function GanttProyecto({ proyecto, actividades, editable }: { proyecto: Proyecto
                       <p className="text-right text-[13px] font-semibold tabular text-ink">{actividad.avance}%</p>
                     )}
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                </li>
+            ))}
+          </ul>
           {editable && <p className="px-5 py-2 text-right text-[11.5px] text-muted">Edita el porcentaje y presiona Enter para guardar.</p>}
         </div>
       )}
     </Card>
   );
-}
-
-function mesesEnRango(inicio: Date, fin: Date) {
-  const meses: { clave: string; nombre: string; dias: number }[] = [];
-  const cursor = new Date(Date.UTC(inicio.getUTCFullYear(), inicio.getUTCMonth(), 1));
-  while (cursor <= fin) {
-    const mesInicio = cursor.getTime();
-    const mesFin = Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth() + 1, 0);
-    const desde = Math.max(mesInicio, inicio.getTime());
-    const hasta = Math.min(mesFin, fin.getTime());
-    const nombre = cursor.toLocaleDateString("es-PE", { month: "short", year: "numeric", timeZone: "UTC" });
-    meses.push({
-      clave: `${cursor.getUTCFullYear()}-${cursor.getUTCMonth()}`,
-      nombre: nombre.charAt(0).toUpperCase() + nombre.slice(1),
-      dias: Math.floor((hasta - desde) / 86400000) + 1,
-    });
-    cursor.setUTCMonth(cursor.getUTCMonth() + 1);
-  }
-  return meses;
 }
 
 function fechaCorta(fecha: string) {

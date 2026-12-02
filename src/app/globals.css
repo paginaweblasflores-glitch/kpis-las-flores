@@ -127,4 +127,9 @@ input[type="number"] {
   body {
     background: white;
   }
+  /* Lo plegado también sale en el PDF */
+  details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
 }

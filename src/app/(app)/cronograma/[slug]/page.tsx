@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronLeft, ChevronRight, ClipboardPen, Download, Flag } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPen, Download, Flag } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { hoyLima, itemsDe, paraEmpresa, partesFecha, sumarMeses, tiempoEntre, vencimientosA } from "@/lib/diario";
@@ -10,7 +10,7 @@ import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
 import { AREAS_CON_CRONOGRAMA } from "@/lib/cronograma";
 import { db } from "@/lib/supabase";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
-import { GanttAnual, LeyendaGantt, type FilaGantt, type Tono } from "@/components/gantt-anual";
+import { Gantt, LeyendaGantt, escalaPara, type FilaGantt, type Tono } from "@/components/gantt";
 import { BotonPdf } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, Vacio, btn, cx } from "@/components/ui";
 import type { Empresa, Indicador, Movimiento } from "@/lib/types";
@@ -62,15 +62,17 @@ export default async function CronogramaPage({ params, searchParams }: { params:
         title={`Cronograma · ${area.nombre}`}
         subtitle={<span className="font-semibold text-ink">{slug === "sistemas" ? "Proyectos" : (elegida?.nombre ?? "Toda la corporación")}</span>}
       >
-        <div className="no-print inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Año">
-          <Link href={`/cronograma/${slug}?anio=${anio - 1}`} aria-label="Año anterior" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
-            <ChevronLeft className="h-4 w-4" />
-          </Link>
-          <span className="min-w-[56px] text-center text-[15px] font-bold tabular text-ink">{anio}</span>
-          <Link href={`/cronograma/${slug}?anio=${anio + 1}`} aria-label="Año siguiente" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
-            <ChevronRight className="h-4 w-4" />
-          </Link>
-        </div>
+        {slug !== "sistemas" && (
+          <div className="no-print inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Año">
+            <Link href={`/cronograma/${slug}?anio=${anio - 1}`} aria-label="Año anterior" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+            <span className="min-w-[56px] text-center text-[15px] font-bold tabular text-ink">{anio}</span>
+            <Link href={`/cronograma/${slug}?anio=${anio + 1}`} aria-label="Año siguiente" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
         <span className="no-print inline-flex flex-wrap gap-2">
           <BotonPdf className={btn.secondary} icono={<Download className="h-4 w-4" />} />
           {puedeRegistrar(u, area.id) && (
@@ -82,7 +84,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
       </PageHeader>
 
       {slug === "sistemas" ? (
-        <Proyectos anio={anio} hoy={hoy} />
+        <Proyectos hoy={hoy} />
       ) : (
         <Vencimientos anio={anio} hoy={hoy} empresas={empresas} ind={cat.indicadores.find((i) => i.area_id === area.id && i.captura?.items?.modo === "vencimientos")} />
       )}
@@ -144,7 +146,7 @@ async function Vencimientos({ anio, hoy, empresas, ind }: { anio: number; hoy: s
             <div className="border-b border-line-2 px-5 py-3.5">
               <EmpresaChip empresa={e} />
             </div>
-            {filas.length ? <GanttAnual anio={anio} hoy={hoy} filas={filas} titulo={`Año ${anio}`} ladoTitulo="Tiempo restante" /> : <Vacio titulo="Aún no hay vencimientos en la lista" />}
+            {filas.length ? <Gantt desde={`${anio}-01-01`} hasta={`${anio}-12-31`} escala="mes" hoy={hoy} filas={filas} titulo={`Año ${anio}`} ladoTitulo="Tiempo restante" /> : <Vacio titulo="Aún no hay vencimientos en la lista" />}
             <LeyendaGantt
               items={[
                 { tono: "ok", tipo: "bandera", texto: "Renovado" },
@@ -194,80 +196,116 @@ interface Etapa {
   id: string;
   proyecto_id: string;
   nombre: string;
+  responsable: string;
   fecha_inicio: string;
   fecha_fin: string;
   avance: number;
 }
 
-async function Proyectos({ anio, hoy }: { anio: number; hoy: string }) {
+const diaMes = (f: string) => fecha(f).replace(/ [0-9]{4}$/, "");
+const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5) + 1;
+
+/** Cada proyecto se despliega con su propio diagrama, del largo que dure. */
+async function Proyectos({ hoy }: { hoy: string }) {
   const [p, e] = await Promise.all([
-    db().from("proyectos").select("id, nombre, responsable, fecha_inicio, fecha_fin").lte("fecha_inicio", `${anio}-12-31`).gte("fecha_fin", `${anio}-01-01`).order("fecha_inicio", { ascending: false }),
-    db().from("proyecto_actividades").select("id, proyecto_id, nombre, fecha_inicio, fecha_fin, avance").order("fecha_inicio").order("creado_en"),
+    db().from("proyectos").select("id, nombre, responsable, fecha_inicio, fecha_fin").order("fecha_inicio", { ascending: false }),
+    db().from("proyecto_actividades").select("id, proyecto_id, nombre, responsable, fecha_inicio, fecha_fin, avance").order("fecha_inicio").order("creado_en"),
   ]);
   if (p.error || e.error) return <Vacio titulo="No se pudieron cargar los proyectos" />;
   const proyectos = (p.data ?? []) as Proyecto[];
   const etapas = (e.data ?? []) as Etapa[];
+  if (!proyectos.length) return <Vacio titulo="Aún no hay proyectos" />;
 
-  const filas: FilaGantt[] = proyectos.flatMap((x) => {
-    const propias = etapas.filter((t) => t.proyecto_id === x.id);
-    const total = propias.length ? Math.round(propias.reduce((s, t) => s + t.avance, 0) / propias.length) : 0;
-    const actual = propias.find((t) => t.avance < 100);
-    const termino = propias.length > 0 && !actual;
-    const atrasado = !termino && hoy > x.fecha_fin;
-    const estado = termino
-      ? "Terminado"
-      : atrasado
-        ? `Atrasado ${tiempoEntre(x.fecha_fin, hoy)}`
-        : hoy < x.fecha_inicio
-          ? `Empieza en ${tiempoEntre(hoy, x.fecha_inicio)}`
-          : `Faltan ${tiempoEntre(hoy, x.fecha_fin)}`;
-    const cabeza: FilaGantt = {
+  return (
+    <div className="space-y-4">
+      {proyectos.map((x) => (
+        <TarjetaProyecto key={x.id} x={x} etapas={etapas.filter((t) => t.proyecto_id === x.id)} hoy={hoy} />
+      ))}
+    </div>
+  );
+}
+
+function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy: string }) {
+  const total = etapas.length ? Math.round(etapas.reduce((s, t) => s + t.avance, 0) / etapas.length) : 0;
+  const actual = etapas.find((t) => t.avance < 100);
+  const termino = etapas.length > 0 && !actual;
+  const atrasado = !termino && hoy > x.fecha_fin;
+  const estado = termino
+    ? "Terminado"
+    : atrasado
+      ? `Atrasado ${tiempoEntre(x.fecha_fin, hoy)}`
+      : hoy < x.fecha_inicio
+        ? `Empieza en ${tiempoEntre(hoy, x.fecha_inicio)}`
+        : `Faltan ${tiempoEntre(hoy, x.fecha_fin)}`;
+  // El diagrama abarca el proyecto y sus etapas, aunque alguna se salga
+  const desde = etapas.reduce((m, t) => (t.fecha_inicio < m ? t.fecha_inicio : m), x.fecha_inicio);
+  const hasta = etapas.reduce((m, t) => (t.fecha_fin > m ? t.fecha_fin : m), x.fecha_fin);
+  const rango = escalaPara(desde, hasta);
+
+  const filas: FilaGantt[] = [
+    {
       id: x.id,
-      nombre: x.nombre,
-      sub: x.responsable,
+      nombre: "Todo el proyecto",
+      sub: `${dias(x.fecha_inicio, x.fecha_fin)} días`,
       principal: true,
       barras: [{ desde: x.fecha_inicio, hasta: x.fecha_fin, tono: atrasado ? "bad" : termino ? "ok" : "brand", avance: total, texto: `${x.nombre}: ${total} % · ${fecha(x.fecha_inicio)} – ${fecha(x.fecha_fin)}` }],
       banderas: [{ fecha: x.fecha_fin, tono: termino ? "ok" : "bad", hueca: !termino, texto: `Entrega: ${fecha(x.fecha_fin)}` }],
-      lado: (
-        <>
-          <p className="text-[17px] font-bold tabular text-ink">{total} %</p>
-          <p className={cx("text-[11.5px]", atrasado ? "text-bad" : "text-muted")}>{estado}</p>
-        </>
-      ),
-    };
-    return [
-      cabeza,
-      ...propias.map((t): FilaGantt => {
-        const hecha = t.avance >= 100;
-        const tarde = !hecha && hoy > t.fecha_fin;
-        const enCurso = !hecha && t.id === actual?.id;
-        const tono: Tono = hecha ? "ok" : tarde ? "bad" : enCurso ? "brand" : "gris";
-        return {
-          id: t.id,
-          nombre: t.nombre,
-          sub: `${fecha(t.fecha_inicio)} – ${fecha(t.fecha_fin)}`,
-          principal: false,
-          barras: [{ desde: t.fecha_inicio, hasta: t.fecha_fin, tono, avance: t.avance, texto: `${t.nombre}: ${t.avance} %` }],
-          banderas: hecha ? [{ fecha: t.fecha_fin, tono: "ok", texto: `${t.nombre}: terminada` }] : [],
-          lado: <Lado tono={tono} fuerte={`${t.avance} %`} sub={hecha ? "Terminada" : tarde ? "Atrasada" : enCurso ? "Aquí estamos" : "Por empezar"} />,
-        };
-      }),
-    ];
-  });
+      lado: <Lado tono={atrasado ? "bad" : "brand"} fuerte={`${total} %`} sub={estado} />,
+    },
+    ...etapas.map((t): FilaGantt => {
+      const hecha = t.avance >= 100;
+      const tarde = !hecha && hoy > t.fecha_fin;
+      const enCurso = !hecha && t.id === actual?.id;
+      const tono: Tono = hecha ? "ok" : tarde ? "bad" : enCurso ? "brand" : "gris";
+      const n = dias(t.fecha_inicio, t.fecha_fin);
+      return {
+        id: t.id,
+        nombre: t.nombre,
+        sub: `${diaMes(t.fecha_inicio)} – ${diaMes(t.fecha_fin)} · ${n} ${n === 1 ? "día" : "días"}`,
+        principal: false,
+        barras: [{ desde: t.fecha_inicio, hasta: t.fecha_fin, tono, avance: t.avance, texto: `${t.nombre}: ${t.avance} % · ${t.responsable}` }],
+        banderas: hecha ? [{ fecha: t.fecha_fin, tono: "ok", texto: `${t.nombre}: terminada` }] : [],
+        lado: <Lado tono={tono} fuerte={`${t.avance} %`} sub={hecha ? "Terminada" : tarde ? "Atrasada" : enCurso ? "Aquí estamos" : "Por empezar"} />,
+      };
+    }),
+  ];
 
   return (
     <Card className="overflow-hidden">
-      {filas.length ? <GanttAnual anio={anio} hoy={hoy} filas={filas} titulo={`Año ${anio}`} ladoTitulo="Avance" /> : <Vacio titulo={`Sin proyectos en ${anio}`} />}
-      <LeyendaGantt
-        items={[
-          { tono: "ok", tipo: "barra", texto: "Terminado" },
-          { tono: "brand", tipo: "barra", texto: "En curso" },
-          { tono: "gris", tipo: "barra", texto: "Por empezar" },
-          { tono: "bad", tipo: "barra", texto: "Atrasado" },
-          { tono: "ok", tipo: "bandera", texto: "Etapa terminada" },
-          { tono: "bad", tipo: "hueca", texto: "Fecha de entrega" },
-        ]}
-      />
+      <details className="group">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-2 px-5 py-4 hover:bg-tint [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-5 w-5 text-muted transition group-open:rotate-180" aria-hidden />
+          <span className="min-w-[180px] flex-1">
+            <span className="block text-[16px] font-semibold text-ink">{x.nombre}</span>
+            <span className="block text-[12.5px] text-muted">
+              {x.responsable} · {fecha(x.fecha_inicio)} – {fecha(x.fecha_fin)}
+            </span>
+          </span>
+          <span className="w-[200px]">
+            <span className="block text-[12.5px] text-muted">{actual ? `Fase actual: ${actual.nombre}` : termino ? "Todas las fases terminadas" : "Sin fases"}</span>
+            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
+              <span className={cx("block h-full rounded-full", atrasado ? "bg-bad" : termino ? "bg-ok" : "bg-brand")} style={{ width: `${total}%` }} />
+            </span>
+          </span>
+          <span className="w-[130px] text-right">
+            <span className="block text-[20px] font-bold tabular text-ink">{total} %</span>
+            <span className={cx("block text-[12px]", atrasado ? "text-bad" : "text-muted")}>{estado}</span>
+          </span>
+        </summary>
+        <div className="border-t border-line-2">
+          <Gantt {...rango} hoy={hoy} filas={filas} titulo={{ dia: "Por día", semana: "Por semana", mes: "Por mes" }[rango.escala]} ladoTitulo="Avance" />
+          <LeyendaGantt
+            items={[
+              { tono: "ok", tipo: "barra", texto: "Terminado" },
+              { tono: "brand", tipo: "barra", texto: "En curso" },
+              { tono: "gris", tipo: "barra", texto: "Por empezar" },
+              { tono: "bad", tipo: "barra", texto: "Atrasado" },
+              { tono: "ok", tipo: "bandera", texto: "Fase terminada" },
+              { tono: "bad", tipo: "hueca", texto: "Fecha de entrega" },
+            ]}
+          />
+        </div>
+      </details>
     </Card>
   );
 }
