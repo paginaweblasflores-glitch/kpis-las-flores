@@ -6,11 +6,19 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
+/** Orden de la lista: por importancia, con Sistemas al final. */
+const ORDEN = ["gerencia", "administracion", "ventas", "marketing", "logistica", "inocuidad", "contabilidad", "produccion", "chef", "sistemas"];
+
 async function usuarios() {
   if (!supabaseConfigurado()) return { lista: [], error: "Configura las credenciales de Supabase en el archivo .env para continuar." };
-  const { data, error } = await db().from("usuarios").select("id, usuario").eq("activo", true).order("usuario");
+  const { data, error } = await db().from("usuarios").select("id, usuario, rol, areas(slug)").eq("activo", true).order("usuario");
   if (error) return { lista: [], error: "No se pudo conectar con la base de datos. Verifica que ejecutaste los scripts de la carpeta database." };
-  return { lista: data as { id: string; usuario: string }[], error: null };
+  const filas = data as unknown as { id: string; usuario: string; rol: string; areas: { slug: string } | null }[];
+  const lugar = (f: (typeof filas)[number]) => {
+    const i = ORDEN.indexOf(f.rol === "area" ? (f.areas?.slug ?? "") : f.rol);
+    return i < 0 ? ORDEN.length - 1.5 : i; // un área nueva queda antes de Sistemas
+  };
+  return { lista: filas.sort((a, b) => lugar(a) - lugar(b)).map(({ id, usuario }) => ({ id, usuario })), error: null };
 }
 
 export default async function LoginPage() {
