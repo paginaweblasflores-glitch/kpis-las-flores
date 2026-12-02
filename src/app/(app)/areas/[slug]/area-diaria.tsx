@@ -9,6 +9,7 @@ import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, btn, cx } from "@/components/ui";
 import type { Area, Empresa, Indicador, Movimiento, UnidadIndicador } from "@/lib/types";
+import { SeguimientoProyectos } from "../../registrar/seguimiento-proyectos";
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
@@ -124,6 +125,13 @@ export async function AreaDiaria({
           );
         })}
       </div>
+      {area.slug === "sistemas" && (
+        <div className="mt-10">
+          <SeguimientoProyectos
+            feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado") }}
+          />
+        </div>
+      )}
       <p className="mt-6 hidden text-[12px] text-muted print:block">
         KPIs Las Flores · {area.nombre} · {rango}
       </p>
