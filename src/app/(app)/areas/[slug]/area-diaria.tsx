@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, clavePrecio, claveRed, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, clavePrecio, claveRed, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
@@ -9,7 +9,7 @@ import { GraficoDiario, type Serie } from "@/components/charts";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, btn, btnSm, cx } from "@/components/ui";
-import type { Area, Empresa, Indicador, Movimiento, UnidadIndicador } from "@/lib/types";
+import type { Area, Empresa, Indicador, ItemLinea, Movimiento, UnidadIndicador } from "@/lib/types";
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
@@ -164,6 +164,13 @@ const camposStock = (ind: Indicador) => (ind.captura?.campos ?? []).filter((c) =
 
 type Periodo = { desde: string; hasta: string };
 
+/** Evidencia de una fila; la de un registro anterior a la evidencia por fila sale en la primera. */
+function evidenciaDe(ind: Indicador, m: Movimiento, x: ItemLinea, i: number) {
+  if (!ind.captura?.items?.evidencia) return null;
+  if (x.evidencia) return x.evidencia.join("\n") || null;
+  return i === 0 ? m.evidencia : null;
+}
+
 /** Resumen del rango: valor principal y datos de apoyo. */
 function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | null, hist: Movimiento[] | null, periodo: Periodo) {
   const cap = ind.captura!;
@@ -217,6 +224,13 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
       const dif = valorEn(conValor.at(-1)!)! - valorEn(conValor[0])!;
       lineas.push(`${dif >= 0 ? "+" : ""}${fmtNumero(dif)} desde el ${fechaCorta(conValor[0].fecha)}`);
     }
+  }
+
+  // Desglose por tipo (BPM y PHS)
+  for (const t of cap.items?.tipos ?? []) {
+    const n = agg?.[claveTipo(cap.items!.cuenta, t.key)] ?? 0;
+    const si = cap.items!.estado ? (agg?.[claveTipo(cap.items!.estado.key, t.key)] ?? 0) : 0;
+    lineas.push(`${t.label}: ${si} de ${n} conformes`);
   }
 
   // Datos complementarios (cumpleañeros, pedidos, errores...)
@@ -363,7 +377,7 @@ function DetalleIndicador({
                     </th>
                   ))}
                   {stock.length > 0 && ind.calculo !== "rating" && <th className="px-3 py-2 text-right font-semibold">Cambio</th>}
-                  <th className="px-3 py-2 font-semibold">Evidencia</th>
+                  {!cap.items?.evidencia && <th className="px-3 py-2 font-semibold">Evidencia</th>}
                 </tr>
               </thead>
               <tbody>
@@ -383,6 +397,7 @@ function DetalleIndicador({
                           <ul className="space-y-1.5">
                             {itemsDe(ind, m).map((x, i) => (
                               <li key={i} className="whitespace-pre-line">
+                                {x.tipo && <span className="mr-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[11.5px] font-bold text-brand">{cap.items!.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}</span>}
                                 {x.titulo}
                                 {x.ok !== undefined && (
                                   <span className={cx("ml-2 whitespace-nowrap text-[12px] font-semibold", x.ok ? "text-ok" : "text-bad")}>
@@ -395,6 +410,7 @@ function DetalleIndicador({
                                     {cap.items!.numero!.label}: {cap.items!.numero!.unidad === "soles" ? fmtNumero(x.numero, "soles") : x.numero}
                                   </span>
                                 )}
+                                {evidenciaDe(ind, m, x, i) && <EvidenciaEnlaces texto={evidenciaDe(ind, m, x, i)} firmadas={firmadas} compacto className="text-[12.5px]" />}
                                 {(cap.items!.textos ?? []).map(
                                   (t) =>
                                     x.textos?.[t.key] && (
@@ -445,9 +461,11 @@ function DetalleIndicador({
                           {dif === null ? "—" : `${dif > 0 ? "+" : ""}${fmtNumero(dif)}`}
                         </td>
                       )}
-                      <td className="px-3 py-2">
-                        <EvidenciaEnlaces texto={m.evidencia} firmadas={firmadas} compacto />
-                      </td>
+                      {!cap.items?.evidencia && (
+                        <td className="px-3 py-2">
+                          <EvidenciaEnlaces texto={m.evidencia} firmadas={firmadas} compacto />
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

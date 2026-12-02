@@ -25,22 +25,21 @@ update indicadores i set
   nombre = 'Inspecciones', dato = 'Cada inspección realizada. Programadas: 4 al mes.', resultado = 'Porcentaje de inspecciones realizadas.',
   calculo = 'ratio', unidad = 'porcentaje', permite_exceso = true, orden = 1, activo = true,
   campos = '[{"key":"realizadas","label":"Inspecciones realizadas","rol":"num","unidad":"numero"},{"key":"programadas","label":"Inspecciones programadas","rol":"den","unidad":"numero"}]',
-  captura = '{"items":{"label":"Inspección","titulo":{"label":"¿Qué se inspeccionó?","ayuda":"Ej.: Lavado de manos"},"cuenta":"realizadas"},"fijo":{"key":"programadas","valor":4},"evidencia":"opcional"}'::jsonb
+  captura = '{"items":{"label":"Inspección","titulo":{"label":"¿Qué se inspeccionó?","ayuda":"Ej.: Lavado de manos"},"cuenta":"realizadas","evidencia":true},"fijo":{"key":"programadas","valor":4},"evidencia":"opcional"}'::jsonb
 where i.codigo = 'inspecciones';
 
 update indicadores i set
-  nombre = 'Registros conformes', dato = 'Registro BPM o PHS llenado, si está conforme y su foto.', resultado = 'Porcentaje de registros conformes.',
+  nombre = 'Registros conformes', dato = 'Elige BPM o PHS, escribe el registro, si está conforme y su foto.', resultado = 'Porcentaje de registros conformes.',
   calculo = 'ratio', unidad = 'porcentaje', permite_exceso = false, orden = 2, activo = true,
   campos = '[{"key":"conformes","label":"Registros conformes","rol":"num","unidad":"numero"},{"key":"revisados","label":"Registros revisados","rol":"den","unidad":"numero"}]',
-  captura = case when i.captura->'items'->'opciones' is not null
-         then jsonb_set('{"items":{"label":"Registro","titulo":{"label":"Registro (BPM o PHS)"},"opciones":[],"cuenta":"revisados","estado":{"key":"conformes","label":"¿Conforme?"}},"evidencia":"obligatoria"}'::jsonb, '{items,opciones}', i.captura->'items'->'opciones') else '{"items":{"label":"Registro","titulo":{"label":"Registro (BPM o PHS)"},"opciones":[],"cuenta":"revisados","estado":{"key":"conformes","label":"¿Conforme?"}},"evidencia":"obligatoria"}'::jsonb end
+  captura = '{"items":{"label":"Registro","titulo":{"label":"Registro","ayuda":"Escribe el nombre del registro"},"tipos":[{"key":"bpm","label":"BPM"},{"key":"phs","label":"PHS"}],"cuenta":"revisados","estado":{"key":"conformes","label":"¿Conforme?"},"evidencia":true},"evidencia":"obligatoria"}'::jsonb
 where i.codigo = 'registros_conformes';
 
 update indicadores i set
   nombre = 'Hallazgos', dato = 'Comentario de cada inspección o hallazgo, con su documento.', resultado = 'Hallazgos registrados.',
   calculo = 'valor', unidad = 'numero', permite_exceso = false, orden = 3, activo = true,
   campos = '[{"key":"valor","label":"Hallazgos","unidad":"numero"}]',
-  captura = '{"items":{"label":"Hallazgo","titulo":{"label":"Comentario","ayuda":"Qué pasó, quién inspeccionó y qué resultado dio","largo":true},"cuenta":"valor"},"neutro":true,"evidencia":"opcional"}'::jsonb
+  captura = '{"items":{"label":"Hallazgo","titulo":{"label":"Comentario","ayuda":"Qué pasó, quién inspeccionó y qué resultado dio","largo":true},"cuenta":"valor","evidencia":true},"neutro":true,"evidencia":"opcional"}'::jsonb
 where i.codigo = 'hallazgos';
 
 update indicadores i set
@@ -48,7 +47,7 @@ update indicadores i set
   calculo = 'ratio', unidad = 'porcentaje', permite_exceso = false, orden = 4, activo = true,
   campos = '[{"key":"ejecutadas","label":"Capacitaciones del plan hechas","rol":"num","unidad":"numero"},{"key":"previstas","label":"Capacitaciones del plan","rol":"den","unidad":"numero"},{"key":"participantes","label":"Participantes","unidad":"numero","extra":true,"opcional":true}]',
   captura = case when i.captura->'items'->'opciones' is not null
-         then jsonb_set('{"items":{"label":"Capacitación","titulo":{"label":"Capacitación"},"opciones":[],"modo":"plan","cuenta":"ejecutadas","total":"previstas","estado":{"key":"conformes","label":"¿Conforme?"},"numero":{"key":"participantes","label":"Participantes"}},"evidencia":"obligatoria","grafico":false}'::jsonb, '{items,opciones}', i.captura->'items'->'opciones') else '{"items":{"label":"Capacitación","titulo":{"label":"Capacitación"},"opciones":[],"modo":"plan","cuenta":"ejecutadas","total":"previstas","estado":{"key":"conformes","label":"¿Conforme?"},"numero":{"key":"participantes","label":"Participantes"}},"evidencia":"obligatoria","grafico":false}'::jsonb end
+         then jsonb_set('{"items":{"label":"Capacitación","titulo":{"label":"Capacitación"},"opciones":[],"modo":"plan","cuenta":"ejecutadas","total":"previstas","estado":{"key":"conformes","label":"¿Conforme?"},"numero":{"key":"participantes","label":"Participantes"},"evidencia":true},"evidencia":"obligatoria","grafico":false}'::jsonb, '{items,opciones}', i.captura->'items'->'opciones') else '{"items":{"label":"Capacitación","titulo":{"label":"Capacitación"},"opciones":[],"modo":"plan","cuenta":"ejecutadas","total":"previstas","estado":{"key":"conformes","label":"¿Conforme?"},"numero":{"key":"participantes","label":"Participantes"},"evidencia":true},"evidencia":"obligatoria","grafico":false}'::jsonb end
 where i.codigo = 'capacitaciones_inocuidad';
 
 insert into indicadores (area_id, codigo, nombre, dato, resultado, calculo, unidad, sentido, campos, captura, orden)

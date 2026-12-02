@@ -80,6 +80,9 @@ export function tiempoEntre(desde: string, hasta: string) {
 /** Marca de la opción dentro de los valores: permite calcular sin leer el detalle. */
 export const claveOpcion = (id: string) => `t_${id}`;
 
+/** Cuenta de un tipo dentro de los valores (revisados_bpm). */
+export const claveTipo = (key: string, tipo: string) => `${key}_${tipo}`;
+
 /** Precio del producto dentro de los valores. */
 export const clavePrecio = (id: string) => `p_${id}`;
 
@@ -176,6 +179,7 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
       if (it.estado) out[it.estado.key] = sumar(registros, it.estado.key);
       if (it.numero) out[it.numero.key] = sumar(registros, it.numero.key);
       for (const t of it.textos ?? []) if (t.cuenta) out[t.cuenta] = sumar(registros, t.cuenta);
+      for (const t of it.tipos ?? []) for (const k of [it.cuenta, ...(it.estado ? [it.estado.key] : [])]) out[claveTipo(k, t.key)] = sumar(registros, claveTipo(k, t.key));
     }
   }
   if (cap.fijo) {

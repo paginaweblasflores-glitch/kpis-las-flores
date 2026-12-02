@@ -4,12 +4,17 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ListPlus, Plus, Save, X } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
+import { EvidenciaEditor } from "@/components/evidencia-editor";
+import { esArchivoEvidencia } from "@/lib/evidencia";
 import { btn, btnSm, cx, inputCls, inputSmCls, labelCls, textareaCls } from "@/components/ui";
 import { fmtFecha } from "@/lib/format";
+import { descartarEvidencia } from "./actions";
 import { guardarOpciones } from "./diario-actions";
 import type { ItemLinea, ItemsCaptura } from "@/lib/types";
 
 export interface ItemForm {
+  tipo: string;
+  evidencias: string[];
   opcion: string;
   titulo: string;
   ok: boolean | null;
@@ -18,27 +23,42 @@ export interface ItemForm {
   textos: Record<string, string>;
 }
 
-export const itemVacio = (): ItemForm => ({ opcion: "", titulo: "", ok: null, numero: "", textos: {} });
+export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", textos: {} });
 
 export const itemsForm = (l: ItemLinea[]): ItemForm[] =>
-  l.length ? l.map((x) => ({ opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {} })) : [itemVacio()];
+  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {} })) : [itemVacio()];
+
+/** Nombres ya usados de ese tipo, sin repetir. */
+const nombresDe = (l: ItemLinea[], tipo: string) => [...new Map(l.filter((x) => x.tipo === tipo).map((x) => [x.titulo.trim().toLowerCase(), x.titulo.trim()])).values()].sort((a, b) => a.localeCompare(b, "es"));
 
 /** Filas cualitativas: texto u opción de la lista, con Sí/No y cantidad. Cada fila cuenta como uno. */
 export function ItemsEditor({
   idBase,
+  areaId,
   it,
   valor,
+  usados,
   onChange,
   bloqueado,
+  evidenciaObligatoria,
+  subiendo,
+  onSubiendo,
 }: {
   idBase: string;
+  areaId: number;
   it: ItemsCaptura;
   valor: ItemForm[];
-  onChange: (v: ItemForm[]) => void;
+  /** Lo escrito en registros anteriores: se sugiere al escribir */
+  usados: ItemLinea[];
+  /** Recibe una función: las fotos se suben mientras se sigue escribiendo */
+  onChange: (f: (l: ItemForm[]) => ItemForm[]) => void;
   bloqueado: boolean;
+  evidenciaObligatoria: boolean;
+  subiendo: boolean;
+  onSubiendo: (v: boolean) => void;
 }) {
   const ops = it.opciones;
-  const set = (k: number, p: Partial<ItemForm>) => onChange(valor.map((x, j) => (j === k ? { ...x, ...p } : x)));
+  const set = (k: number, p: Partial<ItemForm>) => onChange((l) => l.map((x, j) => (j === k ? { ...x, ...p } : x)));
 
   if (ops && ops.length === 0 && !bloqueado) {
     return (
@@ -61,7 +81,12 @@ export function ItemsEditor({
               {!bloqueado && valor.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => onChange(valor.filter((_, j) => j !== k))}
+                  disabled={subiendo}
+                  onClick={() => {
+                    onChange((l) => l.filter((_, j) => j !== k));
+                    // Sus fotos se borran del almacenamiento (si ningún registro guardado las usa)
+                    for (const ev of x.evidencias) if (esArchivoEvidencia(ev)) void descartarEvidencia(ev).catch(() => undefined);
+                  }}
                   aria-label={`Quitar ${it.label.toLowerCase()} ${k + 1}`}
                   className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
                 >
@@ -69,6 +94,23 @@ export function ItemsEditor({
                 </button>
               )}
             </div>
+            {it.tipos && (
+              <div role="radiogroup" aria-label={`Tipo de ${it.label.toLowerCase()} ${k + 1}`} className={cx("grid grid-cols-2 gap-2", (x.tipo || bloqueado) && "mb-3")}>
+                {it.tipos.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={x.tipo === t.key}
+                    onClick={() => x.tipo !== t.key && set(k, { tipo: t.key })}
+                    className={cx("h-11 rounded-xl border-[1.5px] text-[15px] font-bold transition", x.tipo === t.key ? "border-brand bg-brand text-white" : "border-field-line bg-white text-ink-2 enabled:hover:border-brand enabled:hover:text-brand")}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!it.tipos || x.tipo) && (<>
             <label htmlFor={`${idBase}-t${k}`} className={labelCls}>
               {it.titulo.label} <span className="text-bad">*</span>
             </label>
@@ -90,7 +132,16 @@ export function ItemsEditor({
             ) : it.titulo.largo ? (
               <textarea id={`${idBase}-t${k}`} className={textareaCls} maxLength={2000} value={x.titulo} placeholder={it.titulo.ayuda} onChange={(e) => set(k, { titulo: e.target.value })} />
             ) : (
-              <input id={`${idBase}-t${k}`} className={inputCls} maxLength={160} value={x.titulo} placeholder={it.titulo.ayuda} onChange={(e) => set(k, { titulo: e.target.value })} />
+              <>
+                <input id={`${idBase}-t${k}`} list={it.tipos ? `${idBase}-s${k}` : undefined} autoComplete={it.tipos ? "off" : undefined} className={inputCls} maxLength={160} value={x.titulo} placeholder={it.titulo.ayuda} onChange={(e) => set(k, { titulo: e.target.value })} />
+                {it.tipos && (
+                  <datalist id={`${idBase}-s${k}`}>
+                    {nombresDe(usados, x.tipo).map((n) => (
+                      <option key={n} value={n} />
+                    ))}
+                  </datalist>
+                )}
+              </>
             )}
 
             {(it.estado || it.numero) && (
@@ -150,11 +201,25 @@ export function ItemsEditor({
                 )}
               </div>
             ))}
+            {it.evidencia && (
+              <div className="mt-3">
+                <EvidenciaEditor
+                  id={`${idBase}-ev${k}`}
+                  areaId={areaId}
+                  valor={x.evidencias}
+                  onChange={(fn) => onChange((l) => l.map((y, j) => (j === k ? { ...y, evidencias: fn(y.evidencias) } : y)))}
+                  obligatoria={evidenciaObligatoria}
+                  disabled={bloqueado}
+                  onSubiendo={onSubiendo}
+                />
+              </div>
+            )}
+            </>)}
           </div>
         ))}
       </div>
       {!bloqueado && (
-        <button type="button" onClick={() => onChange([...valor, itemVacio()])} className={cx(btnSm.secondary, "mt-2")}>
+        <button type="button" onClick={() => onChange((l) => [...l, itemVacio()])} className={cx(btnSm.secondary, "mt-2")}>
           <Plus className="h-4 w-4" /> Agregar {it.label.toLowerCase()}
         </button>
       )}

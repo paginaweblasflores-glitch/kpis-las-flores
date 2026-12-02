@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveOpcion, clavePrecio, claveRed, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
+import { claveOpcion, clavePrecio, claveRed, claveTipo, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -21,7 +21,7 @@ export interface EntradaMovimiento {
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
   lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
   /** Registros cualitativos: texto u opción de la lista, con su Sí/No y su cantidad */
-  items?: { opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string> }[];
+  items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string> }[];
   valores?: Valores;
   detalle?: string;
   evidencia?: string[];
@@ -131,7 +131,11 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         const opcion = it.opciones?.find((o) => o.id === x.opcion);
         // Una opción retirada de la lista se conserva en los registros que ya la tenían
         const titulo = (opcion?.nombre ?? x.titulo ?? "").trim().slice(0, it.titulo.largo ? 2000 : 160);
-        if (!titulo && x.ok == null && x.numero == null) continue; // fila vacía
+        if (!titulo && x.ok == null && x.numero == null && !x.tipo && !(it.evidencia && x.evidencia?.length)) continue; // fila vacía
+        if (it.tipos && !it.tipos.some((t) => t.key === x.tipo)) return { ok: false, error: `${nombre}: elige ${it.tipos.map((t) => t.label).join(" o ")}.` };
+        const propias = it.evidencia ? (x.evidencia ?? []).map((y) => y.trim()).filter(Boolean) : [];
+        if (propias.length > MAX_EVIDENCIAS) return { ok: false, error: `${nombre}: máximo ${MAX_EVIDENCIAS} evidencias.` };
+        if (propias.some((y) => !esEvidenciaValida(y, ind.area_id))) return { ok: false, error: `${nombre}: la evidencia debe ser un archivo cargado o un enlace que empiece con https://.` };
         if (!titulo) return { ok: false, error: `${nombre}: falta ${it.titulo.label.toLowerCase()}.` };
         if (it.opciones && !opcion && !/^[a-z0-9]{1,12}$/.test(x.opcion ?? "")) return { ok: false, error: `${nombre}: elige una opción de la lista.` };
         if (it.estado && typeof x.ok !== "boolean") return { ok: false, error: `${nombre}: responde «${it.estado.label}».` };
@@ -139,6 +143,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
           if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
         } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
+        if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: `${nombre}: adjunta su evidencia.` };
         const textos: Record<string, string> = {};
         for (const t of it.textos ?? []) {
           const v = (x.textos?.[t.key] ?? "").trim().slice(0, 2000);
@@ -146,12 +151,14 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           if (v) textos[t.key] = v;
         }
         l.push({
+          ...(it.tipos ? { tipo: x.tipo } : {}),
           ...(it.opciones ? { opcion: x.opcion } : {}),
           titulo,
           ...(it.estado ? { ok: x.ok === true } : {}),
           ...(it.numero ? { numero: it.numero.unidad === "soles" ? Math.round(x.numero! * 100) / 100 : x.numero! } : {}),
           ...(it.sello ? { registrado: x.registrado && sellos.has(x.registrado) ? x.registrado : new Date().toISOString() } : {}),
           ...(it.textos ? { textos } : {}),
+          ...(it.evidencia ? { evidencia: propias } : {}),
         });
       }
       if (l.length === 0) return { ok: false, error: `Registra al menos: ${it.label.toLowerCase()}.` };
@@ -160,6 +167,11 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       valores[it.cuenta] = l.length;
       if (it.estado) valores[it.estado.key] = l.filter((x) => x.ok).length;
       for (const t of it.textos ?? []) if (t.cuenta) valores[t.cuenta] = l.filter((x) => x.textos?.[t.key]).length;
+      for (const t of it.tipos ?? []) {
+        const suyas = l.filter((x) => x.tipo === t.key);
+        valores[claveTipo(it.cuenta, t.key)] = suyas.length;
+        if (it.estado) valores[claveTipo(it.estado.key, t.key)] = suyas.filter((x) => x.ok).length;
+      }
       if (it.modo === "precios") for (const x of l) if (x.opcion) valores[clavePrecio(x.opcion)] = x.numero!;
       if (it.numero && it.modo !== "precios") valores[it.numero.key] = l.reduce((s, x) => s + (x.numero ?? 0), 0);
       if (it.modo && it.modo !== "precios") for (const x of l) if (x.opcion && x.ok !== false) valores[claveOpcion(x.opcion)] = 1;
@@ -195,8 +207,10 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
     }
   }
 
-  const evidencia = (e.evidencia ?? []).map((x) => x.trim()).filter(Boolean);
-  if (evidencia.length > MAX_EVIDENCIAS) return { ok: false, error: `Máximo ${MAX_EVIDENCIAS} evidencias por registro.` };
+  // Con evidencia por fila, el registro guarda la de todas (para firmarlas y no borrarlas)
+  const porFila = e.tipo === "registro" && cap.items?.evidencia;
+  const evidencia = porFila ? [...new Set(((lineas ?? []) as ItemLinea[]).flatMap((x) => x.evidencia ?? []))] : (e.evidencia ?? []).map((x) => x.trim()).filter(Boolean);
+  if (!porFila && evidencia.length > MAX_EVIDENCIAS) return { ok: false, error: `Máximo ${MAX_EVIDENCIAS} evidencias por registro.` };
   if (evidencia.some((x) => !esEvidenciaValida(x, ind.area_id))) {
     return { ok: false, error: "Cada evidencia debe ser un archivo cargado o un enlace que empiece con https://." };
   }

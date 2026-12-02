@@ -107,6 +107,10 @@ const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: Object.fromEntrie
 function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: string): Form {
   const cap = ind.captura!;
   const detallada = esDetallada(cap);
+  const evidencias = m ? partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)) : [];
+  let items = cap.items ? itemsForm(m ? itemsDe(ind, m) : []) : [];
+  // Guardado antes de la evidencia por fila: la del registro pasa a la primera
+  if (cap.items?.evidencia && evidencias.length && !items.some((x) => x.evidencias.length)) items = items.map((x, i) => (i ? x : { ...x, evidencias }));
   const guardadas = (m?.lineas ?? []).filter((x): x is LineaDetalle => typeof x !== "number");
   const sueltas = (m?.lineas ?? []).filter((x): x is number => typeof x === "number");
   return {
@@ -121,8 +125,8 @@ function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: str
         : [pubVacia(cap)],
     valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m?.valores[c.key] == null ? "" : String(m.valores[c.key])])),
     detalle: m?.detalle ?? "",
-    evidencias: m ? partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)) : [],
-    items: cap.items ? itemsForm(m ? itemsDe(ind, m) : []) : [],
+    evidencias,
+    items,
     desde: m?.fecha ?? fecha,
     hasta: m?.fecha_hasta ?? m?.fecha ?? fecha,
   };
@@ -139,8 +143,8 @@ const huella = (f: Form, cap: Captura) =>
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
     i: f.items
-      .map((x) => [x.opcion, x.titulo.trim(), x.ok, aNumero(x.numero), null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|")])
-      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[5])
+      .map((x) => [x.opcion || x.tipo, x.titulo.trim(), x.ok, aNumero(x.numero), x.evidencias.map((y) => y.trim()).filter(Boolean).join("|") || null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|")])
+      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[4] || x[5])
       .sort((a, b) => (cap.items?.modo === "precios" ? String(a[0]).localeCompare(String(b[0])) : 0)),
     r: [f.desde, f.hasta],
   });
@@ -216,7 +220,7 @@ function TarjetaIndicador({
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
           : f.lineas.map(aNumero).filter((x): x is number => x !== null),
-        items: cap.items ? f.items.map((x) => ({ opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos })) : undefined,
+        items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos })) : undefined,
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
         detalle: f.detalle,
         evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean),
@@ -485,7 +489,23 @@ function TarjetaIndicador({
               alBorrar={(id) => ponerPrecio(id, inicial.items.find((x) => x.opcion === id)?.titulo ?? "", numeroDe(inicial.items, id))}
             />
           )}
-          {cap.items && !precios && <ItemsEditor idBase={`${ind.id}-it`} it={cap.items} valor={f.items} onChange={(items) => cambiar({ items })} bloqueado={bloqueado} />}
+          {cap.items && !precios && (
+            <ItemsEditor
+              idBase={`${ind.id}-it`}
+              areaId={areaId}
+              it={cap.items}
+              valor={f.items}
+              usados={cap.items.tipos ? movs.flatMap((m) => itemsDe(ind, m)) : []}
+              onChange={(fn) => {
+                setMsg(null);
+                setF((x) => ({ ...x, items: fn(x.items) }));
+              }}
+              bloqueado={bloqueado}
+              evidenciaObligatoria={cap.evidencia === "obligatoria"}
+              subiendo={subiendo}
+              onSubiendo={setSubiendo}
+            />
+          )}
 
           {cap.texto && (
             <div>
@@ -535,7 +555,7 @@ function TarjetaIndicador({
 
         {cap.items?.opciones && cap.items.lista !== "fija" && !bloqueado && <EditarLista key={cap.items.opciones.length} indicadorId={ind.id} it={cap.items} />}
 
-        <EvidenciaEditor
+        {!cap.items?.evidencia && <EvidenciaEditor
           id={`${ind.id}-ev`}
           areaId={areaId}
           valor={f.evidencias}
@@ -546,13 +566,26 @@ function TarjetaIndicador({
           obligatoria={cap.evidencia === "obligatoria"}
           disabled={bloqueado}
           onSubiendo={setSubiendo}
-        />
+        />}
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 pt-4">
           {msg && (
             <p role="status" className={cx("mr-auto text-[13.5px]", msg.ok ? "inline-flex items-center gap-1 font-semibold text-ok" : "text-bad")}>
               {msg.ok && <Check className="h-4 w-4" />} {msg.t}
             </p>
+          )}
+          {bloqueado && cap.items?.tipos && (
+            <button
+              type="button"
+              className={btn.primary}
+              onClick={() => {
+                setMsg(null);
+                setEditando(true);
+                setF((x) => ({ ...x, items: [...x.items, itemVacio()] }));
+              }}
+            >
+              <Plus className="h-4 w-4" /> Agregar {cap.items.label.toLowerCase()}
+            </button>
           )}
           {bloqueado ? (
             <button
@@ -764,7 +797,7 @@ function resumen(ind: Indicador, m: Movimiento) {
   const partes: string[] = [];
   if (m.detalle) partes.push(m.detalle);
   const items = itemsDe(ind, m);
-  if (items.length) partes.push(items.map((x) => `${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}` : ` (${x.numero})`}`).join(", "));
+  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}` : ` (${x.numero})`}`).join(", "));
   if (cap.lineas) {
     const l = m.lineas ?? [];
     const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);

@@ -65,6 +65,10 @@ export interface ItemsCaptura {
   titulo: { label: string; ayuda?: string; largo?: boolean };
   /** Si existe, el título se elige de esta lista (la edita el área) */
   opciones?: OpcionLista[];
+  /** Cada fila es de un tipo (BPM, PHS), con sus propias cuentas */
+  tipos?: { key: string; label: string }[];
+  /** Cada fila lleva su propia evidencia */
+  evidencia?: boolean;
   /** fija: la define Sistemas, el área no la edita; permanente: el área la define una vez (productos) y edita cada uno en su fila */
   lista?: "fija" | "permanente";
   /** plan: avance del año sobre la lista; vencimientos: cuántos están vigentes; precios: último precio de cada producto */
@@ -86,6 +90,8 @@ export interface ItemsCaptura {
 /** Fila guardada en movimientos.lineas cuando el indicador usa «items». */
 export interface ItemLinea {
   opcion?: string;
+  tipo?: string;
+  evidencia?: string[];
   titulo: string;
   ok?: boolean;
   numero?: number;
