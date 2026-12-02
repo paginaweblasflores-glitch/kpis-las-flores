@@ -37,7 +37,7 @@ async function cargarCatalogo(): Promise<Catalogo> {
   };
 }
 
-const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v5"], { revalidate: 300, tags: ["catalogo-kpis"] });
+const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v6"], { revalidate: 300, tags: ["catalogo-kpis"] });
 export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
 
 export interface Dataset {
@@ -106,7 +106,7 @@ async function cargarDataset(
  * (solo lo enviado, observado o validado es visible para terceros).
  */
 export const obtenerDataset = cache(async (incluirBorradores = false, areaId?: number): Promise<Dataset> => {
-  const consultor = unstable_cache(cargarDataset, ["dataset-kpis-v2"], { revalidate: 30, tags: ["datos-kpis"] });
+  const consultor = unstable_cache(cargarDataset, ["dataset-kpis-v3"], { revalidate: 30, tags: ["datos-kpis"] });
   const [cat, { registros, valores, movimientos }] = await Promise.all([obtenerCatalogo(), consultor(incluirBorradores, areaId)]);
   return indexar(registros, valores, valoresMensuales(cat.indicadores, movimientos));
 });

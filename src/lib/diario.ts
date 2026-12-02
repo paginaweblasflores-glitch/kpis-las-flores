@@ -5,7 +5,7 @@
  * se cuentan los convenios, etc. Así el resto del sistema (panel,
  * indicadores, % sobre ventas) sigue trabajando con valores mensuales.
  */
-import type { Area, Indicador, Movimiento, Valores } from "./types";
+import type { Area, Indicador, ItemLinea, ItemsCaptura, Movimiento, Valores } from "./types";
 
 /** Clave del total por red dentro de los valores: gastado_facebook, gastado_tiktok... */
 export const claveRed = (base: string, red: string) => `${base}_${red}`;
@@ -16,7 +16,7 @@ export function totalLinea(l: number | { montos: Record<string, number> }) {
 }
 
 /** Plural simple en español: Venta → Ventas, Publicidad → Publicidades. */
-export const plural = (x: string) => (/[aeiouáéó]$/i.test(x) ? `${x}s` : `${x}es`);
+export const plural = (x: string) => (/ión$/i.test(x) ? x.replace(/ión$/i, "iones") : /[aeiouáéó]$/i.test(x) ? `${x}s` : `${x}es`);
 
 /** Semana de una fecha: de lunes a domingo (AAAA-MM-DD). */
 export function semanaDe(fecha: string) {
@@ -52,13 +52,81 @@ export function partesFecha(f: string) {
   return { anio: y, mes: m, dia: d };
 }
 
+const dos = (n: number) => String(n).padStart(2, "0");
+
+/** Último día del mes (AAAA-MM-DD). */
+export const finDeMes = (anio: number, mes: number) => `${anio}-${dos(mes)}-${dos(new Date(Date.UTC(anio, mes, 0)).getUTCDate())}`;
+
+/** Suma meses a una fecha; si el día no existe, usa el último del mes (31 ene. + 1 = 28 feb.). */
+export function sumarMeses(fecha: string, n: number) {
+  const { anio, mes, dia } = partesFecha(fecha);
+  const t = anio * 12 + (mes - 1) + n;
+  const a = Math.floor(t / 12);
+  const m = (t % 12) + 1;
+  return `${a}-${dos(m)}-${dos(Math.min(dia, partesFecha(finDeMes(a, m)).dia))}`;
+}
+
+/** Marca de la opción dentro de los valores: permite calcular sin leer el detalle. */
+export const claveOpcion = (id: string) => `t_${id}`;
+
+/** Precio del producto dentro de los valores. */
+export const clavePrecio = (id: string) => `p_${id}`;
+
+/** Último precio de cada producto en el rango y el anterior a ese rango. */
+export function preciosEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], desde: string, hasta: string) {
+  const orden = movs.filter((m) => m.tipo === "registro" && m.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return (it.opciones ?? []).map((o) => {
+    const k = clavePrecio(o.id);
+    const con = orden.filter((m) => isNum(m.valores[k]));
+    const dentro = con.filter((m) => m.fecha >= desde);
+    const enRango = dentro.at(-1);
+    // Se compara con el último precio anterior al rango; si no hay, con el primero del rango
+    const antes = con.filter((m) => m.fecha < desde).at(-1) ?? (dentro.length > 1 ? dentro[0] : undefined);
+    const precio = enRango ? enRango.valores[k]! : null;
+    const previo = antes ? antes.valores[k]! : null;
+    return { ...o, precio, fecha: enRango?.fecha ?? null, previo, fechaPrevio: antes?.fecha ?? null, dif: precio !== null && previo !== null ? Math.round((precio - previo) * 100) / 100 : null };
+  });
+}
+
+/** El plan anual y los vencimientos se calculan con todo el historial, no solo con el mes. */
+export const usaHistorial = (ind: Indicador) => Boolean(ind.captura?.items?.modo);
+
+/** Indicador con las opciones de ese negocio (los almacenes cambian por negocio). */
+export function paraEmpresa(ind: Indicador, empresaId: number): Indicador {
+  const it = ind.captura?.items;
+  if (!it?.opciones?.some((o) => o.empresas)) return ind;
+  return { ...ind, captura: { ...ind.captura!, items: { ...it, opciones: it.opciones.filter((o) => !o.empresas || o.empresas.includes(empresaId)) } } };
+}
+
+/** Filas de un registro cualitativo. */
+export const itemsDe = (ind: Indicador, m: Pick<Movimiento, "lineas">): ItemLinea[] =>
+  ind.captura?.items ? ((m.lineas ?? []) as unknown as ItemLinea[]) : [];
+
+export type EstadoVencimiento = "vigente" | "por_vencer" | "vencido" | "sin_fecha";
+
+/** Última renovación y próximo vencimiento de cada opción a una fecha dada. */
+export function vencimientosA(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], hoy: string) {
+  const aviso = new Date(Date.parse(hoy) + 30 * 864e5).toISOString().slice(0, 10);
+  return (it.opciones ?? []).map((o) => {
+    const fechas = movs.filter((m) => m.tipo === "registro" && m.fecha <= hoy && m.valores[claveOpcion(o.id)]).map((m) => m.fecha).sort();
+    const ultima = fechas.at(-1) ?? null;
+    const vence = ultima ? sumarMeses(ultima, o.meses ?? 12) : null;
+    const estado: EstadoVencimiento = !vence ? "sin_fecha" : vence <= hoy ? "vencido" : vence <= aviso ? "por_vencer" : "vigente";
+    return { ...o, fechas, ultima, vence, estado };
+  });
+}
+
 type MovAgregable = Pick<Movimiento, "fecha" | "tipo" | "valores" | "creado_en">;
 
 /** Ordena por fecha y hora de registro (el último queda al final). */
 const cronologico = (a: MovAgregable, b: MovAgregable) => (a.fecha === b.fecha ? a.creado_en.localeCompare(b.creado_en) : a.fecha.localeCompare(b.fecha));
 
-/** Valores de un día o de un mes (o cualquier rango) a partir de sus movimientos. */
-export function agregar(ind: Indicador, movs: MovAgregable[]): Valores | null {
+/**
+ * Valores de un día, un mes o cualquier rango a partir de sus movimientos.
+ * «rango» hace falta para lo fijo por mes (inspecciones programadas) y para el
+ * plan anual y los vencimientos, que reciben todo el historial.
+ */
+export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: string; hasta: string }): Valores | null {
   const cap = ind.captura;
   if (!cap || movs.length === 0) return null;
   const orden = [...movs].sort(cronologico);
@@ -70,6 +138,39 @@ export function agregar(ind: Indicador, movs: MovAgregable[]): Valores | null {
     for (const k of [cap.lineas.key, ...(cap.lineas.redes ?? []).map((r) => claveRed(cap.lineas!.key, r.key))]) {
       out[k] = registros.length ? registros.reduce((s, m) => s + (isNum(m.valores[k]) ? m.valores[k]! : 0), 0) : null;
     }
+  }
+  if (cap.items) {
+    const it = cap.items;
+    const sumar = (l: MovAgregable[], k: string) => l.reduce((s, m) => s + (isNum(m.valores[k]) ? m.valores[k]! : 0), 0);
+    if (it.modo) {
+      const hasta = rango?.hasta ?? orden[orden.length - 1].fecha;
+      const desde = rango?.desde ?? `${hasta.slice(0, 7)}-01`;
+      const ops = it.opciones ?? [];
+      const previos = registros.filter((m) => m.fecha <= hasta);
+      if (it.modo === "precios") {
+        const pr = preciosEn(it, previos, desde, hasta);
+        out[it.cuenta] = pr.filter((x) => x.precio !== null).length;
+        out.subieron = pr.filter((x) => (x.dif ?? 0) > 0).length;
+        out.bajaron = pr.filter((x) => (x.dif ?? 0) < 0).length;
+      } else out[it.cuenta] =
+        it.modo === "plan"
+          ? ops.filter((o) => previos.some((m) => m.fecha.slice(0, 4) === hasta.slice(0, 4) && m.valores[claveOpcion(o.id)])).length
+          : vencimientosA(it, previos, hasta).filter((x) => x.estado === "vigente" || x.estado === "por_vencer").length;
+      if (it.total) out[it.total] = ops.length;
+      const enRango = previos.filter((m) => m.fecha >= desde);
+      if (it.estado) out[it.estado.key] = sumar(enRango, it.estado.key);
+      if (it.numero && it.modo !== "precios") out[it.numero.key] = sumar(enRango, it.numero.key);
+    } else {
+      out[it.cuenta] = sumar(registros, it.cuenta);
+      if (it.estado) out[it.estado.key] = sumar(registros, it.estado.key);
+      if (it.numero) out[it.numero.key] = sumar(registros, it.numero.key);
+      for (const t of it.textos ?? []) if (t.cuenta) out[t.cuenta] = sumar(registros, t.cuenta);
+    }
+  }
+  if (cap.fijo) {
+    const a = partesFecha(rango?.desde ?? orden[0].fecha);
+    const b = partesFecha(rango?.hasta ?? orden[0].fecha);
+    out[cap.fijo.key] = cap.fijo.valor * (cap.fijo.porOpcion ? (cap.items?.opciones?.length ?? 1) : 1) * Math.max(1, b.anio * 12 + b.mes - (a.anio * 12 + a.mes) + 1);
   }
   if (cap.conteo) out[cap.conteo] = registros.length;
   for (const c of cap.campos ?? []) {
@@ -91,7 +192,17 @@ export type MovMes = MovAgregable & Pick<Movimiento, "empresa_id" | "indicador_i
 export function valoresMensuales(indicadores: Indicador[], movs: MovMes[]) {
   const porId = new Map(indicadores.map((i) => [i.id, i]));
   const grupos = new Map<string, MovMes[]>();
+  // Plan anual y vencimientos: cada mes se calcula con todo su historial, aunque ese mes no tenga registros
+  const historial = new Map<string, MovMes[]>();
   for (const m of movs) {
+    const i = porId.get(m.indicador_id);
+    if (i && usaHistorial(i)) {
+      const k = `${m.empresa_id}|${m.indicador_id}`;
+      const g = historial.get(k);
+      if (g) g.push(m);
+      else historial.set(k, [m]);
+      continue;
+    }
     const { anio, mes } = partesFecha(m.fecha);
     const k = `${m.empresa_id}|${m.indicador_id}|${anio}|${mes}`;
     const g = grupos.get(k);
@@ -102,8 +213,23 @@ export function valoresMensuales(indicadores: Indicador[], movs: MovMes[]) {
   for (const [k, g] of grupos) {
     const ind = porId.get(g[0].indicador_id);
     if (!ind) continue;
-    const v = agregar(ind, g);
+    const v = agregar(paraEmpresa(ind, g[0].empresa_id), g, { desde: g[0].fecha, hasta: g[0].fecha });
     if (v) out.set(k, v);
+  }
+  const hoy = hoyLima();
+  const fin = partesFecha(hoy);
+  for (const [k, g] of historial) {
+    const ind = paraEmpresa(porId.get(g[0].indicador_id)!, g[0].empresa_id);
+    let { anio, mes } = partesFecha([...g].sort(cronologico)[0].fecha);
+    while (anio * 12 + mes <= fin.anio * 12 + fin.mes) {
+      const cierre = finDeMes(anio, mes);
+      const v = agregar(ind, g, { desde: `${cierre.slice(0, 7)}-01`, hasta: cierre < hoy ? cierre : hoy });
+      if (v) out.set(`${k}|${anio}|${mes}`, v);
+      if (++mes > 12) {
+        mes = 1;
+        anio++;
+      }
+    }
   }
   return out;
 }

@@ -15,7 +15,8 @@ import { ElegirNegocio } from "./elegir-negocio";
 import { MesVisible } from "./mes-visible";
 import { RegistroDiario } from "./registro-diario";
 import { SelectorFecha } from "@/components/selector-fecha";
-import { esDiaria, hoyLima, partesFecha, semanaDe } from "@/lib/diario";
+import { SeguimientoProyectos } from "./seguimiento-proyectos";
+import { esDiaria, hoyLima, paraEmpresa, partesFecha, semanaDe, usaHistorial } from "@/lib/diario";
 import type { Auditoria, Movimiento, Valores } from "@/lib/types";
 
 export const metadata = { title: "Registrar datos" };
@@ -325,6 +326,19 @@ async function RegistrarDiario({
     .order("creado_en", { ascending: false })
     .limit(3000);
   const movimientos = (data ?? []) as Movimiento[];
+  // Plan anual y vencimientos: hace falta todo su historial, no solo el mes
+  const conHistorial = inds.filter(usaHistorial).map((i) => i.id);
+  if (conHistorial.length) {
+    const { data: antes } = await db()
+      .from("movimientos")
+      .select("id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
+      .eq("empresa_id", empresa.id)
+      .in("indicador_id", conHistorial)
+      .order("fecha", { ascending: false })
+      .limit(2000);
+    const vistos = new Set(movimientos.map((m) => m.id));
+    movimientos.push(...((antes ?? []) as Movimiento[]).filter((m) => !vistos.has(m.id)));
+  }
   const marcados = [...new Set(movimientos.filter((m) => m.tipo === "registro").map((m) => m.fecha))];
 
   return (
@@ -340,11 +354,16 @@ async function RegistrarDiario({
         key={`${empresa.id}-${fecha}`}
         empresaId={empresa.id}
         areaId={area.id}
-        indicadores={inds.filter((i) => i.captura)}
+        indicadores={inds.filter((i) => i.captura).map((i) => paraEmpresa(i, empresa.id))}
         movimientos={movimientos}
         fecha={fecha}
         mesLabel={MESES[mes - 1]}
       />
+      {area.slug === "sistemas" && (
+        <div className="mt-8">
+          <SeguimientoProyectos editable feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado") }} />
+        </div>
+      )}
     </div>
   );
 }

@@ -5,9 +5,9 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveRed, esDiaria, hoyLima, semanaDe, totalLinea } from "@/lib/diario";
+import { claveOpcion, clavePrecio, claveRed, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida } from "@/lib/evidencia";
-import type { LineaDetalle, Movimiento, Valores } from "@/lib/types";
+import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
 export interface EntradaMovimiento {
   /** Para corregir un registro de hoy */
@@ -20,6 +20,8 @@ export interface EntradaMovimiento {
   tipo: "registro" | "presupuesto";
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
   lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
+  /** Registros cualitativos: texto u opción de la lista, con su Sí/No y su cantidad */
+  items?: { opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string> }[];
   valores?: Valores;
   detalle?: string;
   evidencia?: string[];
@@ -44,7 +46,8 @@ async function contexto(indicadorId: number, empresaId: number) {
   const empresa = cat.empresas.find((e) => e.id === empresaId);
   if (!ind || !ind.captura || !area || !esDiaria(area) || !empresa) return { error: "Indicador no válido." } as const;
   if (!puedeRegistrar(u, ind.area_id)) return { error: "Solo puedes registrar datos de tu área." } as const;
-  return { u, ind, area, empresa, cap: ind.captura } as const;
+  const propio = paraEmpresa(ind, empresa.id);
+  return { u, ind: propio, area, empresa, cap: propio.captura! } as const;
 }
 
 export async function guardarMovimiento(e: EntradaMovimiento): Promise<RespuestaMovimiento> {
@@ -68,7 +71,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
   }
 
   const valores: Valores = {};
-  let lineas: (number | LineaDetalle)[] | null = null;
+  let lineas: (number | LineaDetalle | ItemLinea)[] | null = null;
   let detalle: string | null = null;
 
   if (e.tipo === "presupuesto") {
@@ -113,6 +116,53 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         lineas = nums;
         valores[cap.lineas.key] = r2(nums.reduce((a, b) => a + b, 0));
       }
+    }
+    if (cap.items) {
+      const it = cap.items;
+      const l: ItemLinea[] = [];
+      // Fecha y hora las pone el servidor; al editar se conservan las que ya tenía cada fila
+      const sellos = new Set<string>();
+      if (it.sello && e.id) {
+        const { data: antes } = await db().from("movimientos").select("lineas").eq("id", e.id).eq("indicador_id", ind.id).maybeSingle();
+        for (const x of (antes?.lineas ?? []) as ItemLinea[]) if (x.registrado) sellos.add(x.registrado);
+      }
+      for (const [i, x] of (e.items ?? []).entries()) {
+        const nombre = `${it.label} ${i + 1}`;
+        const opcion = it.opciones?.find((o) => o.id === x.opcion);
+        // Una opción retirada de la lista se conserva en los registros que ya la tenían
+        const titulo = (opcion?.nombre ?? x.titulo ?? "").trim().slice(0, it.titulo.largo ? 2000 : 160);
+        if (!titulo && x.ok == null && x.numero == null) continue; // fila vacía
+        if (!titulo) return { ok: false, error: `${nombre}: falta ${it.titulo.label.toLowerCase()}.` };
+        if (it.opciones && !opcion && !/^[a-z0-9]{1,12}$/.test(x.opcion ?? "")) return { ok: false, error: `${nombre}: elige una opción de la lista.` };
+        if (it.estado && typeof x.ok !== "boolean") return { ok: false, error: `${nombre}: responde «${it.estado.label}».` };
+        if (it.numero?.unidad === "soles") {
+          if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
+          if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
+        } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
+        const textos: Record<string, string> = {};
+        for (const t of it.textos ?? []) {
+          const v = (x.textos?.[t.key] ?? "").trim().slice(0, 2000);
+          if (!v && !t.opcional) return { ok: false, error: `${nombre}: falta ${t.label.toLowerCase()}.` };
+          if (v) textos[t.key] = v;
+        }
+        l.push({
+          ...(it.opciones ? { opcion: x.opcion } : {}),
+          titulo,
+          ...(it.estado ? { ok: x.ok === true } : {}),
+          ...(it.numero ? { numero: it.numero.unidad === "soles" ? Math.round(x.numero! * 100) / 100 : x.numero! } : {}),
+          ...(it.sello ? { registrado: x.registrado && sellos.has(x.registrado) ? x.registrado : new Date().toISOString() } : {}),
+          ...(it.textos ? { textos } : {}),
+        });
+      }
+      if (l.length === 0) return { ok: false, error: `Registra al menos: ${it.label.toLowerCase()}.` };
+      if (l.length > 30) return { ok: false, error: "Máximo 30 filas por registro." };
+      lineas = l;
+      valores[it.cuenta] = l.length;
+      if (it.estado) valores[it.estado.key] = l.filter((x) => x.ok).length;
+      for (const t of it.textos ?? []) if (t.cuenta) valores[t.cuenta] = l.filter((x) => x.textos?.[t.key]).length;
+      if (it.modo === "precios") for (const x of l) if (x.opcion) valores[clavePrecio(x.opcion)] = x.numero!;
+      if (it.numero && it.modo !== "precios") valores[it.numero.key] = l.reduce((s, x) => s + (x.numero ?? 0), 0);
+      if (it.modo && it.modo !== "precios") for (const x of l) if (x.opcion && x.ok !== false) valores[claveOpcion(x.opcion)] = 1;
     }
     for (const campo of cap.campos ?? []) {
       const v = e.valores?.[campo.key];
@@ -262,6 +312,42 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
       fecha: actual.fecha, valores: actual.valores, lineas: actual.lineas, detalle: actual.detalle },
   });
   // La pantalla de registro actualiza su lista sola; solo se renueva lo que leen Panel e Indicadores
+  updateTag("datos-kpis");
+  return { ok: true };
+}
+
+/** El área edita su lista (manuales, plan de capacitaciones, certificados). Vale para los tres negocios. */
+export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null }[]): Promise<{ ok: boolean; error?: string }> {
+  const u = await requerirUsuario();
+  const s = db();
+  // Se lee de la base (no del catálogo en caché) para no pisar un cambio reciente
+  const { data: ind } = await s.from("indicadores").select("id, area_id, nombre, captura").eq("id", indicadorId).maybeSingle();
+  const cap = ind?.captura as Captura | null | undefined;
+  if (!ind || !cap?.items?.opciones) return { ok: false, error: "Este indicador no tiene lista." };
+  if (!puedeRegistrar(u, ind.area_id)) return { ok: false, error: "Solo puedes editar la lista de tu área." };
+
+  if (cap.items.lista === "fija") return { ok: false, error: "Esta lista la define Sistemas." };
+  // Permanente: se puede corregir el nombre o agregar, pero no quitar (se perdería su historial)
+  if (cap.items.lista === "permanente" && cap.items.opciones.some((o) => !opciones.some((n) => n.id === o.id && n.nombre?.trim()))) {
+    return { ok: false, error: "Los productos ya definidos no se pueden quitar." };
+  }
+  const conMeses = cap.items.modo === "vencimientos";
+  const nuevas: OpcionLista[] = [];
+  for (const o of opciones) {
+    const nombre = (o.nombre ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!nombre) continue;
+    if (nuevas.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase())) return { ok: false, error: `«${nombre}» está repetido.` };
+    if (conMeses && (!isNum(o.meses) || !Number.isInteger(o.meses) || o.meses < 1 || o.meses > 120)) return { ok: false, error: `«${nombre}»: indica cada cuántos meses se renueva.` };
+    // El id se conserva al cambiar el nombre, así no se pierde el historial
+    const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}) });
+  }
+  if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
+
+  const { error } = await s.from("indicadores").update({ captura: { ...cap, items: { ...cap.items, opciones: nuevas } } }).eq("id", ind.id);
+  if (error) return { ok: false, error: "No se pudo guardar la lista." };
+  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: `lista de ${ind.nombre} (${nuevas.length})`, usuario: u.usuario } });
+  updateTag("catalogo-kpis");
   updateTag("datos-kpis");
   return { ok: true };
 }

@@ -7,11 +7,11 @@ import { db } from "@/lib/supabase";
 
 function resultado(tipo: string): never {
   revalidatePath("/areas/sistemas");
-  redirect(`/areas/sistemas?proyectos_guardado=${encodeURIComponent(tipo)}`);
+  redirect(`/registrar?proyectos_guardado=${encodeURIComponent(tipo)}#proyectos`);
 }
 
 function errorFormulario(mensaje: string): never {
-  redirect(`/areas/sistemas?proyectos_error=${encodeURIComponent(mensaje)}`);
+  redirect(`/registrar?proyectos_error=${encodeURIComponent(mensaje)}#proyectos`);
 }
 
 async function requerirSistemas() {
@@ -31,6 +31,21 @@ function fechaValida(fecha: string) {
   return !Number.isNaN(valor.getTime()) && valor.toISOString().slice(0, 10) === fecha;
 }
 
+/** Etapas de todo proyecto (reunión 01/12): cada una vale lo mismo, 100 % entre 5 = 20 %. */
+const ETAPAS = ["Requerimientos", "Diseño", "Piloto", "Prueba", "Aprobado y en producción"];
+
+/** Reparte el periodo del proyecto en partes iguales para sus etapas. */
+function repartir(inicio: string, fin: string) {
+  const a = Date.parse(inicio);
+  const dias = Math.round((Date.parse(fin) - a) / 864e5) + 1;
+  const iso = (d: number) => new Date(a + Math.min(d, dias - 1) * 864e5).toISOString().slice(0, 10);
+  return ETAPAS.map((nombre, i) => {
+    const desde = Math.floor((i * dias) / ETAPAS.length);
+    const hasta = Math.max(desde, Math.floor(((i + 1) * dias) / ETAPAS.length) - 1);
+    return { nombre, fecha_inicio: iso(desde), fecha_fin: iso(hasta) };
+  });
+}
+
 export async function crearProyecto(formData: FormData) {
   const usuario = await requerirSistemas();
   const nombre = texto(formData, "nombre", 120);
@@ -43,14 +58,19 @@ export async function crearProyecto(formData: FormData) {
     errorFormulario("Las fechas del proyecto no son válidas.");
   }
 
-  const { error } = await db().from("proyectos").insert({
-    nombre,
-    responsable,
-    fecha_inicio: fechaInicio,
-    fecha_fin: fechaFin,
-    creado_por: usuario.id,
-  });
-  if (error) errorFormulario("No se pudo guardar el proyecto.");
+  const { data: repetido } = await db().from("proyectos").select("id").ilike("nombre", nombre.replace(/[%_\\]/g, "\\$&")).limit(1);
+  if (repetido?.length) errorFormulario("Ya existe un proyecto con ese nombre.");
+
+  const { data: proyecto, error } = await db()
+    .from("proyectos")
+    .insert({ nombre, responsable, fecha_inicio: fechaInicio, fecha_fin: fechaFin, creado_por: usuario.id })
+    .select("id")
+    .single();
+  if (error || !proyecto) errorFormulario("No se pudo guardar el proyecto.");
+  const { error: errorEtapas } = await db()
+    .from("proyecto_actividades")
+    .insert(repartir(fechaInicio, fechaFin).map((e) => ({ ...e, proyecto_id: proyecto.id, responsable, creado_por: usuario.id })));
+  if (errorEtapas) errorFormulario("El proyecto se guardó, pero no sus etapas. Agrégalas a mano.");
   resultado("proyecto");
 }
 
@@ -108,4 +128,19 @@ export async function actualizarAvance(formData: FormData) {
     .eq("id", actividadId);
   if (error) errorFormulario("No se pudo actualizar el avance.");
   resultado("avance");
+}
+
+export async function borrarProyecto(formData: FormData) {
+  await requerirSistemas();
+  // Sus etapas se borran con él (on delete cascade)
+  const { error } = await db().from("proyectos").delete().eq("id", texto(formData, "proyecto_id", 36));
+  if (error) errorFormulario("No se pudo borrar el proyecto.");
+  resultado("borrado");
+}
+
+export async function borrarActividad(formData: FormData) {
+  await requerirSistemas();
+  const { error } = await db().from("proyecto_actividades").delete().eq("id", texto(formData, "actividad_id", 36));
+  if (error) errorFormulario("No se pudo borrar la etapa.");
+  resultado("borrado");
 }

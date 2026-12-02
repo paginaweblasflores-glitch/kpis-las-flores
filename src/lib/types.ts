@@ -49,6 +49,51 @@ export interface CampoCaptura {
   opcional?: boolean;
 }
 
+/** Opción de una lista (manual, capacitación, certificado...) */
+export interface OpcionLista {
+  id: string;
+  nombre: string;
+  /** Vencimientos: cada cuántos meses se renueva */
+  meses?: number;
+  /** Solo para estos negocios (almacenes); sin esto, vale para todos */
+  empresas?: number[];
+}
+
+/** Registros cualitativos: cada fila es un texto o una opción de la lista y cuenta como uno. */
+export interface ItemsCaptura {
+  label: string;
+  titulo: { label: string; ayuda?: string; largo?: boolean };
+  /** Si existe, el título se elige de esta lista (la edita el área) */
+  opciones?: OpcionLista[];
+  /** fija: la define Sistemas, el área no la edita; permanente: el área la define y luego no puede quitar opciones */
+  lista?: "fija" | "permanente";
+  /** plan: avance del año sobre la lista; vencimientos: cuántos están vigentes; precios: último precio de cada producto */
+  modo?: "plan" | "vencimientos" | "precios";
+  /** Valor donde se guarda la cantidad (o el avance del plan / los vigentes) */
+  cuenta: string;
+  /** plan y vencimientos: valor con el tamaño de la lista */
+  total?: string;
+  /** Sí / No por fila (conforme, se solucionó) */
+  estado?: { key: string; label: string };
+  /** Cantidad por fila (participantes) o precio en soles */
+  numero?: { key: string; label: string; unidad?: "soles" };
+  /** El sistema guarda solo la fecha y hora en que se registró cada fila (conteos) */
+  sello?: boolean;
+  /** Textos adicionales por fila; «cuenta» suma las filas donde se llenó */
+  textos?: { key: string; label: string; ayuda?: string; opcional?: boolean; cuenta?: string }[];
+}
+
+/** Fila guardada en movimientos.lineas cuando el indicador usa «items». */
+export interface ItemLinea {
+  opcion?: string;
+  titulo: string;
+  ok?: boolean;
+  numero?: number;
+  /** Fecha y hora reales en que se guardó la fila (las pone el servidor) */
+  registrado?: string;
+  textos?: Record<string, string>;
+}
+
 /** Formulario de captura de un indicador diario (Ventas, Marketing). */
 export interface Captura {
   /** Montos sueltos que se suman: venta 1, venta 2... */
@@ -64,6 +109,11 @@ export interface Captura {
   campos?: CampoCaptura[];
   /** Un texto por registro (p. ej. el convenio firmado) */
   texto?: { label: string; ayuda?: string };
+  items?: ItemsCaptura;
+  /** Valor fijo por mes que el sistema ya sabe (p. ej. 4 inspecciones programadas) */
+  fijo?: { key: string; valor: number; /** por cada opción de la lista (2 conteos por almacén) */ porOpcion?: boolean };
+  /** Más o menos cantidad no es bueno ni malo: sin alertas de tendencia */
+  neutro?: boolean;
   /** El valor del mes es la cantidad de registros */
   conteo?: string;
   /** Presupuesto del mes, registrado aparte */

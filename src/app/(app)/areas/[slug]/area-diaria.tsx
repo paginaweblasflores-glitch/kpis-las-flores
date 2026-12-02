@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, claveRed, hoyLima, partesFecha, plural, principalDe, totalLinea } from "@/lib/diario";
-import { fmtNumero } from "@/lib/format";
+import { agregar, clavePrecio, claveRed, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
+import { fmtFecha, fmtNumero } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
 import { GraficoDiario, type Serie } from "@/components/charts";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
@@ -79,6 +80,22 @@ export async function AreaDiaria({
       if (!previos.has(k)) previos.set(k, m);
     }
   }
+  // Plan anual y vencimientos: se calculan con todo su historial hasta el final del rango
+  const idsHistorial = inds.filter(usaHistorial).map((i) => i.id);
+  let historial: Movimiento[] = [];
+  if (idsHistorial.length) {
+    const { data: todos } = await db()
+      .from("movimientos")
+      .select(COLUMNAS)
+      .eq("area_id", area.id)
+      .in("empresa_id", empresas.map((e) => e.id))
+      .in("indicador_id", idsHistorial)
+      .lte("fecha", hasta)
+      .order("fecha", { ascending: false })
+      .limit(5000);
+    historial = (todos ?? []) as Movimiento[];
+  }
+  const periodo = { desde, hasta };
   const firmadas = global ? new Map<string, string>() : await firmarEvidencias(movs.map((m) => m.evidencia));
 
   const rango = desde === hasta ? fechaLarga(desde) : `${fechaLarga(desde)} – ${fechaLarga(hasta)}`;
@@ -108,8 +125,10 @@ export async function AreaDiaria({
       </div>
 
       <div className="space-y-6">
-        {inds.map((ind) => {
+        {inds.map((base) => {
+          const ind = global ? base : paraEmpresa(base, empresas[0].id);
           const delInd = movs.filter((m) => m.indicador_id === ind.id);
+          const hist = usaHistorial(ind) ? historial.filter((m) => m.indicador_id === ind.id) : null;
           return (
             <Card key={ind.id} className="overflow-hidden break-inside-avoid">
               <div className="border-b border-line-2 px-5 py-4">
@@ -117,9 +136,9 @@ export async function AreaDiaria({
                 <p className="text-[13px] text-muted">{ind.resultado}</p>
               </div>
               {global ? (
-                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
+                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
               ) : (
-                <DetalleIndicador ind={ind} movs={delInd} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} />
+                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} />
               )}
             </Card>
           );
@@ -127,9 +146,7 @@ export async function AreaDiaria({
       </div>
       {area.slug === "sistemas" && (
         <div className="mt-10">
-          <SeguimientoProyectos
-            feedback={{ error: param(sp, "proyectos_error"), guardado: param(sp, "proyectos_guardado") }}
-          />
+          <SeguimientoProyectos />
         </div>
       )}
       <p className="mt-6 hidden text-[12px] text-muted print:block">
@@ -146,11 +163,13 @@ const registrosDe = (movs: Movimiento[]) => movs.filter((m) => m.tipo === "regis
 /** Campos principales que se registran como total (CRM, seguidores): se comparan con el registro anterior. */
 const camposStock = (ind: Indicador) => (ind.captura?.campos ?? []).filter((c) => c.agrega === "ultimo" && !ind.campos.find((x) => x.key === c.key)?.extra);
 
+type Periodo = { desde: string; hasta: string };
+
 /** Resumen del rango: valor principal y datos de apoyo. */
-function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null) {
+function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | null, hist: Movimiento[] | null, periodo: Periodo) {
   const cap = ind.captura!;
   const regs = registrosDe(movs);
-  const agg = agregar(ind, movs);
+  const agg = agregar(ind, hist ?? movs, periodo);
   let principal = principalDe(ind, agg);
   const lineas: string[] = [];
   let titulo = "En el rango";
@@ -182,6 +201,9 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
   } else if (ind.calculo === "ratio" && agg) {
     const num = ind.campos.find((c) => c.rol === "num")!;
     const den = ind.campos.find((c) => c.rol === "den")!;
+    if (cap.items?.modo === "plan") titulo = `Plan ${periodo.hasta.slice(0, 4)}`;
+    if (cap.items?.modo === "precios") titulo = "Productos con precio";
+    if (cap.items?.modo === "vencimientos") titulo = `Al día (${fechaCorta(periodo.hasta)})`;
     lineas.push(`${fmtNumero(agg[num.key] ?? 0)} ${num.label.toLowerCase()} de ${fmtNumero(agg[den.key] ?? 0)} ${den.label.toLowerCase()}`);
   }
 
@@ -222,12 +244,13 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
   const stock = camposStock(ind);
   const redes = cap.lineas?.redes ?? [];
   const multi = !cap.lineas && stock.length > 1;
+  const cuenta = cap.items?.cuenta;
   // Publicidad: barras apiladas por red (Facebook, Instagram, TikTok)
   const series: Serie[] = redes.length
     ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
     : multi
       ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: SERIES_COLORES[i % SERIES_COLORES.length] }))
-      : [{ key: "v", nombre: cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
+      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} del día` : cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
   const datos = fechas.map((f) => {
     const delDia = regs.filter((m) => m.fecha === f);
     const fila: Record<string, string | number | null> = { label: fechaCorta(f) };
@@ -236,6 +259,8 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
     } else if (multi) {
       const agg = agregar(ind, delDia);
       for (const c of stock) fila[c.key] = agg?.[c.key] ?? null;
+    } else if (cuenta) {
+      fila.v = delDia.reduce((s, m) => s + (m.valores[cuenta] ?? 0), 0);
     } else if (cap.lineas) {
       fila.v = delDia.reduce((s, m) => s + (m.valores[cap.lineas!.key] ?? 0), 0);
     } else {
@@ -243,24 +268,28 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
     }
     return fila;
   });
-  const acumula = Boolean(cap.lineas || cap.conteo || (cap.campos ?? []).some((c) => c.agrega === "suma" && !ind.campos.find((x) => x.key === c.key)?.extra && ind.calculo === "valor"));
-  const unidad: UnidadIndicador = cap.lineas ? (cap.lineas.unidad === "soles" ? "soles" : "numero") : ind.unidad;
+  const acumula = Boolean(cap.items || cap.lineas || cap.conteo || (cap.campos ?? []).some((c) => c.agrega === "suma" && !ind.campos.find((x) => x.key === c.key)?.extra && ind.calculo === "valor"));
+  const unidad: UnidadIndicador = cap.items ? "numero" : cap.lineas ? (cap.lineas.unidad === "soles" ? "soles" : "numero") : ind.unidad;
   return { datos, series, tipo: acumula ? ("barra" as const) : ("linea" as const), unidad };
 }
 
 function DetalleIndicador({
   ind,
   movs,
+  hist,
+  periodo,
   previo,
   firmadas,
 }: {
   ind: Indicador;
   movs: Movimiento[];
+  hist: Movimiento[] | null;
+  periodo: Periodo;
   previo: Movimiento | null;
   firmadas: Map<string, string>;
 }) {
   const cap = ind.captura!;
-  const r = resumenRango(ind, movs, previo);
+  const r = resumenRango(ind, movs, previo, hist, periodo);
   const g = seriePorDia(ind, movs, previo);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
@@ -300,6 +329,18 @@ function DetalleIndicador({
         )}
       </div>
 
+      {cap.items?.modo === "vencimientos" && (
+        <div className="border-t border-line-2">
+          <CronogramaVencimientos it={cap.items} movs={hist ?? []} hoy={periodo.hasta} />
+        </div>
+      )}
+      {cap.items?.modo === "precios" && <EvolucionPrecios ind={ind} movs={hist ?? []} periodo={periodo} />}
+      {cap.items?.modo === "plan" && (
+        <div className="border-t border-line-2">
+          <PlanAnual it={cap.items} movs={hist ?? []} hoy={periodo.hasta} />
+        </div>
+      )}
+
       {regs.length > 0 && (
         <details className="group border-t border-line-2" open={!conGrafico}>
           <summary className="no-print cursor-pointer select-none px-5 py-3 text-[13px] font-semibold text-ink-2 hover:bg-tint">
@@ -311,6 +352,7 @@ function DetalleIndicador({
                 <tr className="border-y border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
                   <th className="px-5 py-2 font-semibold">Fecha</th>
                   {cap.texto && <th className="px-3 py-2 font-semibold">{cap.texto.label}</th>}
+                  {cap.items && <th className="px-3 py-2 font-semibold">{plural(cap.items.label)}</th>}
                   {cap.lineas && <th className="px-3 py-2 font-semibold">{plural(cap.lineas.label)}</th>}
                   {cap.lineas && <th className="px-3 py-2 text-right font-semibold">Total</th>}
                   {(cap.campos ?? []).map((c) => (
@@ -334,6 +376,36 @@ function DetalleIndicador({
                         {m.fecha_hasta && m.fecha_hasta !== m.fecha && <span className="block text-[12px] font-normal text-muted">al {fechaLarga(m.fecha_hasta)}</span>}
                       </td>
                       {cap.texto && <td className="px-3 py-2 text-ink">{m.detalle}</td>}
+                      {cap.items && (
+                        <td className="max-w-[560px] px-3 py-2 text-ink">
+                          <ul className="space-y-1.5">
+                            {itemsDe(ind, m).map((x, i) => (
+                              <li key={i} className="whitespace-pre-line">
+                                {x.titulo}
+                                {x.ok !== undefined && (
+                                  <span className={cx("ml-2 whitespace-nowrap text-[12px] font-semibold", x.ok ? "text-ok" : "text-bad")}>
+                                    {cap.items!.estado!.label.replace(/[¿?]/g, "")}: {x.ok ? "Sí" : "No"}
+                                  </span>
+                                )}
+                                {x.registrado && <span className="ml-2 whitespace-nowrap text-[12px] text-muted">Registrado {fmtFecha(x.registrado, true)}</span>}
+                                {x.numero != null && (
+                                  <span className="ml-2 whitespace-nowrap text-[12px] text-muted">
+                                    {cap.items!.numero!.label}: {cap.items!.numero!.unidad === "soles" ? fmtNumero(x.numero, "soles") : x.numero}
+                                  </span>
+                                )}
+                                {(cap.items!.textos ?? []).map(
+                                  (t) =>
+                                    x.textos?.[t.key] && (
+                                      <span key={t.key} className="mt-0.5 block text-[12.5px] text-ink-2">
+                                        <span className="font-semibold">{t.label}:</span> {x.textos[t.key]}
+                                      </span>
+                                    ),
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </td>
+                      )}
                       {cap.lineas && (
                         <td className="px-3 py-2 tabular text-ink-2">
                           {(m.lineas ?? []).every((x) => typeof x === "number") ? (
@@ -390,12 +462,16 @@ function ResumenGlobal({
   ind,
   empresas,
   movs,
+  hist,
+  periodo,
   previos,
   destino,
 }: {
   ind: Indicador;
   empresas: Empresa[];
   movs: Movimiento[];
+  hist: Movimiento[] | null;
+  periodo: Periodo;
   previos: Map<string, Movimiento>;
   destino: string;
 }) {
@@ -413,7 +489,7 @@ function ResumenGlobal({
         <tbody>
           {empresas.map((e) => {
             const delE = movs.filter((m) => m.empresa_id === e.id);
-            const r = resumenRango(ind, delE, previos.get(`${e.id}|${ind.id}`) ?? null);
+            const r = resumenRango(paraEmpresa(ind, e.id), delE, previos.get(`${e.id}|${ind.id}`) ?? null, hist?.filter((m) => m.empresa_id === e.id) ?? null, periodo);
             const ultimo = registrosDe(delE)[0];
             return (
               <tr key={e.id} className="border-b border-line-2 last:border-0">
@@ -438,10 +514,23 @@ function ResumenGlobal({
  * Totales de varias redes (Facebook, Instagram, TikTok): un gráfico por red, cada uno con su
  * propia escala. En un solo eje, una red grande (11 mil) aplasta a las pequeñas y su crecimiento no se ve.
  */
-function GraficosPorSerie({ datos, series, unidad }: { datos: Record<string, string | number | null>[]; series: Serie[]; unidad: UnidadIndicador }) {
+function GraficosPorSerie({
+  datos,
+  series,
+  unidad,
+  menorEsMejor,
+}: {
+  datos: Record<string, string | number | null>[];
+  series: Serie[];
+  unidad: UnidadIndicador;
+  /** Precios: subir no es bueno */
+  menorEsMejor?: boolean;
+}) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
       {series.map((s) => {
+        // Cada serie en sus propias fechas: un producto sin registro ese día no deja huecos
+        const propios = datos.filter((d) => typeof d[s.key] === "number");
         const vals = datos.map((d) => d[s.key]).filter((v): v is number => typeof v === "number");
         const primero = vals[0] ?? null;
         const ultimo = vals.at(-1) ?? null;
@@ -455,13 +544,42 @@ function GraficosPorSerie({ datos, series, unidad }: { datos: Record<string, str
               </p>
               <p className="text-[15px] font-bold tabular text-ink">{ultimo === null ? "—" : fmtNumero(ultimo, unidad)}</p>
             </div>
-            <p className={cx("text-[12.5px] font-semibold tabular", dif === null ? "text-muted" : dif > 0 ? "text-ok" : dif < 0 ? "text-bad" : "text-ink-2")}>
-              {dif === null ? "Sin comparación" : `${dif > 0 ? "+" : ""}${fmtNumero(dif)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)} %)` : ""}`}
+            <p className={cx("text-[12.5px] font-semibold tabular", dif === null ? "text-muted" : dif === 0 ? "text-ink-2" : dif > 0 !== Boolean(menorEsMejor) ? "text-ok" : "text-bad")}>
+              {dif === null ? "Sin comparación" : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${fmtNumero(Math.abs(dif), unidad)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)} %)` : ""}`}
             </p>
-            <GraficoDiario datos={datos} series={[s]} unidad={unidad} tipo="linea" alto={150} leyenda={false} />
+            <GraficoDiario datos={propios} series={[s]} unidad={unidad} tipo="linea" alto={150} leyenda={false} />
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** Evolución de precios: un gráfico por producto, desde el último precio anterior al rango. */
+function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimiento[]; periodo: Periodo }) {
+  const it = ind.captura!.items!;
+  const productos = preciosEn(it, movs, periodo.desde, periodo.hasta);
+  const con = productos.filter((p) => p.precio !== null);
+  const sin = productos.filter((p) => p.precio === null);
+  const base = new Set(con.map((p) => p.fechaPrevio).filter(Boolean));
+  const datos = movs
+    .filter((m) => m.tipo === "registro" && m.fecha <= periodo.hasta && (m.fecha >= periodo.desde || base.has(m.fecha)))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))
+    .map((m) => {
+      const fila: Record<string, string | number | null> = { label: fechaCorta(m.fecha) };
+      for (const p of con) {
+        // Antes del rango solo cuenta el último precio de cada producto
+        const vale = m.fecha >= periodo.desde || m.fecha === p.fechaPrevio;
+        fila[p.id] = vale ? (m.valores[clavePrecio(p.id)] ?? null) : null;
+      }
+      return fila;
+    });
+  return (
+    <div className="border-t border-line-2 p-5">
+      {con.length > 0 && (
+        <GraficosPorSerie datos={datos} series={con.map((p, i) => ({ key: p.id, nombre: p.nombre, color: SERIES_COLORES[i % SERIES_COLORES.length] }))} unidad="soles" menorEsMejor />
+      )}
+      {sin.length > 0 && <p className="mt-3 text-[13px] text-muted">Sin precio en el rango: {sin.map((p) => p.nombre).join(", ")}</p>}
     </div>
   );
 }

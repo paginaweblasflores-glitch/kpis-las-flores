@@ -292,7 +292,7 @@ export function calcular(ind: Indicador, leer: Lector, anio: number, mes: number
 
   res.variacion = variacion(res.principal, res.anterior);
   res.crecimiento = ind.unidad === "porcentaje" ? null : crecimiento(res.principal, res.anterior);
-  res.favorable = esFavorable(res.variacion, ind.sentido);
+  res.favorable = ind.captura?.neutro ? null : esFavorable(res.variacion, ind.sentido);
 
   // Datos complementarios (campos «extra»)
   if (pt) {

@@ -3,13 +3,15 @@
 import { useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
-import { agregar, plural, principalDe, semanaDe, textoSemana, totalLinea } from "@/lib/diario";
+import { agregar, finDeMes, itemsDe, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
 import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { iniciarCarga } from "@/components/barra-carga";
+import { CronogramaVencimientos, PlanAnual, UltimosPrecios } from "@/components/cronograma";
 import { eliminarMovimiento, guardarMovimiento } from "./diario-actions";
+import { EditarLista, ItemsEditor, itemsForm, type ItemForm } from "./items-editor";
 import type { Captura, Indicador, LineaDetalle, Movimiento, UnidadCampo } from "@/lib/types";
 
 const aNumero = (s: string): number | null => {
@@ -89,6 +91,8 @@ interface Form {
   valores: Record<string, string>;
   detalle: string;
   evidencias: string[];
+  /** Filas cualitativas (inspecciones, hallazgos, capacitaciones...) */
+  items: ItemForm[];
   /** Periodo elegido (LlamaFood) */
   desde: string;
   hasta: string;
@@ -97,7 +101,8 @@ interface Form {
 const esDetallada = (cap: Captura) => Boolean(cap.lineas?.redes?.length || cap.lineas?.titulo);
 const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, ""])) });
 
-function formDe(cap: Captura, areaId: number, m: Movimiento | null, fecha: string): Form {
+function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: string): Form {
+  const cap = ind.captura!;
   const detallada = esDetallada(cap);
   const guardadas = (m?.lineas ?? []).filter((x): x is LineaDetalle => typeof x !== "number");
   const sueltas = (m?.lineas ?? []).filter((x): x is number => typeof x === "number");
@@ -114,13 +119,14 @@ function formDe(cap: Captura, areaId: number, m: Movimiento | null, fecha: strin
     valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m?.valores[c.key] == null ? "" : String(m.valores[c.key])])),
     detalle: m?.detalle ?? "",
     evidencias: m ? partirEvidencias(m.evidencia).filter((x) => esEvidenciaValida(x, areaId)) : [],
+    items: cap.items ? itemsForm(m ? itemsDe(ind, m) : []) : [],
     desde: m?.fecha ?? fecha,
     hasta: m?.fecha_hasta ?? m?.fecha ?? fecha,
   };
 }
 
 /** Forma comparable: ignora espacios y filas vacías para saber si de verdad cambió algo. */
-const huella = (f: Form) =>
+const huella = (f: Form, cap: Captura) =>
   JSON.stringify({
     l: f.lineas.map(aNumero).filter((x) => x !== null),
     p: f.pubs
@@ -129,6 +135,10 @@ const huella = (f: Form) =>
     v: Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)]),
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
+    i: f.items
+      .map((x) => [x.opcion, x.titulo.trim(), x.ok, aNumero(x.numero), null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|")])
+      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[5])
+      .sort((a, b) => (cap.items?.modo === "precios" ? String(a[0]).localeCompare(String(b[0])) : 0)),
     r: [f.desde, f.hasta],
   });
 
@@ -156,7 +166,7 @@ function TarjetaIndicador({
   const cap = ind.captura!;
   const router = useRouter();
   const pathname = usePathname();
-  const inicial = useMemo(() => formDe(cap, areaId, existente, fecha), [cap, areaId, existente, fecha]);
+  const inicial = useMemo(() => formDe(ind, areaId, existente, fecha), [ind, areaId, existente, fecha]);
   const [f, setF] = useState<Form>(inicial);
   const [editando, setEditando] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -169,11 +179,15 @@ function TarjetaIndicador({
   const porRango = cap.frecuencia === "rango";
   // Fecha máxima para el periodo: hoy (en Perú)
   const hoyMax = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
-  const cambio = huella(f) !== huella(inicial);
+  const cambio = huella(f, cap) !== huella(inicial, cap);
   // Totales y lista: solo el mes de la fecha elegida (la semana puede traer días de otro mes)
   const delMes = useMemo(() => movs.filter((m) => m.fecha.slice(0, 7) === fecha.slice(0, 7)), [movs, fecha]);
   const registros = delMes.filter((m) => m.tipo === "registro").sort((a, b) => cronologico(b, a));
-  const mes = useMemo(() => agregar(ind, delMes), [ind, delMes]);
+  const mes = useMemo(() => {
+    const p = partesFecha(fecha);
+    const cierre = finDeMes(p.anio, p.mes);
+    return agregar(ind, usaHistorial(ind) ? movs : delMes, { desde: `${cierre.slice(0, 7)}-01`, hasta: cierre < hoyMax ? cierre : hoyMax });
+  }, [ind, movs, delMes, fecha, hoyMax]);
   const totalMes = principalDe(ind, mes);
   const detallada = esDetallada(cap);
   const totalLineas = detallada
@@ -198,6 +212,7 @@ function TarjetaIndicador({
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
           : f.lineas.map(aNumero).filter((x): x is number => x !== null),
+        items: cap.items ? f.items.map((x) => ({ opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos })) : undefined,
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
         detalle: f.detalle,
         evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean),
@@ -207,6 +222,8 @@ function TarjetaIndicador({
         return;
       }
       onGuardado(r.movimiento);
+      // Se muestra lo que quedó guardado (incluye la fecha y hora que puso el servidor)
+      setF(formDe(ind, areaId, r.movimiento, fecha));
       setEditando(false);
       setMsg({ ok: true, t: r.mensaje });
     });
@@ -428,6 +445,8 @@ function TarjetaIndicador({
             </div>
           )}
 
+          {cap.items && <ItemsEditor idBase={`${ind.id}-it`} it={cap.items} valor={f.items} onChange={(items) => cambiar({ items })} bloqueado={bloqueado} />}
+
           {cap.texto && (
             <div>
               <label htmlFor={`${ind.id}-texto`} className={labelCls}>
@@ -473,6 +492,8 @@ function TarjetaIndicador({
             </div>
           )}
         </fieldset>
+
+        {cap.items?.opciones && cap.items.lista !== "fija" && !bloqueado && <EditarLista key={cap.items.opciones.length} indicadorId={ind.id} it={cap.items} />}
 
         <EvidenciaEditor
           id={`${ind.id}-ev`}
@@ -526,6 +547,23 @@ function TarjetaIndicador({
           )}
         </div>
       </form>
+
+      {/* Estado de los vencimientos o del plan del año */}
+      {cap.items?.modo === "vencimientos" && (
+        <div className="px-5 pb-5">
+          <CronogramaVencimientos it={cap.items} movs={movs} hoy={hoyMax} compacto />
+        </div>
+      )}
+      {cap.items?.modo === "precios" && (
+        <div className="px-5 pb-5">
+          <UltimosPrecios it={cap.items} movs={movs} hasta={hoyMax} />
+        </div>
+      )}
+      {cap.items?.modo === "plan" && (
+        <div className="border-t border-line-2">
+          <PlanAnual it={cap.items} movs={movs} hoy={hoyMax} />
+        </div>
+      )}
 
       {/* Registros del mes: clic en uno para verlo o editarlo */}
       <div className="mt-auto border-t border-line-2 bg-tint">
@@ -687,6 +725,8 @@ function resumen(ind: Indicador, m: Movimiento) {
   const cap = ind.captura!;
   const partes: string[] = [];
   if (m.detalle) partes.push(m.detalle);
+  const items = itemsDe(ind, m);
+  if (items.length) partes.push(items.map((x) => `${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}` : ` (${x.numero})`}`).join(", "));
   if (cap.lineas) {
     const l = m.lineas ?? [];
     const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);

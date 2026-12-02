@@ -23,6 +23,8 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/12_registro_diario_todas.sql`: todas las áreas registran por día, con un Guardar por indicador
    - `database/13_periodo_llamafood.sql`: LlamaFood por periodo elegido (desde – hasta)
    - `database/14_seguimiento_proyectos.sql`: seguimiento de proyectos y actividades con diagrama de Gantt
+   - `database/15_sistemas_inocuidad.sql`: Sistemas e Inocuidad según las reuniones del 01/12 y 02/12
+   - `database/16_logistica.sql`: Logística según la reunión del 02/12 y su MOF
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
