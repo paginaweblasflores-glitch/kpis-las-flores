@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import {
   BarChart3,
+  CalendarRange,
   Check,
   ChevronDown,
   ChevronsUpDown,
@@ -26,6 +27,7 @@ import { cerrarSesion } from "@/app/login/actions";
 import { AreaIcon } from "./iconos";
 import { AvisosCampana } from "./avisos-campana";
 import { iniciarCarga, terminarCarga } from "./barra-carga";
+import { AREAS_CON_CRONOGRAMA } from "@/lib/cronograma";
 import { iniciales } from "@/lib/format";
 import type { Area, Empresa } from "@/lib/types";
 
@@ -44,6 +46,7 @@ export function Sidebar(props: SidebarProps) {
   const pathname = usePathname();
   const [abiertoEn, setAbiertoEn] = useState<string | null>(null);
   const abierto = abiertoEn === pathname;
+  const conCronograma = props.areas.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug));
   const setAbierto = (v: boolean) => setAbiertoEn(v ? pathname : null);
 
   return (
@@ -79,6 +82,7 @@ export function Sidebar(props: SidebarProps) {
           <Item href="/" icon={LayoutDashboard} label="Panel principal" exacto />
           {props.permisos.registrar && <Item href="/registrar" icon={ClipboardPen} label="Registrar datos" />}
           <Grupo icon={BarChart3} label="Indicadores" base="/areas" areas={props.areas} />
+          {conCronograma.length > 0 && <Grupo icon={CalendarRange} label="Cronograma" base="/cronograma" areas={conCronograma} />}
           {props.permisos.comparativo && <Item href="/comparativo" icon={GitCompareArrows} label="Comparativo" />}
           {props.permisos.validacion && <Item href="/validacion" icon={ShieldCheck} label="Validación" badge={props.pendientesValidacion} />}
           <Item href="/reportes" icon={FileSpreadsheet} label="Reportes" />
@@ -291,7 +295,7 @@ function Grupo({ icon: Icon, label, base, areas }: { icon: React.ComponentType<{
   const abierto = manual ?? dentro;
 
   if (areas.length === 1) {
-    return <Item href={`${base}/${areas[0].slug}`} icon={Icon} label={`Indicadores · ${areas[0].nombre}`} />;
+    return <Item href={`${base}/${areas[0].slug}`} icon={Icon} label={`${label} · ${areas[0].nombre}`} />;
   }
 
   return (

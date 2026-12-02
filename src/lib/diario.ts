@@ -66,6 +66,17 @@ export function sumarMeses(fecha: string, n: number) {
   return `${a}-${dos(m)}-${dos(Math.min(dia, partesFecha(finDeMes(a, m)).dia))}`;
 }
 
+/** Tiempo entre dos fechas en palabras: «3 meses y 12 días». */
+export function tiempoEntre(desde: string, hasta: string) {
+  let n = 0;
+  while (sumarMeses(desde, n + 1) <= hasta) n++;
+  const dias = Math.round((Date.parse(hasta) - Date.parse(sumarMeses(desde, n))) / 864e5);
+  const a = Math.floor(n / 12);
+  const m = n % 12;
+  const partes = [a && `${a} ${a === 1 ? "año" : "años"}`, m && `${m} ${m === 1 ? "mes" : "meses"}`, dias && !a && `${dias} ${dias === 1 ? "día" : "días"}`].filter(Boolean);
+  return partes.length ? partes.join(" y ") : "0 días";
+}
+
 /** Marca de la opción dentro de los valores: permite calcular sin leer el detalle. */
 export const claveOpcion = (id: string) => `t_${id}`;
 

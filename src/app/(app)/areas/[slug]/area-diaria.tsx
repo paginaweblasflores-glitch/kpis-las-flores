@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ClipboardPen, Download } from "lucide-react";
+import { CalendarRange, ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
 import { agregar, clavePrecio, claveRed, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
@@ -8,9 +8,8 @@ import { param, type SearchParams } from "@/lib/periodo";
 import { GraficoDiario, type Serie } from "@/components/charts";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
-import { Card, EmpresaChip, PageHeader, btn, cx } from "@/components/ui";
+import { Card, EmpresaChip, PageHeader, btn, btnSm, cx } from "@/components/ui";
 import type { Area, Empresa, Indicador, Movimiento, UnidadIndicador } from "@/lib/types";
-import { SeguimientoProyectos } from "../../registrar/seguimiento-proyectos";
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
@@ -145,9 +144,9 @@ export async function AreaDiaria({
         })}
       </div>
       {area.slug === "sistemas" && (
-        <div className="mt-10">
-          <SeguimientoProyectos />
-        </div>
+        <Link href="/cronograma/sistemas" className={cx(btn.secondary, "no-print mt-6")}>
+          <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt de proyectos
+        </Link>
       )}
       <p className="mt-6 hidden text-[12px] text-muted print:block">
         KPIs Las Flores · {area.nombre} · {rango}
@@ -330,8 +329,11 @@ function DetalleIndicador({
       </div>
 
       {cap.items?.modo === "vencimientos" && (
-        <div className="border-t border-line-2">
+        <div className="border-t border-line-2 p-5">
           <CronogramaVencimientos it={cap.items} movs={hist ?? []} hoy={periodo.hasta} />
+          <Link href="/cronograma/inocuidad" className={cx(btnSm.secondary, "no-print mt-3")}>
+            <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
+          </Link>
         </div>
       )}
       {cap.items?.modo === "precios" && <EvolucionPrecios ind={ind} movs={hist ?? []} periodo={periodo} />}

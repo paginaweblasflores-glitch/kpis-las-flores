@@ -6,7 +6,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 
 function resultado(tipo: string): never {
-  revalidatePath("/areas/sistemas");
+  revalidatePath("/cronograma/sistemas");
   redirect(`/registrar?proyectos_guardado=${encodeURIComponent(tipo)}#proyectos`);
 }
 

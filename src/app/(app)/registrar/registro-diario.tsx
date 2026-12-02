@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
+import { CalendarRange, Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
 import { agregar, finDeMes, itemsDe, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
 import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
@@ -551,7 +552,10 @@ function TarjetaIndicador({
       {/* Estado de los vencimientos o del plan del año */}
       {cap.items?.modo === "vencimientos" && (
         <div className="px-5 pb-5">
-          <CronogramaVencimientos it={cap.items} movs={movs} hoy={hoyMax} compacto />
+          <CronogramaVencimientos it={cap.items} movs={movs} hoy={hoyMax} />
+          <Link href="/cronograma/inocuidad" className={cx(btnSm.secondary, "mt-3")}>
+            <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
+          </Link>
         </div>
       )}
       {cap.items?.modo === "precios" && (

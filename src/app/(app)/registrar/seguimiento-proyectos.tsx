@@ -1,4 +1,5 @@
-import { BarChart3, BriefcaseBusiness, ListChecks, Save, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { BarChart3, BriefcaseBusiness, CalendarRange, ListChecks, Save, Trash2 } from "lucide-react";
 import { Card, CardHeader, Vacio, btn, btnSm, inputCls, labelCls } from "@/components/ui";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
@@ -68,7 +69,12 @@ export async function SeguimientoProyectos({ editable = false, feedback = {} }: 
 
   return (
     <div id="proyectos" className="scroll-mt-6">
-      <h2 className="mb-4 text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
+        <Link href="/cronograma/sistemas" className={btnSm.secondary}>
+          <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
+        </Link>
+      </div>
 
       {feedback.error && (
         <p role="alert" className="mb-5 rounded-xl border border-bad/20 bg-bad-50 px-4 py-3 text-[13.5px] text-bad">
