@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveOpcion, clavePrecio, claveRed, claveTipo, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
+import { claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -21,7 +21,7 @@ export interface EntradaMovimiento {
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
   lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
   /** Registros cualitativos: texto u opción de la lista, con su Sí/No y su cantidad */
-  items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string> }[];
+  items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string>; tabla?: { id: string; kardex: number | null; stock: number | null }[] }[];
   valores?: Valores;
   detalle?: string;
   evidencia?: string[];
@@ -122,21 +122,40 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       const l: ItemLinea[] = [];
       // Fecha y hora las pone el servidor; al editar se conservan las que ya tenía cada fila
       const sellos = new Set<string>();
-      if (it.sello && e.id) {
+      // Productos retirados de la tabla: se conservan en el registro que ya los tenía
+      const productos = new Map((it.tabla ?? []).map((p) => [p.id, p.nombre]));
+      if ((it.sello || it.tabla) && e.id) {
         const { data: antes } = await db().from("movimientos").select("lineas").eq("id", e.id).eq("indicador_id", ind.id).maybeSingle();
-        for (const x of (antes?.lineas ?? []) as ItemLinea[]) if (x.registrado) sellos.add(x.registrado);
+        for (const x of (antes?.lineas ?? []) as ItemLinea[]) {
+          if (x.registrado) sellos.add(x.registrado);
+          for (const t of x.tabla ?? []) if (!productos.has(t.id)) productos.set(t.id, t.nombre);
+        }
       }
       for (const [i, x] of (e.items ?? []).entries()) {
         const nombre = `${it.label} ${i + 1}`;
         const opcion = it.opciones?.find((o) => o.id === x.opcion);
+        const tabla: NonNullable<ItemLinea["tabla"]> = [];
+        for (const t of it.tabla ? (x.tabla ?? []) : []) {
+          if (t.kardex == null && t.stock == null) continue;
+          const producto = productos.get(t.id);
+          if (!producto) return { ok: false, error: `${nombre}: un producto ya no está en la lista. Recarga la página.` };
+          if (tabla.some((y) => y.id === t.id)) return { ok: false, error: `${nombre}: «${producto}» está repetido.` };
+          if (!isNum(t.kardex) || t.kardex < 0) return { ok: false, error: `${nombre}: escribe el Kardex de «${producto}».` };
+          if (!isNum(t.stock) || t.stock < 0) return { ok: false, error: `${nombre}: escribe el stock actual de «${producto}».` };
+          tabla.push({ id: t.id, nombre: producto, kardex: t.kardex, stock: t.stock });
+        }
+        const orden = [...productos.keys()];
+        tabla.sort((a, b) => orden.indexOf(a.id) - orden.indexOf(b.id));
+        const conDif = tabla.filter((t) => difConteo(t.kardex, t.stock) !== 0).length;
         // Una opción retirada de la lista se conserva en los registros que ya la tenían
-        const titulo = (opcion?.nombre ?? x.titulo ?? "").trim().slice(0, it.titulo.largo ? 2000 : 160);
-        if (!titulo && x.ok == null && x.numero == null && !x.tipo && !(it.evidencia && x.evidencia?.length)) continue; // fila vacía
+        const titulo = it.tabla ? (tabla.length ? `${tabla.length} ${tabla.length === 1 ? "producto" : "productos"}, ${conDif || "ninguno"} con diferencia` : "") : (opcion?.nombre ?? x.titulo ?? "").trim().slice(0, it.titulo.largo ? 2000 : 160);
+        const textosLlenos = Object.values(x.textos ?? {}).some((v) => v.trim());
+        if (!titulo && !(it.tabla && textosLlenos) && x.ok == null && x.numero == null && !x.tipo && !(it.evidencia && x.evidencia?.length)) continue; // fila vacía
         if (it.tipos && !it.tipos.some((t) => t.key === x.tipo)) return { ok: false, error: `${nombre}: elige ${it.tipos.map((t) => t.label).join(" o ")}.` };
         const propias = it.evidencia ? (x.evidencia ?? []).map((y) => y.trim()).filter(Boolean) : [];
         if (propias.length > MAX_EVIDENCIAS) return { ok: false, error: `${nombre}: máximo ${MAX_EVIDENCIAS} evidencias.` };
         if (propias.some((y) => !esEvidenciaValida(y, ind.area_id))) return { ok: false, error: `${nombre}: la evidencia debe ser un archivo cargado o un enlace que empiece con https://.` };
-        if (!titulo) return { ok: false, error: `${nombre}: falta ${it.titulo.label.toLowerCase()}.` };
+        if (!titulo) return { ok: false, error: it.tabla ? `${nombre}: llena al menos un producto.` : `${nombre}: falta ${it.titulo.label.toLowerCase()}.` };
         if (it.opciones && !opcion && !/^[a-z0-9]{1,12}$/.test(x.opcion ?? "")) return { ok: false, error: `${nombre}: elige una opción de la lista.` };
         if (it.estado && typeof x.ok !== "boolean") return { ok: false, error: `${nombre}: responde «${it.estado.label}».` };
         if (it.numero?.unidad === "soles") {
@@ -158,6 +177,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           ...(it.numero ? { numero: it.numero.unidad === "soles" ? Math.round(x.numero! * 100) / 100 : x.numero! } : {}),
           ...(it.sello ? { registrado: x.registrado && sellos.has(x.registrado) ? x.registrado : new Date().toISOString() } : {}),
           ...(it.textos ? { textos } : {}),
+          ...(it.tabla ? { tabla } : {}),
           ...(it.evidencia ? { evidencia: propias } : {}),
         });
       }

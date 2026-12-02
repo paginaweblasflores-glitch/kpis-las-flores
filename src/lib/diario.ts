@@ -112,6 +112,9 @@ export function paraEmpresa(ind: Indicador, empresaId: number): Indicador {
   return { ...ind, captura: { ...ind.captura!, items: { ...it, opciones: it.opciones.filter((o) => !o.empresas || o.empresas.includes(empresaId)) } } };
 }
 
+/** Conteo: lo que hay menos lo que dice el Kardex (negativo = falta). */
+export const difConteo = (kardex: number, stock: number) => Math.round((stock - kardex) * 100) / 100;
+
 /** Filas de un registro cualitativo. */
 export const itemsDe = (ind: Indicador, m: Pick<Movimiento, "lineas">): ItemLinea[] =>
   ind.captura?.items ? ((m.lineas ?? []) as unknown as ItemLinea[]) : [];

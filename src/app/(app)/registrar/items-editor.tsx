@@ -6,6 +6,7 @@ import { ListPlus, Plus, Save, X } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { esArchivoEvidencia } from "@/lib/evidencia";
+import { TablaConteo } from "@/components/tabla-conteo";
 import { btn, btnSm, cx, inputCls, inputSmCls, labelCls, textareaCls } from "@/components/ui";
 import { fmtFecha } from "@/lib/format";
 import { descartarEvidencia } from "./actions";
@@ -21,12 +22,24 @@ export interface ItemForm {
   numero: string;
   registrado?: string;
   textos: Record<string, string>;
+  /** Conteo por producto: lo escrito en Kardex y Stock actual */
+  tabla: Record<string, { nombre: string; kardex: string; stock: string }>;
 }
 
-export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", textos: {} });
+export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", textos: {}, tabla: {} });
 
 export const itemsForm = (l: ItemLinea[]): ItemForm[] =>
-  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {} })) : [itemVacio()];
+  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {}, tabla: Object.fromEntries((x.tabla ?? []).map((t) => [t.id, { nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }])) })) : [itemVacio()];
+
+/** Productos del conteo; uno retirado de la lista se conserva en el registro que ya lo tenía. */
+const filasConteo = (it: ItemsCaptura, x: ItemForm) => {
+  const lista = it.tabla ?? [];
+  const retirados = Object.entries(x.tabla).filter(([id]) => !lista.some((p) => p.id === id));
+  return [
+    ...lista.map((p) => ({ ...p, kardex: x.tabla[p.id]?.kardex ?? "", stock: x.tabla[p.id]?.stock ?? "" })),
+    ...retirados.map(([id, t]) => ({ id, ...t })),
+  ];
+};
 
 /** Nombres ya usados de ese tipo, sin repetir. */
 const nombresDe = (l: ItemLinea[], tipo: string) => [...new Map(l.filter((x) => x.tipo === tipo).map((x) => [x.titulo.trim().toLowerCase(), x.titulo.trim()])).values()].sort((a, b) => a.localeCompare(b, "es"));
@@ -111,10 +124,27 @@ export function ItemsEditor({
               </div>
             )}
             {(!it.tipos || x.tipo) && (<>
-            <label htmlFor={`${idBase}-t${k}`} className={labelCls}>
-              {it.titulo.label} <span className="text-bad">*</span>
-            </label>
-            {bloqueado ? (
+            {!it.tabla && (
+              <label htmlFor={`${idBase}-t${k}`} className={labelCls}>
+                {it.titulo.label} <span className="text-bad">*</span>
+              </label>
+            )}
+            {it.tabla ? (
+              <TablaConteo
+                titulo={it.titulo.label}
+                filas={filasConteo(it, x)}
+                onChange={
+                  bloqueado
+                    ? undefined
+                    : (id, campo, v) =>
+                        onChange((l) =>
+                          l.map((y, j) =>
+                            j === k ? { ...y, tabla: { ...y.tabla, [id]: { ...(y.tabla[id] ?? { nombre: it.tabla!.find((p) => p.id === id)?.nombre ?? "", kardex: "", stock: "" }), [campo]: v } } } : y,
+                          ),
+                        )
+                }
+              />
+            ) : bloqueado ? (
               <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14.5px] text-ink">{x.titulo}</p>
             ) : ops ? (
               <Desplegable

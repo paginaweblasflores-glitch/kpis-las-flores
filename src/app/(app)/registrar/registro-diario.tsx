@@ -134,6 +134,16 @@ function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: str
   };
 }
 
+const tablaDe = (x: ItemForm) =>
+  Object.entries(x.tabla)
+    .map(([id, t]) => ({ id, kardex: aNumero(t.kardex), stock: aNumero(t.stock) }))
+    .filter((t) => t.kardex !== null || t.stock !== null);
+const huellaTabla = (x: ItemForm) =>
+  tablaDe(x)
+    .map((t) => `${t.id}:${t.kardex}:${t.stock}`)
+    .sort()
+    .join("|");
+
 /** Forma comparable: ignora espacios y filas vacías para saber si de verdad cambió algo. */
 const huella = (f: Form, cap: Captura) =>
   JSON.stringify({
@@ -145,8 +155,8 @@ const huella = (f: Form, cap: Captura) =>
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
     i: f.items
-      .map((x) => [x.opcion || x.tipo, x.titulo.trim(), x.ok, aNumero(x.numero), x.evidencias.map((y) => y.trim()).filter(Boolean).join("|") || null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|")])
-      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[4] || x[5])
+      .map((x) => [x.opcion || x.tipo, x.titulo.trim(), x.ok, aNumero(x.numero), x.evidencias.map((y) => y.trim()).filter(Boolean).join("|") || null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|"), huellaTabla(x)])
+      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[4] || x[5] || x[6])
       .sort((a, b) => (cap.items?.modo === "precios" ? String(a[0]).localeCompare(String(b[0])) : 0)),
     r: [f.desde, f.hasta],
   });
@@ -222,7 +232,7 @@ function TarjetaIndicador({
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
           : f.lineas.map(aNumero).filter((x): x is number => x !== null),
-        items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos })) : undefined,
+        items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos, tabla: cap.items?.tabla ? tablaDe(x) : undefined })) : undefined,
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
         detalle: f.detalle,
         evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean),

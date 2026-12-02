@@ -65,6 +65,8 @@ export interface ItemsCaptura {
   titulo: { label: string; ayuda?: string; largo?: boolean };
   /** Si existe, el título se elige de esta lista (la edita el área) */
   opciones?: OpcionLista[];
+  /** En vez del título, una tabla de productos con Kardex, Stock actual y la diferencia calculada */
+  tabla?: { id: string; nombre: string }[];
   /** Cada fila es de un tipo (BPM, PHS), con sus propias cuentas */
   tipos?: { key: string; label: string }[];
   /** Cada fila lleva su propia evidencia */
@@ -100,6 +102,8 @@ export interface ItemLinea {
   /** Fecha y hora reales en que se guardó la fila (las pone el servidor) */
   registrado?: string;
   textos?: Record<string, string>;
+  /** Conteo por producto */
+  tabla?: { id: string; nombre: string; kardex: number; stock: number }[];
 }
 
 /** Formulario de captura de un indicador diario (Ventas, Marketing). */

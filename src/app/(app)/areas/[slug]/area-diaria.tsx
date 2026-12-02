@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
 import { agregar, clavePrecio, claveRed, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { TablaConteo } from "@/components/tabla-conteo";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
@@ -409,6 +410,11 @@ function DetalleIndicador({
                                   <span className="ml-2 whitespace-nowrap text-[12px] text-muted">
                                     {cap.items!.numero!.label}: {cap.items!.numero!.unidad === "soles" ? fmtNumero(x.numero, "soles") : x.numero}
                                   </span>
+                                )}
+                                {x.tabla && x.tabla.length > 0 && (
+                                  <div className="my-1.5 max-w-[460px]">
+                                    <TablaConteo titulo={cap.items!.titulo.label} filas={x.tabla.map((t) => ({ id: t.id, nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }))} />
+                                  </div>
                                 )}
                                 {evidenciaDe(ind, m, x, i) && <EvidenciaEnlaces texto={evidenciaDe(ind, m, x, i)} firmadas={firmadas} compacto className="text-[12.5px]" />}
                                 {(cap.items!.textos ?? []).map(
