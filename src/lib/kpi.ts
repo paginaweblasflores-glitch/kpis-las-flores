@@ -309,7 +309,7 @@ export function calcular(ind: Indicador, leer: Lector, anio: number, mes: number
   }
 
   // Extras específicos
-  if (ind.calculo === "rating" && pt) {
+  if (ind.calculo === "rating" && pt && !ind.captura?.escala) {
     const pos = pt.valores.posicion;
     const posPrev = ptPrev?.valores.posicion;
     const total = pt.valores.total;

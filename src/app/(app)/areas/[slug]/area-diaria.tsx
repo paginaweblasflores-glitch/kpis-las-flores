@@ -205,6 +205,10 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
   } else if (ind.calculo === "saldo" && agg) {
     titulo = "Resueltos en el rango";
     lineas.push(`${fmtNumero(agg.resueltos ?? 0)} resueltos de ${fmtNumero(agg.abiertos ?? 0)} nuevos`);
+  } else if (cap.escala && agg) {
+    const n = cap.escala.niveles.reduce((s, x) => s + (agg[x.key] ?? 0), 0);
+    lineas.push(`${fmtNumero(n)} ${n === 1 ? "cliente calificó" : "clientes calificaron"}`);
+    if (n) lineas.push([...cap.escala.niveles].reverse().filter((x) => agg[x.key]).map((x) => `${x.label}: ${fmtNumero(agg[x.key])}`).join(" · "));
   } else if (ind.calculo === "ratio" && agg) {
     const num = ind.campos.find((c) => c.rol === "num")!;
     const den = ind.campos.find((c) => c.rol === "den")!;

@@ -124,6 +124,8 @@ export interface Captura {
   items?: ItemsCaptura;
   /** Valor fijo por mes que el sistema ya sabe (p. ej. 4 inspecciones programadas) */
   fijo?: { key: string; valor: number; /** por cada opción de la lista (2 conteos por almacén) */ porOpcion?: boolean };
+  /** Calificación del 1 al 5: cuántos clientes dieron cada nivel; «key» guarda el promedio */
+  escala?: { key: string; niveles: { key: string; label: string; valor: number }[] };
   /** Más o menos cantidad no es bueno ni malo: sin alertas de tendencia */
   neutro?: boolean;
   /** El valor del mes es la cantidad de registros */

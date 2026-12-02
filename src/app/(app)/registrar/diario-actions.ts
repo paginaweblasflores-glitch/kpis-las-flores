@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
+import { claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -209,6 +209,10 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       }
       if (campo.unidad === "posicion" && v < 1) return { ok: false, error: `${campo.label}: debe ser 1 o más.` };
       valores[campo.key] = v;
+    }
+    if (cap.escala) {
+      const p = promedioEscala(cap.escala, valores);
+      if (p !== null) valores[cap.escala.key] = p;
     }
     // Lo logrado no puede superar al total (realizadas ≤ programadas, conformes ≤ revisados...)
     if (ind.calculo === "ratio" && !ind.permite_exceso) {

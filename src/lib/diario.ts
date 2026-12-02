@@ -133,6 +133,20 @@ export function vencimientosA(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" |
   });
 }
 
+/** Promedio de la escala (1 a 5) según cuántos clientes dieron cada nivel; null si nadie respondió. */
+export function promedioEscala(escala: NonNullable<NonNullable<Indicador["captura"]>["escala"]>, v: Valores) {
+  let n = 0;
+  let puntos = 0;
+  for (const x of escala.niveles) {
+    const c = v[x.key];
+    if (isNum(c)) {
+      n += c;
+      puntos += c * x.valor;
+    }
+  }
+  return n > 0 ? Math.round((puntos / n) * 100) / 100 : null;
+}
+
 type MovAgregable = Pick<Movimiento, "fecha" | "tipo" | "valores" | "creado_en">;
 
 /** Ordena por fecha y hora de registro (el último queda al final). */
@@ -195,6 +209,7 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
     const nums = registros.map((m) => m.valores[c.key]).filter(isNum);
     out[c.key] = nums.length === 0 ? null : c.agrega === "suma" ? nums.reduce((a, b) => a + b, 0) : nums[nums.length - 1];
   }
+  if (cap.escala) out[cap.escala.key] = promedioEscala(cap.escala, out);
   if (cap.presupuesto) {
     const p = orden.filter((m) => m.tipo === "presupuesto" && isNum(m.valores[cap.presupuesto!.key]));
     out[cap.presupuesto.key] = p.length ? p[p.length - 1].valores[cap.presupuesto.key]! : null;
