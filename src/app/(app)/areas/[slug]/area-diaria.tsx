@@ -14,7 +14,7 @@ import type { Area, Empresa, Indicador, ItemLinea, Movimiento, UnidadIndicador }
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
 const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
-const COLORES_REDES: Record<string, string> = { facebook: "#0866ff", instagram: "#a100f2", tiktok: "#000000" };
+const COLORES_REDES: Record<string, string> = { facebook: "#0866ff", instagram: "#f97316", tiktok: "#000000" };
 const colorSerie = (key: string, index: number) => COLORES_REDES[key] ?? SERIES_COLORES[index % SERIES_COLORES.length];
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
@@ -587,7 +587,6 @@ function GraficosPorSerie({
               alto={150}
               leyenda={false}
               grosorLinea={COLORES_REDES[s.key] ? 3.4 : undefined}
-              mostrarTendencia={!COLORES_REDES[s.key]}
             />
           </div>
         );
