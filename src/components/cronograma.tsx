@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
-import { claveOpcion, partesFecha, preciosEn, tiempoEntre, vencimientosA, type EstadoVencimiento } from "@/lib/diario";
-import { MESES_CORTOS, fmtNumero } from "@/lib/format";
+import { claveOpcion, partesFecha, tiempoEntre, vencimientosA, type EstadoVencimiento } from "@/lib/diario";
+import { MESES_CORTOS } from "@/lib/format";
 import { cx } from "./ui";
 import type { ItemsCaptura, Movimiento } from "@/lib/types";
 
@@ -52,35 +52,6 @@ export function PlanAnual({ it, movs, hoy }: { it: ItemsCaptura; movs: Movs; hoy
             <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full", hecha ? "bg-ok text-white" : "border border-field-line bg-white")}>{hecha && <Check className="h-3 w-3" />}</span>
             <span className={cx("min-w-0 flex-1", hecha ? "text-ink" : "text-ink-2")}>{o.nombre}</span>
             <span className={cx("shrink-0 text-[12.5px]", hecha ? "text-ok" : "text-muted")}>{hecha ? fechas.map(fecha).join(", ") : "Pendiente"}</span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Último precio de cada producto y cuánto cambió frente al registro anterior. */
-export function UltimosPrecios({ it, movs, hasta }: { it: ItemsCaptura; movs: Movs; hasta: string }) {
-  const ops = it.opciones ?? [];
-  if (!ops.length) return null;
-  const actual = preciosEn(it, movs, "0000-00-00", hasta);
-  return (
-    <ul className="grid grid-cols-1 gap-x-6 rounded-xl border border-line-2 px-3.5 py-1 sm:grid-cols-2">
-      {actual.map((x) => {
-        // El registro inmediatamente anterior al último
-        const antes = x.fecha ? preciosEn(it, movs, x.fecha, hasta).find((y) => y.id === x.id) : undefined;
-        const dif = antes?.dif ?? null;
-        return (
-          <li key={x.id} className="flex items-baseline gap-2 border-b border-line-2 py-2 text-[13.5px]">
-            <span className="min-w-0 flex-1 text-ink">{x.nombre}</span>
-            {x.precio === null ? (
-              <span className="text-[12.5px] text-muted">Sin precio</span>
-            ) : (
-              <>
-                {dif !== null && dif !== 0 && <span className={cx("text-[12px] font-semibold tabular", dif > 0 ? "text-bad" : "text-ok")}>{`${dif > 0 ? "+" : "−"}${fmtNumero(Math.abs(dif), "soles")}`}</span>}
-                <span className="font-semibold tabular text-ink">{fmtNumero(x.precio, "soles")}</span>
-              </>
-            )}
           </li>
         );
       })}

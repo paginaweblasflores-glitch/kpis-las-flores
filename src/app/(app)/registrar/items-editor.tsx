@@ -41,50 +41,10 @@ export function ItemsEditor({
   const set = (k: number, p: Partial<ItemForm>) => onChange(valor.map((x, j) => (j === k ? { ...x, ...p } : x)));
 
   if (ops && ops.length === 0 && !bloqueado) {
-    if (it.lista === "permanente") return null; // primero se definen los productos (EditarLista)
     return (
       <p className="rounded-xl border border-dashed border-line bg-tint px-4 py-3 text-[13.5px] text-ink-2">
         {it.lista === "fija" ? "Este negocio aún no tiene opciones definidas." : "La lista está vacía. Agrégala con «Editar lista»."}
       </p>
-    );
-  }
-
-  // Precios: todos los productos a la vista; solo se llena el que cambió
-  if (it.modo === "precios" && ops) {
-    const filas = bloqueado ? valor.filter((x) => x.opcion).map((x) => ({ id: x.opcion, nombre: x.titulo })) : ops;
-    return (
-      <div>
-        <p className={labelCls}>Precio actual</p>
-        <ul className="divide-y divide-line-2 rounded-xl border border-line">
-          {filas.map((o) => {
-            const x = valor.find((v) => v.opcion === o.id);
-            return (
-              <li key={o.id} className="flex items-center gap-3 px-3.5 py-2">
-                <label htmlFor={`${idBase}-p-${o.id}`} className="min-w-0 flex-1 text-[14px] font-medium text-ink">
-                  {o.nombre}
-                </label>
-                <span className={cx("flex h-10 w-[140px] overflow-hidden rounded-xl border-[1.5px] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15", bloqueado ? "border-line bg-tint" : "border-field-line bg-field")}>
-                  <span className="grid min-w-[40px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
-                  <input
-                    id={`${idBase}-p-${o.id}`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="any"
-                    className="h-full w-full min-w-0 bg-transparent px-3 text-[15px] font-medium tabular text-ink outline-none"
-                    value={x?.numero ?? ""}
-                    onChange={(e) => {
-                      const resto = valor.filter((v) => v.opcion && v.opcion !== o.id);
-                      onChange(e.target.value.trim() === "" ? resto : [...resto, { ...itemVacio(), opcion: o.id, titulo: o.nombre, numero: e.target.value }]);
-                    }}
-                  />
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        {!bloqueado && <p className="mt-1.5 text-[12.5px] text-muted">Llena solo los que cambiaron.</p>}
-      </div>
     );
   }
 
@@ -205,10 +165,12 @@ export function ItemsEditor({
 /** El área edita su propia lista (manuales, plan de capacitaciones, certificados y cada cuánto vencen). */
 export function EditarLista({ indicadorId, it }: { indicadorId: number; it: ItemsCaptura }) {
   const conMeses = it.modo === "vencimientos";
-  // Primera vez (productos): se definen una sola vez y quedan permanentes
+  // Primera vez (productos): se definen juntos
   const primera = it.lista === "permanente" && (it.opciones?.length ?? 0) === 0;
   const inicial = () => (it.opciones ?? []).map((o) => ({ id: o.id as string | undefined, nombre: o.nombre, meses: String(o.meses ?? "") }));
   const [abierto, setAbierto] = useState(false);
+  // Lo que había en la lista al abrirla
+  const [vistas, setVistas] = useState(() => inicial().map((x) => x.id!));
   const [filas, setFilas] = useState(() => (primera ? Array.from({ length: 10 }, () => ({ id: undefined as string | undefined, nombre: "", meses: "" })) : inicial()));
   const [error, setError] = useState<string | null>(null);
   const [pendiente, start] = useTransition();
@@ -220,6 +182,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
         type="button"
         onClick={() => {
           const f = inicial();
+          setVistas(f.map((x) => x.id!));
           setFilas(f.length ? f : [{ id: undefined, nombre: "", meses: "" }]);
           setError(null);
           setAbierto(true);
@@ -259,9 +222,9 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
                 meses
               </label>
             )}
-            {!(it.lista === "permanente" && x.id) && <button type="button" onClick={() => setFilas((l) => l.filter((_, j) => j !== k))} aria-label={`Quitar ${x.nombre || k + 1}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad">
+            <button type="button" onClick={() => setFilas((l) => l.filter((_, j) => j !== k))} aria-label={`Quitar ${x.nombre || k + 1}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad">
               <X className="h-4 w-4" />
-            </button>}
+            </button>
           </div>
         ))}
       </div>
@@ -284,9 +247,10 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
               setError("Escribe al menos uno.");
               return;
             }
-            if (primera && !confirm(`Se guardarán ${n} productos. Después no se podrán quitar. ¿Continuar?`)) return;
+            const quitados = it.lista === "permanente" ? (it.opciones ?? []).filter((o) => vistas.includes(o.id) && !filas.some((x) => x.id === o.id && x.nombre.trim())).map((o) => o.nombre) : [];
+            if (quitados.length && !confirm(`Se eliminará: ${quitados.join(", ")}. ¿Continuar?`)) return;
             start(async () => {
-              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null })));
+              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null })), vistas);
               if (!r.ok) {
                 setError(r.error ?? "No se pudo guardar la lista.");
                 return;

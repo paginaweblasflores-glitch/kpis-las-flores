@@ -65,7 +65,7 @@ export interface ItemsCaptura {
   titulo: { label: string; ayuda?: string; largo?: boolean };
   /** Si existe, el título se elige de esta lista (la edita el área) */
   opciones?: OpcionLista[];
-  /** fija: la define Sistemas, el área no la edita; permanente: el área la define y luego no puede quitar opciones */
+  /** fija: la define Sistemas, el área no la edita; permanente: el área la define una vez (productos) y edita cada uno en su fila */
   lista?: "fija" | "permanente";
   /** plan: avance del año sobre la lista; vencimientos: cuántos están vigentes; precios: último precio de cada producto */
   modo?: "plan" | "vencimientos" | "precios";

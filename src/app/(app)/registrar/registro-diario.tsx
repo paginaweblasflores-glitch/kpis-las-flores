@@ -10,9 +10,10 @@ import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { iniciarCarga } from "@/components/barra-carga";
-import { CronogramaVencimientos, PlanAnual, UltimosPrecios } from "@/components/cronograma";
-import { eliminarMovimiento, guardarMovimiento } from "./diario-actions";
-import { EditarLista, ItemsEditor, itemsForm, type ItemForm } from "./items-editor";
+import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
+import { eliminarMovimiento, guardarMovimiento, guardarPrecio } from "./diario-actions";
+import { EditarLista, ItemsEditor, itemVacio, itemsForm, type ItemForm } from "./items-editor";
+import { PreciosEditor } from "./precios-editor";
 import type { Captura, Indicador, LineaDetalle, Movimiento, UnidadCampo } from "@/lib/types";
 
 const aNumero = (s: string): number | null => {
@@ -63,7 +64,8 @@ export function RegistroDiario(props: {
         return (
           <TarjetaIndicador
             // Al guardar por primera vez el día, la tarjeta se vuelve a armar ya bloqueada
-            key={`${ind.id}-${delDia?.id ?? "nuevo"}`}
+            // (los precios no se bloquean: cada producto se guarda por separado)
+            key={ind.captura?.items?.modo === "precios" ? `${ind.id}` : `${ind.id}-${delDia?.id ?? "nuevo"}`}
             ind={ind}
             empresaId={props.empresaId}
             areaId={props.areaId}
@@ -175,7 +177,8 @@ function TarjetaIndicador({
   const [verTodos, setVerTodos] = useState(false);
   const [pendiente, start] = useTransition();
 
-  const bloqueado = Boolean(existente) && !editando;
+  const precios = cap.items?.modo === "precios";
+  const bloqueado = Boolean(existente) && !editando && !precios;
   const semanal = cap.frecuencia === "semanal";
   const porRango = cap.frecuencia === "rango";
   // Fecha máxima para el periodo: hoy (en Perú)
@@ -230,6 +233,27 @@ function TarjetaIndicador({
     });
   };
 
+  const numeroDe = (l: ItemForm[], id: string) => l.find((x) => x.opcion === id)?.numero ?? "";
+  const ponerPrecio = (id: string, titulo: string, texto: string) => {
+    setMsg(null);
+    setF((x) => {
+      const resto = x.items.filter((i) => i.opcion && i.opcion !== id);
+      return { ...x, items: texto.trim() === "" ? resto : [...resto, { ...itemVacio(), opcion: id, titulo, numero: texto }] };
+    });
+  };
+  const guardarProducto = async (id: string) => {
+    const r = await guardarPrecio({ indicadorId: ind.id, empresaId, fecha, opcion: id, precio: aNumero(numeroDe(f.items, id)), evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean) });
+    if (!r.ok) return r.error;
+    onGuardado(r.movimiento);
+    const s = formDe(ind, areaId, r.movimiento, fecha);
+    // Lo que se está escribiendo en otros productos se conserva
+    setF((x) => {
+      const pend = x.items.filter((i) => i.opcion && i.opcion !== id && i.numero !== numeroDe(inicial.items, i.opcion));
+      return { ...s, items: [...s.items.filter((i) => !pend.some((q) => q.opcion === i.opcion)), ...pend] };
+    });
+    return null;
+  };
+
   const borrar = (m: Movimiento) => {
     if (!confirm(`¿Borrar el registro del ${fechaCorta(m.fecha)}?`)) return;
     start(async () => {
@@ -239,6 +263,7 @@ function TarjetaIndicador({
         return;
       }
       onBorrado(m.id);
+      if (precios && m.id === existente?.id) setF(formDe(ind, areaId, null, fecha)); // la tarjeta no se vuelve a armar
     });
   };
 
@@ -273,7 +298,7 @@ function TarjetaIndicador({
           if (!bloqueado && cambio) guardar();
         }}
       >
-        {existente && (
+        {existente && !precios && (
           <p className={cx("flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] font-medium", editando ? "bg-gold-50 text-ink" : "bg-ok-50 text-ok")}>
             {editando ? <Pencil className="h-4 w-4 text-ink-2" /> : <Check className="h-4 w-4" />}
             {porRango
@@ -446,7 +471,21 @@ function TarjetaIndicador({
             </div>
           )}
 
-          {cap.items && <ItemsEditor idBase={`${ind.id}-it`} it={cap.items} valor={f.items} onChange={(items) => cambiar({ items })} bloqueado={bloqueado} />}
+          {cap.items && precios && (
+            <PreciosEditor
+              indicadorId={ind.id}
+              idBase={`${ind.id}-it`}
+              it={cap.items}
+              movs={movs}
+              fecha={fecha}
+              valorDe={(id) => numeroDe(f.items, id)}
+              guardadoDe={(id) => numeroDe(inicial.items, id)}
+              onChange={ponerPrecio}
+              onGuardar={guardarProducto}
+              alBorrar={(id) => ponerPrecio(id, inicial.items.find((x) => x.opcion === id)?.titulo ?? "", numeroDe(inicial.items, id))}
+            />
+          )}
+          {cap.items && !precios && <ItemsEditor idBase={`${ind.id}-it`} it={cap.items} valor={f.items} onChange={(items) => cambiar({ items })} bloqueado={bloqueado} />}
 
           {cap.texto && (
             <div>
@@ -528,7 +567,7 @@ function TarjetaIndicador({
             </button>
           ) : (
             <>
-              {existente && (
+              {existente && !precios && (
                 <button
                   type="button"
                   className={btn.ghost}
@@ -542,7 +581,7 @@ function TarjetaIndicador({
                 </button>
               )}
               <button type="submit" className={btn.primary} disabled={pendiente || subiendo || !cambio}>
-                <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : existente ? "Guardar cambios" : "Guardar"}
+                <Save className="h-4 w-4" /> {pendiente ? "Guardando…" : precios ? "Guardar todo" : existente ? "Guardar cambios" : "Guardar"}
               </button>
             </>
           )}
@@ -556,11 +595,6 @@ function TarjetaIndicador({
           <Link href="/cronograma/inocuidad" className={cx(btnSm.secondary, "mt-3")}>
             <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
           </Link>
-        </div>
-      )}
-      {cap.items?.modo === "precios" && (
-        <div className="px-5 pb-5">
-          <UltimosPrecios it={cap.items} movs={movs} hasta={hoyMax} />
         </div>
       )}
       {cap.items?.modo === "plan" && (

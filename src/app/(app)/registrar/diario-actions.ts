@@ -6,7 +6,7 @@ import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
 import { claveOpcion, clavePrecio, claveRed, esDiaria, hoyLima, paraEmpresa, semanaDe, totalLinea } from "@/lib/diario";
-import { MAX_EVIDENCIAS, esEvidenciaValida } from "@/lib/evidencia";
+import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
 export interface EntradaMovimiento {
@@ -155,7 +155,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         });
       }
       if (l.length === 0) return { ok: false, error: `Registra al menos: ${it.label.toLowerCase()}.` };
-      if (l.length > 30) return { ok: false, error: "Máximo 30 filas por registro." };
+      if (l.length > (it.modo === "precios" ? 100 : 30)) return { ok: false, error: "Demasiadas filas en un registro." };
       lineas = l;
       valores[it.cuenta] = l.length;
       if (it.estado) valores[it.estado.key] = l.filter((x) => x.ok).length;
@@ -295,6 +295,35 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
   return { ok: true, movimiento: guardado, mensaje: id ? "Cambios guardados" : "Guardado" };
 }
 
+/** Guarda el precio de un solo producto; se suma a los que ya se anotaron ese día. */
+export async function guardarPrecio(e: { indicadorId: number; empresaId: number; fecha: string; opcion: string; precio: number | null; evidencia: string[] }): Promise<RespuestaMovimiento> {
+  const c = await contexto(e.indicadorId, e.empresaId);
+  if ("error" in c) return { ok: false, error: c.error! };
+  if (c.cap.items?.modo !== "precios" || !c.cap.items.opciones?.some((o) => o.id === e.opcion)) return { ok: false, error: "Ese producto ya no está en la lista." };
+  const { data: dia, error } = await db()
+    .from("movimientos")
+    .select("id, lineas, evidencia")
+    .eq("empresa_id", e.empresaId)
+    .eq("indicador_id", e.indicadorId)
+    .eq("tipo", "registro")
+    .eq("fecha", e.fecha)
+    .order("creado_en", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return { ok: false, error: "No se pudo guardar. Inténtalo nuevamente." };
+  const otros = ((dia?.lineas ?? []) as ItemLinea[]).filter((x) => x.opcion !== e.opcion);
+  const r = await guardarMovimiento({
+    id: dia?.id,
+    indicadorId: e.indicadorId,
+    empresaId: e.empresaId,
+    fecha: e.fecha,
+    tipo: "registro",
+    items: [...otros.map((x) => ({ opcion: x.opcion, titulo: x.titulo, numero: x.numero })), { opcion: e.opcion, numero: e.precio }],
+    evidencia: [...new Set([...partirEvidencias(dia?.evidencia ?? null), ...e.evidencia])],
+  });
+  return r.ok ? { ...r, mensaje: "Guardado" } : r;
+}
+
 export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; error?: string }> {
   const u = await requerirUsuario();
   const s = db();
@@ -316,8 +345,11 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
   return { ok: true };
 }
 
-/** El área edita su lista (manuales, plan de capacitaciones, certificados). Vale para los tres negocios. */
-export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null }[]): Promise<{ ok: boolean; error?: string }> {
+/**
+ * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Vale para los tres negocios.
+ * «vistas» son las opciones que tenía en pantalla: lo que otra persona agregó después se conserva.
+ */
+export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
   const u = await requerirUsuario();
   const s = db();
   // Se lee de la base (no del catálogo en caché) para no pisar un cambio reciente
@@ -327,13 +359,10 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
   if (!puedeRegistrar(u, ind.area_id)) return { ok: false, error: "Solo puedes editar la lista de tu área." };
 
   if (cap.items.lista === "fija") return { ok: false, error: "Esta lista la define Sistemas." };
-  // Permanente: se puede corregir el nombre o agregar, pero no quitar (se perdería su historial)
-  if (cap.items.lista === "permanente" && cap.items.opciones.some((o) => !opciones.some((n) => n.id === o.id && n.nombre?.trim()))) {
-    return { ok: false, error: "Los productos ya definidos no se pueden quitar." };
-  }
   const conMeses = cap.items.modo === "vencimientos";
+  const agregadas = cap.items.opciones.filter((o) => !vistas.includes(o.id) && !opciones.some((n) => n.id === o.id));
   const nuevas: OpcionLista[] = [];
-  for (const o of opciones) {
+  for (const o of [...opciones, ...agregadas]) {
     const nombre = (o.nombre ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
     if (!nombre) continue;
     if (nuevas.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase())) return { ok: false, error: `«${nombre}» está repetido.` };
@@ -346,8 +375,17 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
 
   const { error } = await s.from("indicadores").update({ captura: { ...cap, items: { ...cap.items, opciones: nuevas } } }).eq("id", ind.id);
   if (error) return { ok: false, error: "No se pudo guardar la lista." };
-  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: `lista de ${ind.nombre} (${nuevas.length})`, usuario: u.usuario } });
+  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: `lista de ${ind.nombre} (${nuevas.length})`, antes: cap.items.opciones.map((o) => o.nombre).join(", "), usuario: u.usuario } });
   updateTag("catalogo-kpis");
   updateTag("datos-kpis");
   return { ok: true };
+}
+
+/** Cambia el nombre de una opción de la lista o la elimina (nombre = null), sin tocar las demás. */
+export async function editarOpcion(indicadorId: number, id: string, nombre: string | null): Promise<{ ok: boolean; error?: string }> {
+  const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
+  const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];
+  if (!ops.some((o) => o.id === id)) return nombre === null ? { ok: true } : { ok: false, error: "Ese producto ya no está en la lista." };
+  const lista = nombre === null ? ops.filter((o) => o.id !== id) : ops.map((o) => (o.id === id ? { ...o, nombre } : o));
+  return guardarOpciones(indicadorId, lista, ops.map((o) => o.id));
 }
