@@ -385,7 +385,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
     <div className="rounded-xl border border-line bg-tint p-3.5">
       <p className="mb-2 text-[13.5px] font-semibold text-ink">{primera ? "Define tus productos principales" : `Lista de ${it.titulo.label.toLowerCase()}`}</p>
       {primera && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">Solo la primera vez.</p>}
-      {conPrecio && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">El precio se anota por kilo; aceite, leche y bebidas por litro; cuy y huevos por unidad.</p>}
+      {conPrecio && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">El precio se anota por kilo; aceite, leche y bebidas por litro; huevos por unidad.</p>}
       <div className="space-y-2">
         {filas.map((x, k) => (
           <div key={k} className="flex items-center gap-2">
