@@ -200,7 +200,10 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
     }
   }
   if (cap.fijo) {
-    const a = partesFecha(rango?.desde ?? orden[0].fecha);
+    // Lo programado cuenta desde el mes del primer registro: antes no se hacía el seguimiento
+    // (en la vista anual, 4 inspecciones × 12 meses daría un % falso si se empezó en octubre)
+    const primero = registros[0]?.fecha ?? orden[0].fecha;
+    const a = partesFecha(rango?.desde && rango.desde > primero ? rango.desde : primero);
     const b = partesFecha(rango?.hasta ?? orden[0].fecha);
     out[cap.fijo.key] = cap.fijo.valor * (cap.fijo.porOpcion ? (cap.items?.opciones?.length ?? 1) : 1) * Math.max(1, b.anio * 12 + b.mes - (a.anio * 12 + a.mes) + 1);
   }

@@ -47,6 +47,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         sp={sp}
         puedeRegistrar={puedeRegistrar(u, area.id)}
         anual={veTodo(u)}
+        gerencia={u.rol === "gerencia"}
         arriba={area.slug === "sistemas" ? <ResumenProyectos empresaId={emps.length === 1 ? emps[0].id : undefined} hoy={hoyLima()} /> : undefined}
       />
     );

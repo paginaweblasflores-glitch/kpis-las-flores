@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardPen, Gauge, LayoutGrid } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
@@ -25,6 +26,8 @@ const DESTACADOS = ["ventas_generadas", "satisfaccion_postventa", "costo_persona
 export default async function PanelPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const u = await requerirUsuario();
+  // Gerencia no usa el panel: entra directo a los indicadores de las áreas
+  if (u.rol === "gerencia") redirect("/areas/ventas");
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
   // Ventas y Marketing registran a diario: por defecto ven el mes en curso (el resto, el mes cerrado)
   const areaDiaria = !veTodo(u) && esDiaria(cat.areas.find((a) => a.id === u.area_id));
@@ -43,7 +46,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   // «Ver detalle» abre el área con las mismas fechas del periodo elegido
   const rangoVista = vistaSel ? rangoDeParte(vistaSel.anio, vistaSel.vista, vistaSel.n, hoy) : null;
   const qsDetalle = (anioP: number, mesP: number) => (rangoVista ? `desde=${rangoVista.desde}&hasta=${rangoVista.hasta}` : `anio=${anioP}&mes=${mesP}`);
-  const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
+  const dsPropio = await obtenerDataset(true);
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";
   const qs = `anio=${anio}&mes=${mes}`;

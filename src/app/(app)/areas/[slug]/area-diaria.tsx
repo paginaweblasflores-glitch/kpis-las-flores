@@ -13,8 +13,10 @@ import { Card, EmpresaChip, PageHeader, btn, btnSm, cx } from "@/components/ui";
 import type { Area, Empresa, Indicador, ItemLinea, Movimiento, UnidadIndicador } from "@/lib/types";
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
-const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
-const COLORES_REDES: Record<string, string> = { facebook: "#0866ff", instagram: "#f97316", tiktok: "#000000" };
+/** Paleta profesional: cada indicador del área con su color (cian, naranja, verde, violeta, guinda, azul acero) */
+const SERIES_COLORES = ["#0e7490", "#ea580c", "#2e5e4e", "#7c3aed", "#be123c", "#1d4ed8"];
+/** Colores de marca de cada red social */
+const COLORES_REDES: Record<string, string> = { facebook: "#1877f2", instagram: "#ec4899", tiktok: "#111111" };
 const colorSerie = (key: string, index: number) => COLORES_REDES[key] ?? SERIES_COLORES[index % SERIES_COLORES.length];
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
@@ -37,6 +39,7 @@ export async function AreaDiaria({
   puedeRegistrar,
   arriba,
   anual = false,
+  gerencia = false,
 }: {
   area: Area;
   empresas: Empresa[];
@@ -48,6 +51,8 @@ export async function AreaDiaria({
   arriba?: React.ReactNode;
   /** Gerencia y Administración: por defecto todo el año */
   anual?: boolean;
+  /** Gerencia: solo Trimestre, Semestre y Año */
+  gerencia?: boolean;
 }) {
   const hoy = hoyLima();
   let desde = fechaValida(param(sp, "desde")) ?? (anual ? `${hoy.slice(0, 4)}-01-01` : `${hoy.slice(0, 8)}01`);
@@ -129,12 +134,12 @@ export async function AreaDiaria({
       </PageHeader>
 
       <div className="no-print mb-6">
-        <RangoFechas desde={desde} hasta={hasta} hoy={hoy} />
+        <RangoFechas desde={desde} hasta={hasta} hoy={hoy} vistas={gerencia ? ["trimestre", "semestre", "anio"] : undefined} />
       </div>
 
       <div className="space-y-6">
         {arriba}
-        {inds.map((base) => {
+        {inds.map((base, indice) => {
           const ind = global ? base : paraEmpresa(base, empresas[0].id);
           const delInd = movs.filter((m) => m.indicador_id === ind.id);
           const hist = usaHistorial(ind) ? historial.filter((m) => m.indicador_id === ind.id) : null;
@@ -147,7 +152,7 @@ export async function AreaDiaria({
               {global ? (
                 <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
               ) : (
-                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} />
+                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} color={SERIES_COLORES[indice % SERIES_COLORES.length]} />
               )}
             </Card>
           );
@@ -264,8 +269,8 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
 
 const MES_GRAF = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
 
-/** Serie por fecha para el gráfico; en rangos largos (más de 2 meses), una barra por mes. */
-function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null, porMes = false) {
+/** Serie por fecha para el gráfico; si los registros abarcan más de 2 meses, una barra por mes. */
+function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null, porMes = false, color = SERIES_COLORES[0]) {
   const cap = ind.captura!;
   // Totales (CRM, seguidores): la línea arranca en el último registro anterior al rango
   const regs = [...(previo ? [previo] : []), ...registrosDe(movs)];
@@ -280,8 +285,8 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
   const series: Serie[] = redes.length
     ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorSerie(r.key, i) }))
     : multi
-      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i) }))
-      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color: "#2e5e4e" }];
+      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i + SERIES_COLORES.indexOf(color)) }))
+      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color }];
   const datos = fechas.map((f) => {
     const delDia = regs.filter((m) => grupo(m.fecha) === f);
     const fila: Record<string, string | number | null> = { label: porMes ? `${MES_GRAF[Number(f.slice(5, 7)) - 1]} ${f.slice(2, 4)}` : fechaCorta(f) };
@@ -311,6 +316,7 @@ function DetalleIndicador({
   periodo,
   previo,
   firmadas,
+  color,
 }: {
   ind: Indicador;
   movs: Movimiento[];
@@ -318,10 +324,14 @@ function DetalleIndicador({
   periodo: Periodo;
   previo: Movimiento | null;
   firmadas: Map<string, string>;
+  color: string;
 }) {
   const cap = ind.captura!;
   const r = resumenRango(ind, movs, previo, hist, periodo);
-  const g = seriePorDia(ind, movs, previo, Date.parse(periodo.hasta) - Date.parse(periodo.desde) > 62 * 864e5);
+  // Una barra por mes solo si los registros abarcan más de 2 meses; si no, por día (se ve el detalle)
+  const fechasRegs = registrosDe(movs).map((m) => Date.parse(m.fecha));
+  const porMes = fechasRegs.length > 1 && Math.max(...fechasRegs) - Math.min(...fechasRegs) > 62 * 864e5;
+  const g = seriePorDia(ind, movs, previo, porMes, color);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
   const conGrafico = cap.grafico !== false;

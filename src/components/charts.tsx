@@ -219,7 +219,7 @@ export function GraficoDiario({
             domain={unidad === "rating" ? [0, 5] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
           <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
-          {leyenda && (multi || pts.length >= 2) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
+          {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
           {series.map((s) =>
             tipo === "barra" ? (
               <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />
@@ -227,7 +227,8 @@ export function GraficoDiario({
               <Line key={s.key} type="linear" dataKey={s.key} name={s.nombre} stroke={s.color} strokeWidth={grosorLinea} dot={{ r: 3, strokeWidth: 0, fill: s.color }} activeDot={{ r: 5 }} connectNulls />
             ),
           )}
-          {mostrarTendencia && pts.length >= 2 && !multi && (
+          {/* Con 2 puntos la tendencia es la misma línea: se muestra desde 3 */}
+          {mostrarTendencia && pts.length >= 3 && !multi && (
             <Line type="linear" dataKey="__t" name="Tendencia" stroke="#e2a81e" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
           )}
         </ComposedChart>

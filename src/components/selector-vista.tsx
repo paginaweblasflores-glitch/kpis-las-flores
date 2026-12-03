@@ -7,7 +7,7 @@ import { iniciarCarga } from "./barra-carga";
 import { cx } from "./ui";
 
 /**
- * Periodo en dos clics: Mes, Bimestre, Trimestre o Año, y debajo la parte del año.
+ * Periodo en dos clics: Mes, Bimestre, Trimestre, Semestre o Año, y debajo la parte del año.
  * modo «rango»: escribe ?desde=&hasta= (Indicadores); modo «periodo»: ?vista=&n=&anio= (Panel, Reportes).
  * vista null = rango a mano que no coincide con ninguna parte.
  */
@@ -18,6 +18,7 @@ export function SelectorVista({
   hoy,
   modo,
   anioMinimo = 2025,
+  vistas,
 }: {
   anio: number;
   vista: Vista | null;
@@ -25,6 +26,8 @@ export function SelectorVista({
   hoy: string;
   modo: "rango" | "periodo";
   anioMinimo?: number;
+  /** Vistas que se ofrecen (Gerencia: Trimestre, Semestre y Año) */
+  vistas?: Vista[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -72,7 +75,7 @@ export function SelectorVista({
           </button>
         </div>
         <div className="inline-flex items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Ver por">
-          {VISTAS.map((x) => {
+          {VISTAS.filter((x) => !vistas || vistas.includes(x.vista)).map((x) => {
             const activo = vista === x.vista;
             return (
               <button

@@ -26,13 +26,14 @@ export function aniosDisponibles() {
 
 /* -------------------- Vista por mes, bimestre, trimestre o año -------------------- */
 
-export type Vista = "mes" | "bimestre" | "trimestre" | "anio";
+export type Vista = "mes" | "bimestre" | "trimestre" | "semestre" | "anio";
 
 /** Cuántos meses abarca cada vista y en cuántas partes se divide el año. */
 export const VISTAS: { vista: Vista; label: string; meses: number }[] = [
   { vista: "mes", label: "Mes", meses: 1 },
   { vista: "bimestre", label: "Bimestre", meses: 2 },
   { vista: "trimestre", label: "Trimestre", meses: 3 },
+  { vista: "semestre", label: "Semestre", meses: 6 },
   { vista: "anio", label: "Año", meses: 12 },
 ];
 
@@ -62,7 +63,7 @@ export function nombreParte(vista: Vista, n: number, largo = false) {
 export function etiquetaVista(anio: number, vista: Vista, n: number) {
   if (vista === "anio") return `Año ${anio}`;
   if (vista === "mes") return `${MES_LARGO[n - 1]} ${anio}`;
-  return `${vista === "bimestre" ? "Bimestre" : "Trimestre"} ${n} · ${anio} (${nombreParte(vista, n)})`;
+  return `${vista === "bimestre" ? "Bimestre" : vista === "trimestre" ? "Trimestre" : "Semestre"} ${n} · ${anio} (${nombreParte(vista, n)})`;
 }
 
 const dosDigitos = (x: number) => String(x).padStart(2, "0");
@@ -77,11 +78,11 @@ export function rangoDeParte(anio: number, vista: Vista, n: number, hoy: string)
 }
 
 /** Si un rango de fechas coincide con una parte exacta (o con la parte en curso hasta hoy), la devuelve */
-export function parteDeRango(desde: string, hasta: string, hoy: string, preferida?: string | null): { anio: number; vista: Vista; n: number } | null {
+export function parteDeRango(desde: string, hasta: string, hoy: string, preferida?: string | null, permitidas?: Vista[]): { anio: number; vista: Vista; n: number } | null {
   const anio = Number(desde.slice(0, 4));
   if (hasta.slice(0, 4) !== desde.slice(0, 4)) return null;
   // A inicios de año varias vistas dan las mismas fechas: primero la que se eligió
-  const orden = [...VISTAS].reverse().sort((a, b) => Number(b.vista === preferida) - Number(a.vista === preferida));
+  const orden = VISTAS.filter((x) => !permitidas || permitidas.includes(x.vista)).reverse().sort((a, b) => Number(b.vista === preferida) - Number(a.vista === preferida));
   for (const { vista } of orden) {
     for (let n = 1; n <= partesDe(vista); n++) {
       const r = rangoDeParte(anio, vista, n, hoy);
@@ -94,7 +95,7 @@ export function parteDeRango(desde: string, hasta: string, hoy: string, preferid
 /** Lee ?vista=&n=&anio= (por defecto: el año en curso, o el mes si porDefecto = "mes") */
 export function leerVista(sp: Record<string, string | string[] | undefined>, hoy: string, porDefecto: Vista = "anio") {
   const v = param(sp, "vista");
-  const vista: Vista = v === "mes" || v === "bimestre" || v === "trimestre" || v === "anio" ? v : porDefecto;
+  const vista: Vista = VISTAS.some((x) => x.vista === v) ? (v as Vista) : porDefecto;
   const anioHoy = Number(hoy.slice(0, 4));
   const mesHoy = Number(hoy.slice(5, 7));
   const a = Number(param(sp, "anio"));

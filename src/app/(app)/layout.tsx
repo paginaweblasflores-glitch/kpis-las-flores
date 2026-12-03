@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         empresas={cat.empresas}
         empresaSel={empresaSel}
         areas={areasVisibles(u, cat.areas)}
-        permisos={{ registrar: puedeRegistrar(u), comparativo: veTodo(u), validacion: veValidacion(u) && cat.areas.some((a) => !esDiaria(a)) }}
+        permisos={{ registrar: puedeRegistrar(u), comparativo: veTodo(u), validacion: veValidacion(u) && cat.areas.some((a) => !esDiaria(a)), gerencia: u.rol === "gerencia" }}
       />
       <main className="min-w-0 flex-1 px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
     </div>
