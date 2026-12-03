@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, ImageIcon, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, X } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
-import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
+import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, aceptaExcel, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, guardarRegistro, subirEvidencia } from "./actions";
@@ -328,6 +328,7 @@ export function RegistroForm(props: {
                       className="sm:col-span-2"
                       onArchivos={(l) => void cargarEvidencias(ind.id, l)}
                       disabled={bloqueado || pendiente || subiendo[ind.id] || bloques[ind.id].evidencias.length >= MAX_EVIDENCIAS}
+                      conExcel={aceptaExcel(props.areaId)}
                     >
                       <p className={labelCls}>
                         Evidencia <span className="text-bad">*</span>
@@ -388,7 +389,7 @@ export function RegistroForm(props: {
                             <Upload className="h-4 w-4" /> {subiendo[ind.id] ? "Subiendo…" : "Subir archivo"}
                             <input
                               type="file"
-                              accept={ACCEPT_EVIDENCIA}
+                              accept={aceptaExcel(props.areaId) ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
                               multiple
                               className="sr-only"
                               disabled={pendiente || subiendo[ind.id]}

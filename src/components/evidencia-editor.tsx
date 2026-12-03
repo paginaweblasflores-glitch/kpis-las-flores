@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, FileText, ImageIcon, Link2, Plus, Upload, X } from "lucide-react";
-import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
+import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, aceptaExcel, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, subirEvidencia } from "@/app/(app)/registrar/actions";
 import { useVisorEvidencias } from "./visor-imagenes";
@@ -32,6 +32,7 @@ export function EvidenciaEditor({
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const visor = useVisorEvidencias();
+  const conExcel = Boolean(archivo) || aceptaExcel(areaId);
 
   const cargar = async (archivos: File[]) => {
     if (!archivos.length) return;
@@ -66,7 +67,7 @@ export function EvidenciaEditor({
   };
 
   return (
-    <ZonaCarga onArchivos={(l) => void cargar(l)} disabled={disabled || subiendo || valor.length >= MAX_EVIDENCIAS} conExcel={Boolean(archivo)}>
+    <ZonaCarga onArchivos={(l) => void cargar(l)} disabled={disabled || subiendo || valor.length >= MAX_EVIDENCIAS} conExcel={conExcel}>
       <p className={labelCls}>
         {archivo ?? "Evidencia"} {obligatoria ? <span className="text-bad">*</span> : <span className="font-normal text-muted">(opcional)</span>}
       </p>
@@ -131,11 +132,11 @@ export function EvidenciaEditor({
       {!disabled && valor.length < MAX_EVIDENCIAS && (
         <div className="flex flex-wrap gap-2">
           <label className={cx(btnSm.secondary, "cursor-pointer", subiendo && "pointer-events-none opacity-55")}>
-            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : archivo ? "Subir Excel, PDF o imagen" : "Subir foto o PDF"}
+            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : archivo ? "Subir Excel, PDF o imagen" : conExcel ? "Subir foto, PDF o Excel" : "Subir foto o PDF"}
             <input
               id={id}
               type="file"
-              accept={archivo ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
+              accept={conExcel ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
               multiple
               className="sr-only"
               disabled={subiendo}
