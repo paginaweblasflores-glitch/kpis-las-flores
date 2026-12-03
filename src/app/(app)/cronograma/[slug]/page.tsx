@@ -60,7 +60,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
     <div className="mx-auto max-w-[1400px]">
       <PageHeader
         title={`Cronograma · ${area.nombre}`}
-        subtitle={<span className="font-semibold text-ink">{slug === "sistemas" ? "Proyectos" : (elegida?.nombre ?? "Toda la corporación")}</span>}
+        subtitle={<span className="font-semibold text-ink">{slug === "sistemas" ? `Proyectos${elegida ? ` · ${elegida.nombre}` : ""}` : (elegida?.nombre ?? "Toda la corporación")}</span>}
       >
         {slug !== "sistemas" && (
           <div className="no-print inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Año">
@@ -84,7 +84,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
       </PageHeader>
 
       {slug === "sistemas" ? (
-        <Proyectos hoy={hoy} />
+        <Proyectos hoy={hoy} empresaId={elegida?.id} />
       ) : (
         <Vencimientos anio={anio} hoy={hoy} empresas={empresas} ind={cat.indicadores.find((i) => i.area_id === area.id && i.captura?.items?.modo === "vencimientos")} />
       )}
@@ -192,6 +192,8 @@ interface Proyecto {
   fecha_fin: string;
   /** Sistema publicado (columna de database/18) */
   enlace?: string | null;
+  /** Negocio (columna de database/19); sin negocio es de toda la corporación */
+  empresa_id?: number | null;
 }
 
 interface Etapa {
@@ -208,15 +210,16 @@ const diaMes = (f: string) => fecha(f).replace(/ [0-9]{4}$/, "");
 const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 864e5) + 1;
 
 /** Cada proyecto se despliega con su propio diagrama, del largo que dure. */
-async function Proyectos({ hoy }: { hoy: string }) {
+async function Proyectos({ hoy, empresaId }: { hoy: string; empresaId?: number }) {
   const [p, e] = await Promise.all([
     db().from("proyectos").select("*").order("fecha_inicio", { ascending: false }),
     db().from("proyecto_actividades").select("id, proyecto_id, nombre, responsable, fecha_inicio, fecha_fin, avance").order("fecha_inicio").order("creado_en"),
   ]);
   if (p.error || e.error) return <Vacio titulo="No se pudieron cargar los proyectos" />;
-  const proyectos = (p.data ?? []) as Proyecto[];
+  // Los del negocio elegido y los de toda la corporación
+  const proyectos = ((p.data ?? []) as Proyecto[]).filter((x) => !empresaId || !x.empresa_id || x.empresa_id === empresaId);
   const etapas = (e.data ?? []) as Etapa[];
-  if (!proyectos.length) return <Vacio titulo="Aún no hay proyectos" />;
+  if (!proyectos.length) return <Vacio titulo="Aún no hay proyectos de este negocio" />;
 
   return (
     <div className="space-y-4">

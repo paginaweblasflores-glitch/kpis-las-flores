@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { BarChart3, BriefcaseBusiness, CalendarRange, ChevronDown, ExternalLink, Link2, ListChecks, Save, Trash2 } from "lucide-react";
 import { Card, CardHeader, Vacio, btn, btnSm, inputCls, labelCls } from "@/components/ui";
-import { requerirUsuario } from "@/lib/auth";
+import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
+import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { veTodo } from "@/lib/permisos";
 import { actualizarAvance, borrarActividad, borrarProyecto, crearActividad, crearProyecto, guardarEnlace } from "./proyectos-actions";
@@ -15,6 +16,8 @@ interface Proyecto {
   fecha_fin: string;
   /** Sistema publicado (columna de database/18) */
   enlace?: string | null;
+  /** Negocio (columna de database/19); sin negocio es de toda la corporación */
+  empresa_id?: number | null;
 }
 
 interface Actividad {
@@ -39,13 +42,16 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
   const usuario = await requerirUsuario();
   if (usuario.rol !== "sistemas" && !veTodo(usuario)) return <>{children}</>;
   if (usuario.rol !== "sistemas") editable = false;
-  const [proyectosResult, actividadesResult] = await Promise.all([
+  const [proyectosResult, actividadesResult, cat, sel] = await Promise.all([
     db().from("proyectos").select("*").order("fecha_inicio", { ascending: false }),
     db()
       .from("proyecto_actividades")
       .select("id, proyecto_id, nombre, responsable, fecha_inicio, fecha_fin, avance")
       .order("fecha_inicio"),
+    obtenerCatalogo(),
+    empresaSeleccionada(),
   ]);
+  const empresa = cat.empresas.find((x) => x.slug === sel);
 
   const errorCarga = proyectosResult.error ?? actividadesResult.error;
   if (errorCarga) {
@@ -69,7 +75,8 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
     );
   }
 
-  const proyectos = (proyectosResult.data ?? []) as Proyecto[];
+  // Los del negocio elegido y los de toda la corporación
+  const proyectos = ((proyectosResult.data ?? []) as Proyecto[]).filter((x) => !empresa || !x.empresa_id || x.empresa_id === empresa.id);
   const actividades = (actividadesResult.data ?? []) as Actividad[];
   const abierto = proyectos.find((x) => x.id === feedback.proyecto)?.id;
   const aviso =
@@ -120,7 +127,15 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
               <Campo label="Fin" id="proyecto-fin">
                 <input id="proyecto-fin" name="fecha_fin" type="date" required className={inputCls} />
               </Campo>
-              <div className="sm:col-span-2">
+              <Campo label="Negocio" id="proyecto-negocio">
+                <select id="proyecto-negocio" name="empresa_id" defaultValue={empresa?.id ?? ""} className={inputCls}>
+                  <option value="">Toda la corporación</option>
+                  {cat.empresas.map((x) => (
+                    <option key={x.id} value={x.id}>{x.nombre}</option>
+                  ))}
+                </select>
+              </Campo>
+              <div>
                 <Campo label="Enlace del sistema (opcional)" id="proyecto-enlace">
                   <input id="proyecto-enlace" name="enlace" type="url" maxLength={300} pattern="https://.*" className={inputCls} placeholder="https://…" />
                 </Campo>
@@ -173,7 +188,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
           <h2 className="text-[17px] font-semibold text-ink">Avance</h2>
         </div>
         {proyectos.length === 0 ? (
-          <Card><Vacio titulo="Aún no hay proyectos" texto="El cronograma aparecerá aquí." /></Card>
+          <Card><Vacio titulo={`Aún no hay proyectos${empresa ? ` de ${empresa.nombre}` : ""}`} texto="El cronograma aparecerá aquí." /></Card>
         ) : (
           <div className="space-y-5">
             {proyectos.map((proyecto) => (
