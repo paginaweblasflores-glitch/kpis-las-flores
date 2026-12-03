@@ -133,6 +133,10 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       }
       for (const [i, x] of (e.items ?? []).entries()) {
         const nombre = `${it.label} ${i + 1}`;
+        // Lista fija de una sola opción (un solo almacén): no se elige, se pone sola si la fila tiene algo
+        const unica = it.lista === "fija" && it.opciones?.length === 1 ? it.opciones[0] : undefined;
+        const algo = Boolean(x.evidencia?.length) || Object.values(x.textos ?? {}).some((v) => v.trim());
+        if (unica && !x.opcion && algo) x.opcion = unica.id;
         const opcion = it.opciones?.find((o) => o.id === x.opcion);
         const tabla: NonNullable<ItemLinea["tabla"]> = [];
         for (const t of it.tabla ? (x.tabla ?? []) : []) {

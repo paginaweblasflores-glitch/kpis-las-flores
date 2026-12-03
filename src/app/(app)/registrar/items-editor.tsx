@@ -71,6 +71,8 @@ export function ItemsEditor({
   onSubiendo: (v: boolean) => void;
 }) {
   const ops = it.opciones;
+  // Lista fija de una sola opción (un solo almacén): no se muestra, no hay nada que elegir
+  const unica = it.lista === "fija" && ops?.length === 1;
   const set = (k: number, p: Partial<ItemForm>) => onChange((l) => l.map((x, j) => (j === k ? { ...x, ...p } : x)));
 
   if (ops && ops.length === 0 && !bloqueado) {
@@ -124,7 +126,7 @@ export function ItemsEditor({
               </div>
             )}
             {(!it.tipos || x.tipo) && (<>
-            {!it.tabla && (
+            {!it.tabla && !unica && (
               <label htmlFor={`${idBase}-t${k}`} className={labelCls}>
                 {it.titulo.label} <span className="text-bad">*</span>
               </label>
@@ -144,7 +146,7 @@ export function ItemsEditor({
                         )
                 }
               />
-            ) : bloqueado ? (
+            ) : unica ? null : bloqueado ? (
               <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14.5px] text-ink">{x.titulo}</p>
             ) : ops ? (
               <Desplegable
