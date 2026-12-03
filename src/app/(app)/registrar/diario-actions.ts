@@ -165,6 +165,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         if (it.numero?.unidad === "soles") {
           if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
           if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
+          if (it.modo === "precios" && opcion?.logistica && !opcion.unidad) return { ok: false, error: `${titulo}: elige primero su unidad (saco, litro, caja…).` };
           if (it.modo === "precios" && opcion?.logistica && (!isNum(x.cantidad) || x.cantidad <= 0)) return { ok: false, error: `${titulo}: escribe la cantidad comprada.` };
         } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
         if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: it.archivo ? `${nombre}: sube el archivo de ${it.archivo.toLowerCase()}.` : `${nombre}: adjunta su evidencia.` };
@@ -419,8 +420,9 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
     // El id se conserva al cambiar el nombre, así no se pierde el historial
     const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
     const logistica = cap.items.modo === "precios" && o.logistica;
-    if (logistica && !(o.unidad && o.unidad in UNIDADES_COMPRA)) return { ok: false, error: `«${nombre}»: elige en qué unidad se compra.` };
-    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(logistica ? { logistica: true, unidad: o.unidad! } : {}) });
+    // La unidad la elige el área la primera vez que registra el producto (o aquí, en la lista)
+    if (logistica && o.unidad && !(o.unidad in UNIDADES_COMPRA)) return { ok: false, error: `«${nombre}»: unidad no válida.` };
+    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(logistica ? { logistica: true, ...(o.unidad ? { unidad: o.unidad } : {}) } : {}) });
   }
   if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
 
@@ -433,6 +435,17 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
 }
 
 /** Cambia el nombre de una opción de la lista o la elimina (nombre = null), sin tocar las demás. */
+/** Unidad de compra de un producto de Logística: se elige una vez y con ella se trabaja siempre. */
+export async function fijarUnidad(indicadorId: number, id: string, unidad: string): Promise<{ ok: boolean; error?: string }> {
+  if (!(unidad in UNIDADES_COMPRA)) return { ok: false, error: "Unidad no válida." };
+  const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
+  const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];
+  const o = ops.find((x) => x.id === id);
+  if (!o?.logistica) return { ok: false, error: "Ese producto ya no está en la lista." };
+  if (o.unidad) return { ok: true }; // ya estaba elegida
+  return guardarOpciones(indicadorId, ops.map((x) => (x.id === id ? { ...x, unidad } : x)), ops.map((x) => x.id));
+}
+
 export async function editarOpcion(indicadorId: number, id: string, nombre: string | null): Promise<{ ok: boolean; error?: string }> {
   const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
   const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];

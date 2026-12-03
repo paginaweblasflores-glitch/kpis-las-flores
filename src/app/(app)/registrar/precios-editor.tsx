@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Pencil, Save, Trash2, X } from "lucide-react";
 import { btnSm, cx, inputSmCls, labelCls } from "@/components/ui";
-import { nombreUnidad, preciosEn } from "@/lib/diario";
+import { Desplegable } from "@/components/desplegable";
+import { UNIDADES_COMPRA, nombreUnidad, preciosEn } from "@/lib/diario";
 import { fmtNumero } from "@/lib/format";
-import { editarOpcion } from "./diario-actions";
+import { editarOpcion, fijarUnidad } from "./diario-actions";
 import type { ItemsCaptura, Movimiento } from "@/lib/types";
 
 const icono = "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-line-2 disabled:opacity-50";
@@ -67,6 +68,8 @@ export function PreciosEditor({
               guardado={guardadoDe(x.id)}
               logistica={Boolean(x.logistica)}
               unidad={x.unidad}
+              indicadorId={indicadorId}
+              opcionId={x.id}
               cantidad={cantidadDe(x.id)}
               cantidadGuardada={cantidadGuardadaDe(x.id)}
               onChange={(c) => onChange(x.id, x.nombre, c)}
@@ -93,6 +96,8 @@ function FilaPrecio({
   guardado,
   logistica,
   unidad,
+  indicadorId,
+  opcionId,
   cantidad,
   cantidadGuardada,
   onChange,
@@ -109,6 +114,8 @@ function FilaPrecio({
   logistica: boolean;
   /** Unidad de compra (saco, litro...) */
   unidad?: string;
+  indicadorId: number;
+  opcionId: string;
   cantidad: string;
   cantidadGuardada: string;
   onChange: (c: { numero?: string; cantidad?: string }) => void;
@@ -117,6 +124,18 @@ function FilaPrecio({
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
   const [pendiente, start] = useTransition();
+  const router = useRouter();
+  // Sin unidad todavía: se elige una vez y queda fija para siempre
+  const sinUnidad = logistica && !unidad;
+  const elegirUnidad = (u: string) => {
+    if (!u || !confirm(`¿${producto} se compra por ${nombreUnidad(u, 1)}? Quedará fija: siempre anotarás la cantidad en ${nombreUnidad(u)}.`)) return;
+    setError(null);
+    start(async () => {
+      const r = await fijarUnidad(indicadorId, opcionId, u);
+      if (!r.ok) setError(r.error ?? "No se pudo guardar la unidad.");
+      else router.refresh();
+    });
+  };
   const n = Number(valor.trim().replace(",", "."));
   const q = Number(cantidad.trim().replace(",", "."));
   const cambio = valor.trim() !== "" && (n !== Number(guardado || NaN) || (logistica && q !== Number(cantidadGuardada || NaN)));
@@ -156,15 +175,31 @@ function FilaPrecio({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {sinUnidad && (
+          <div className="w-[118px]">
+            <Desplegable
+              ariaLabel={`Unidad de compra de ${producto}`}
+              value=""
+              onChange={elegirUnidad}
+              placeholder="Unidad…"
+              variante="campoSm"
+              anchoMin={140}
+              disabled={pendiente}
+              opciones={Object.entries(UNIDADES_COMPRA).map(([v, [sing]]) => ({ value: v, label: sing }))}
+            />
+          </div>
+        )}
         {logistica && (
           <input
             aria-label={`Cantidad comprada de ${producto}`}
+            disabled={sinUnidad}
+            title={sinUnidad ? "Primero elige la unidad" : undefined}
             placeholder="Cantidad"
             type="number"
             inputMode="decimal"
             min={0}
             step="any"
-            className="h-10 w-[96px] rounded-xl border-[1.5px] border-field-line bg-field px-2.5 text-[15px] font-medium tabular text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+            className="h-10 w-[96px] rounded-xl border-[1.5px] border-field-line bg-field px-2.5 disabled:opacity-50 text-[15px] font-medium tabular text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
             value={cantidad}
             onChange={(e) => {
               setListo(false);
@@ -178,7 +213,7 @@ function FilaPrecio({
             }}
           />
         )}
-        {logistica && <span className="min-w-[62px] text-[13px] text-ink-2">{nombreUnidad(unidad, Number.isFinite(q) ? q : 2) || "×"}</span>}
+        {logistica && !sinUnidad && <span className="min-w-[62px] text-[13px] text-ink-2">{nombreUnidad(unidad, Number.isFinite(q) ? q : 2)}</span>}
         <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
           <span className="grid min-w-[36px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
           <input
