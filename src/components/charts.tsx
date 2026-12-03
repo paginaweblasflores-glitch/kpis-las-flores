@@ -233,7 +233,7 @@ export function GraficoDiario({
           )}
           {/* Con 2 puntos la tendencia es la misma línea: se muestra desde 3 */}
           {mostrarTendencia && pts.length >= 3 && !multi && (
-            <Line type="linear" dataKey="__t" name="Tendencia" stroke={NEUTRO.tendencia} strokeWidth={1.6} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
+            <Line type="linear" dataKey="__t" name="Tendencia" stroke={NEUTRO.tendencia} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
           )}
         </ComposedChart>
       </ResponsiveContainer>

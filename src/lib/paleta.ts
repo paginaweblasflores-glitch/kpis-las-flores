@@ -17,6 +17,6 @@ export const NEUTRO = {
   eje: "#dfe2e6",
   texto: "#5f6672",
   cursor: "rgba(16,24,40,0.05)",
-  tendencia: "#8a909a",
+  tendencia: "#f47230", // naranja: la tendencia siempre se distingue de los datos
   meta: "#475467",
 } as const;
