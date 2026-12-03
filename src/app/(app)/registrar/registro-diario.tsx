@@ -519,8 +519,6 @@ function TarjetaIndicador({
               fecha={fecha}
               valorDe={(id) => numeroDe(f.items, id)}
               guardadoDe={(id) => numeroDe(inicial.items, id)}
-              cantidadDe={(id) => cantidadDe(f.items, id)}
-              cantidadGuardadaDe={(id) => cantidadDe(inicial.items, id)}
               onChange={ponerPrecio}
               onGuardar={guardarProducto}
               alBorrar={(id) => ponerPrecio(id, inicial.items.find((x) => x.opcion === id)?.titulo ?? "", { numero: numeroDe(inicial.items, id), cantidad: cantidadDe(inicial.items, id) })}

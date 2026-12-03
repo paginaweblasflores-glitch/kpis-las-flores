@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { UNIDADES_COMPRA, claveCantidad, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
+import { claveCantidad, unidadPrecio, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -165,8 +165,6 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         if (it.numero?.unidad === "soles") {
           if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
           if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
-          if (it.modo === "precios" && opcion?.logistica && !opcion.unidad) return { ok: false, error: `${titulo}: elige primero su unidad (saco, litro, caja…).` };
-          if (it.modo === "precios" && opcion?.logistica && (!isNum(x.cantidad) || x.cantidad <= 0)) return { ok: false, error: `${titulo}: escribe la cantidad comprada.` };
         } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
         if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: it.archivo ? `${nombre}: sube el archivo de ${it.archivo.toLowerCase()}.` : `${nombre}: adjunta su evidencia.` };
         const textos: Record<string, string> = {};
@@ -181,7 +179,6 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           titulo,
           ...(it.estado ? { ok: x.ok === true } : {}),
           ...(it.numero ? { numero: it.numero.unidad === "soles" ? Math.round(x.numero! * 100) / 100 : x.numero! } : {}),
-          ...(it.modo === "precios" && opcion?.logistica ? { cantidad: Math.round(x.cantidad! * 100) / 100 } : {}),
           ...(it.sello ? { registrado: x.registrado && sellos.has(x.registrado) ? x.registrado : new Date().toISOString() } : {}),
           ...(it.textos ? { textos } : {}),
           ...(it.tabla ? { tabla } : {}),
@@ -411,7 +408,7 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
  * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Vale para los tres negocios.
  * «vistas» son las opciones que tenía en pantalla: lo que otra persona agregó después se conserva.
  */
-export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; logistica?: boolean; unidad?: string | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
+export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; unidad?: string | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
   const u = await requerirUsuario();
   const s = db();
   // Se lee de la base (no del catálogo en caché) para no pisar un cambio reciente
@@ -431,10 +428,9 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
     if (conMeses && (!isNum(o.meses) || !Number.isInteger(o.meses) || o.meses < 1 || o.meses > 120)) return { ok: false, error: `«${nombre}»: indica cada cuántos meses se renueva.` };
     // El id se conserva al cambiar el nombre, así no se pierde el historial
     const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-    const logistica = cap.items.modo === "precios" && o.logistica;
-    // La unidad la elige el área la primera vez que registra el producto (o aquí, en la lista)
-    if (logistica && o.unidad && !(o.unidad in UNIDADES_COMPRA)) return { ok: false, error: `«${nombre}»: unidad no válida.` };
-    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(logistica ? { logistica: true, ...(o.unidad ? { unidad: o.unidad } : {}) } : {}) });
+    // Productos: el precio va siempre en la misma unidad (la fijada o la que se asume por el nombre)
+    const unidad = cap.items.modo === "precios" ? unidadPrecio({ nombre, unidad: o.unidad ?? undefined }) : null;
+    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(unidad ? { unidad } : {}) });
   }
   if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
 
@@ -447,17 +443,6 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
 }
 
 /** Cambia el nombre de una opción de la lista o la elimina (nombre = null), sin tocar las demás. */
-/** Unidad de compra de un producto de Logística: se elige una vez y con ella se trabaja siempre. */
-export async function fijarUnidad(indicadorId: number, id: string, unidad: string): Promise<{ ok: boolean; error?: string }> {
-  if (!(unidad in UNIDADES_COMPRA)) return { ok: false, error: "Unidad no válida." };
-  const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
-  const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];
-  const o = ops.find((x) => x.id === id);
-  if (!o?.logistica) return { ok: false, error: "Ese producto ya no está en la lista." };
-  if (o.unidad) return { ok: true }; // ya estaba elegida
-  return guardarOpciones(indicadorId, ops.map((x) => (x.id === id ? { ...x, unidad } : x)), ops.map((x) => x.id));
-}
-
 export async function editarOpcion(indicadorId: number, id: string, nombre: string | null): Promise<{ ok: boolean; error?: string }> {
   const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
   const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];

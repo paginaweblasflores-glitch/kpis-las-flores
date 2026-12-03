@@ -101,6 +101,18 @@ export const UNIDADES_COMPRA: Record<string, [string, string]> = {
   bolsa: ["bolsa", "bolsas"],
   docena: ["docena", "docenas"],
 };
+/**
+ * Unidad en que se anota el precio de un producto: la fijada en la lista o,
+ * si no, la que se asume por el nombre (aceite → litro, cuy → unidad, lo demás → kg).
+ */
+export function unidadPrecio(o: { nombre: string; unidad?: string }): string {
+  if (o.unidad && o.unidad in UNIDADES_COMPRA) return o.unidad;
+  const n = o.nombre.toLowerCase();
+  if (/aceite|leche|vinagre|agua|gaseosa|chicha|vino|cerveza|jugo/.test(n)) return "litro";
+  if (/huevo|cuy|pollo entero|unidad/.test(n)) return "unidad";
+  return "kg";
+}
+
 /** «3 sacos», «1 saco»; sin unidad, solo el número. */
 export function nombreUnidad(unidad: string | undefined, cantidad = 2) {
   const u = unidad ? UNIDADES_COMPRA[unidad] : undefined;
