@@ -5,10 +5,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarRange, Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
 import { agregar, finDeMes, itemsDe, nombreUnidad, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
-import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
+import { esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
+import { useVisorEvidencias } from "@/components/visor-imagenes";
+import { abrirArchivo } from "@/components/carga-evidencias";
 import { iniciarCarga } from "@/components/barra-carga";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { eliminarMovimiento, guardarMovimiento, guardarPrecio } from "./diario-actions";
@@ -192,6 +194,17 @@ function TarjetaIndicador({
   const [subiendo, setSubiendo] = useState(false);
   const [verTodos, setVerTodos] = useState(false);
   const [pendiente, start] = useTransition();
+  const visorReg = useVisorEvidencias();
+  // Clip de un registro guardado: las fotos se ven encima; si no hay fotos, se abre el archivo o enlace
+  const verEvidenciaDe = (m: Movimiento) => {
+    const l = partirEvidencias(m.evidencia);
+    const foto = l.find((x) => esArchivoEvidencia(x) && esImagenEvidencia(x));
+    if (foto) return void visorReg.abrir(l, foto);
+    const otro = l[0];
+    if (!otro) return;
+    if (esArchivoEvidencia(otro)) void abrirArchivo(otro);
+    else if (/^https:\/\//i.test(otro)) window.open(otro, "_blank", "noopener");
+  };
 
   const precios = cap.items?.modo === "precios";
   const bloqueado = Boolean(existente) && !editando && !precios;
@@ -676,12 +689,18 @@ function TarjetaIndicador({
                         {porRango && m.fecha_hasta && m.fecha_hasta !== m.fecha ? `${fechaCorta(m.fecha)} – ${fechaCorta(m.fecha_hasta)}` : fechaCorta(m.fecha)}
                       </span>
                       <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumen(ind, m)}</span>
-                      {nEv > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted" title={`${nEv} evidencia(s)`}>
-                          <Paperclip className="h-3.5 w-3.5" /> {nEv}
-                        </span>
-                      )}
                     </button>
+                    {nEv > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => verEvidenciaDe(m)}
+                        className="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-lg px-1.5 text-[12px] text-muted hover:bg-white hover:text-brand"
+                        title={`Ver evidencia (${nEv})`}
+                        aria-label={`Ver evidencia del ${fechaCorta(m.fecha)}`}
+                      >
+                        <Paperclip className="h-3.5 w-3.5" /> {nEv}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => borrar(m)}
@@ -709,6 +728,7 @@ function TarjetaIndicador({
           </>
         )}
       </div>
+      {visorReg.visor}
     </section>
   );
 }
