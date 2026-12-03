@@ -23,6 +23,12 @@ const aNumero = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+const ETIQUETAS_DIAS_PUBLICIDAD: Record<string, string> = {
+  dias_facebook: "Días de publicidad",
+  dias_instagram: "Días de publicidad",
+  dias_tiktok: "Días de publicidad",
+};
+
 const fechaCorta = (f: string) => {
   const [y, m, d] = f.split("-").map(Number);
   return new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
@@ -540,7 +546,7 @@ function TarjetaIndicador({
               className={cx(
                 // items-end: si un título ocupa dos líneas (p. ej. con la semana), los campos siguen alineados
                 "grid grid-cols-1 items-end gap-4",
-                cap.campos.length > 1 && "sm:grid-cols-2",
+                cap.campos.length === 6 ? "sm:grid-cols-3" : cap.campos.length > 1 && "sm:grid-cols-2",
                 // Tres campos cortos (Facebook, Instagram, TikTok) van en una fila; si no, el primero ocupa todo el ancho
                 cap.campos.length === 3 && cap.campos.every((c) => c.label.length <= 12)
                   ? "sm:grid-cols-3"
@@ -551,7 +557,7 @@ function TarjetaIndicador({
                 <CampoNumero
                   key={c.key}
                   id={`${ind.id}-${c.key}`}
-                  label={c.label}
+                  label={ETIQUETAS_DIAS_PUBLICIDAD[c.key] ?? c.label}
                   // Semanal: el rango exacto de la semana junto al título del campo
                   nota={semanal && /semana/i.test(c.label) ? textoSemana(existente?.fecha ?? fecha) : undefined}
                   unidad={c.unidad}

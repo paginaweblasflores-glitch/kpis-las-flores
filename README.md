@@ -25,6 +25,7 @@ Cada área registra solo sus datos; el sistema calcula variaciones, porcentajes,
    - `database/14_seguimiento_proyectos.sql`: seguimiento de proyectos y actividades con diagrama de Gantt
    - `database/15_sistemas_inocuidad.sql`: Sistemas e Inocuidad según las reuniones del 01/12 y 02/12
    - `database/16_logistica.sql`: Logística según la reunión del 02/12 y su MOF
+   - `database/20_seguidores_redes_dias.sql`: agrega una casilla opcional de días para cada red en Seguidores en redes (ejecutar después de las migraciones existentes)
 
    > Si la app muestra *permission denied for table*, ejecuta `database/04_permisos.sql` (no borra datos).
    >
