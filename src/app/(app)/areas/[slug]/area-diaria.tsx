@@ -280,13 +280,15 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
   const stock = camposStock(ind);
   const redes = cap.lineas?.redes ?? [];
   const multi = !cap.lineas && stock.length > 1;
-  const cuenta = cap.items?.cuenta;
+  // Conteos con tabla (Kardex de carnes): se grafica la exactitud %, no cuántos conteos hubo
+  const conTabla = Boolean(cap.items?.tabla);
+  const cuenta = conTabla ? undefined : cap.items?.cuenta;
   // Publicidad: barras apiladas por red (Facebook, Instagram, TikTok)
   const series: Serie[] = redes.length
     ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorSerie(r.key, i) }))
     : multi
       ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i + SERIES_COLORES.indexOf(color)) }))
-      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color }];
+      : [{ key: "v", nombre: cap.items && !conTabla ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color }];
   const datos = fechas.map((f) => {
     const delDia = regs.filter((m) => grupo(m.fecha) === f);
     const fila: Record<string, string | number | null> = { label: porMes ? `${MES_GRAF[Number(f.slice(5, 7)) - 1]} ${f.slice(2, 4)}` : fechaCorta(f) };
@@ -304,8 +306,8 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
     }
     return fila;
   });
-  const acumula = Boolean(cap.items || cap.lineas || cap.conteo || (cap.campos ?? []).some((c) => c.agrega === "suma" && !ind.campos.find((x) => x.key === c.key)?.extra && ind.calculo === "valor"));
-  const unidad: UnidadIndicador = cap.items ? "numero" : cap.lineas ? (cap.lineas.unidad === "soles" ? "soles" : "numero") : ind.unidad;
+  const acumula = Boolean((cap.items && !conTabla) || cap.lineas || cap.conteo || (cap.campos ?? []).some((c) => c.agrega === "suma" && !ind.campos.find((x) => x.key === c.key)?.extra && ind.calculo === "valor"));
+  const unidad: UnidadIndicador = cap.items && !conTabla ? "numero" : cap.lineas ? (cap.lineas.unidad === "soles" ? "soles" : "numero") : ind.unidad;
   return { datos, series, tipo: acumula ? ("barra" as const) : ("linea" as const), unidad };
 }
 
@@ -362,7 +364,7 @@ function DetalleIndicador({
             {g.datos.length && g.tipo === "linea" && g.series.length > 1 ? (
               <GraficosPorSerie datos={g.datos} series={g.series} unidad={g.unidad} />
             ) : g.datos.length ? (
-              <GraficoDiario datos={g.datos} series={g.series} unidad={g.unidad} tipo={g.tipo} />
+              <GraficoDiario datos={g.datos} series={g.series} unidad={g.unidad} tipo={g.tipo} escalaLibre={ind.sentido === "menor"} />
             ) : (
               <p className="grid h-[200px] place-items-center text-[13.5px] text-muted">Sin registros en este rango</p>
             )}

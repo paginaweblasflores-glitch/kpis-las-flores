@@ -172,6 +172,7 @@ export function GraficoDiario({
   leyenda = true,
   grosorLinea = 2.2,
   mostrarTendencia = true,
+  escalaLibre = false,
 }: {
   datos: Record<string, string | number | null>[];
   series: Serie[];
@@ -182,6 +183,8 @@ export function GraficoDiario({
   leyenda?: boolean;
   grosorLinea?: number;
   mostrarTendencia?: boolean;
+  /** Porcentajes donde menos es mejor (diferencia de inventario 2 %): la escala se ajusta a los datos */
+  escalaLibre?: boolean;
 }) {
   // Tendencia de la suma de las series (o de la única serie)
   const ys = datos.map((d) => {
@@ -217,7 +220,7 @@ export function GraficoDiario({
             tickFormatter={(v: number) => (unidad === "numero" ? fmtNumero(Math.round(v), "numero") : fmtCompacto(v, unidad))}
             allowDecimals={unidad !== "numero"}
             // Porcentajes en escala de 0 a 100 %: un 0 % no aparece como «0 a 4 %»
-            domain={unidad === "rating" ? [0, 5] : unidad === "porcentaje" ? [0, (max: number) => Math.max(100, max)] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
+            domain={unidad === "rating" ? [0, 5] : unidad === "porcentaje" ? (escalaLibre ? [0, "auto"] : [0, (max: number) => Math.max(100, max)]) : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
           <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
           {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
