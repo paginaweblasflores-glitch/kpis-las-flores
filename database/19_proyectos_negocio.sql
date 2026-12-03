@@ -22,3 +22,6 @@ from (values
 ) as v(nombre, slug)
 join empresas e on e.slug = v.slug
 where p.nombre = v.nombre and p.empresa_id is null;
+
+-- Los de toda la corporación quedan en Restaurante Las Flores (Umaru y Mamina solo ven los suyos)
+update proyectos set empresa_id = (select id from empresas where slug = 'las-flores') where empresa_id is null;
