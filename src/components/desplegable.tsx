@@ -10,6 +10,10 @@ export interface OpcionDesplegable {
   label: string;
   /** Opciones con el mismo grupo se muestran bajo un título */
   grupo?: string;
+  /** Se ve en la lista pero no se puede elegir (p. ej. «ya registrado») */
+  deshabilitada?: boolean;
+  /** Texto corto a la derecha de la opción */
+  nota?: string;
 }
 
 type Variante = "campo" | "campoSm" | "plano";
@@ -96,7 +100,7 @@ export function Desplegable({
   }, []);
   const elegir = (i: number) => {
     const o = opciones[i];
-    if (!o) return;
+    if (!o || o.deshabilitada) return;
     if (o.value !== value) onChange(o.value);
     cerrar();
   };
@@ -194,16 +198,18 @@ export function Desplegable({
         data-i={i}
         role="option"
         aria-selected={elegida}
+        aria-disabled={o.deshabilitada || undefined}
         onMouseEnter={() => setActivo(i)}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => elegir(i)}
         className={cx(
-          "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-[14px] transition-colors",
-          i === activo ? "bg-brand-50 text-ink" : "text-ink-2",
+          "flex items-center gap-2 rounded-lg px-3 py-2 text-[14px] transition-colors",
+          o.deshabilitada ? "cursor-not-allowed text-muted/70" : cx("cursor-pointer", i === activo ? "bg-brand-50 text-ink" : "text-ink-2"),
           elegida && "font-semibold text-ink",
         )}
       >
         <span className="min-w-0 flex-1 truncate">{o.label}</span>
+        {o.nota && <span className="shrink-0 text-[12px] text-muted">{o.nota}</span>}
         {elegida && <Check className="h-4 w-4 shrink-0 text-brand" />}
       </li>
     );

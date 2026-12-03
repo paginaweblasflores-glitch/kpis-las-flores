@@ -527,6 +527,7 @@ function TarjetaIndicador({
               it={cap.items}
               valor={f.items}
               usados={cap.items.tipos ? movs.flatMap((m) => itemsDe(ind, m)) : []}
+              ocupadas={cap.items.unicaAlMes ? delMes.filter((m) => m.id !== existente?.id).flatMap((m) => itemsDe(ind, m).map((x) => x.opcion ?? "")).filter(Boolean) : undefined}
               onChange={(fn) => {
                 setMsg(null);
                 setF((x) => ({ ...x, items: fn(x.items) }));

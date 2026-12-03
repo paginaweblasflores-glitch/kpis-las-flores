@@ -306,6 +306,18 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
     if (previo?.fecha) fila.fecha = previo.fecha;
   }
 
+  // Lista única al mes (Conteo 1…4): cada opción una sola vez en el mes
+  const unica = cap.items?.unicaAlMes ? cap.items : null;
+  if (unica && lineas?.length) {
+    const mes = String(fila.fecha).slice(0, 7);
+    let q = s.from("movimientos").select("lineas").eq("empresa_id", c.empresa.id).eq("indicador_id", ind.id).gte("fecha", `${mes}-01`).lte("fecha", `${mes}-31`);
+    if (id) q = q.neq("id", id);
+    const { data: otros } = await q;
+    const usadas = new Set((otros ?? []).flatMap((m) => ((m.lineas ?? []) as ItemLinea[]).map((x) => x.opcion)));
+    const repetida = (lineas as ItemLinea[]).find((x, i, l) => x.opcion && (usadas.has(x.opcion) || l.findIndex((y) => y.opcion === x.opcion) !== i));
+    if (repetida) return { ok: false, error: `«${repetida.titulo}» ya está registrado este mes. Elige otro.` };
+  }
+
   if (id) {
     const { data: actual } = await s.from("movimientos").select("id, area_id, empresa_id, indicador_id").eq("id", id).maybeSingle();
     if (!actual || actual.area_id !== ind.area_id || actual.empresa_id !== c.empresa.id || actual.indicador_id !== ind.id) {

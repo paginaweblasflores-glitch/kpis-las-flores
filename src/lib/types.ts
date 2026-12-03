@@ -85,6 +85,8 @@ export interface ItemsCaptura {
   cuenta: string;
   /** plan y vencimientos: valor con el tamaño de la lista */
   total?: string;
+  /** Cada opción de la lista se registra una sola vez al mes (Conteo 1…4) */
+  unicaAlMes?: boolean;
   /** Sí / No por fila (conforme, se solucionó) */
   estado?: { key: string; label: string };
   /** Cantidad por fila (participantes) o precio en soles */

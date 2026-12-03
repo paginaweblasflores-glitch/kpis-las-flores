@@ -79,6 +79,7 @@ export function ItemsEditor({
   subiendo,
   onSubiendo,
   error,
+  ocupadas = [],
 }: {
   idBase: string;
   areaId: number;
@@ -94,6 +95,8 @@ export function ItemsEditor({
   onSubiendo: (v: boolean) => void;
   /** Error al guardar: si nombra una fila («Registro 7: …»), esa fila se abre */
   error?: string | null;
+  /** Opciones ya registradas en otro registro del mes (unicaAlMes): se ven pero no se eligen */
+  ocupadas?: string[];
 }) {
   const ops = it.opciones;
   const plegar = valor.length >= PLEGAR_DESDE;
@@ -114,6 +117,9 @@ export function ItemsEditor({
   }
   // Lista fija de una sola opción (un solo almacén): no se muestra, no hay nada que elegir
   const unica = it.lista === "fija" && ops?.length === 1;
+  // Con lista única al mes (Conteo 1…4) el encabezado es lo elegido, no un número de fila
+  const encabezado = (x: ItemForm, k: number) =>
+    it.unicaAlMes ? (ops?.find((o) => o.id === x.opcion)?.nombre ?? it.label) : `${it.label} ${k + 1}`;
   const set = (k: number, p: Partial<ItemForm>) => onChange((l) => l.map((x, j) => (j === k ? { ...x, ...p } : x)));
 
   if (ops && ops.length === 0 && !bloqueado) {
@@ -141,9 +147,7 @@ export function ItemsEditor({
                   className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-[13.5px]", cerrada && "px-2 py-1.5 hover:bg-tint")}
                 >
                   <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform", cerrada && "-rotate-90")} />
-                  <span className="shrink-0 font-semibold text-brand">
-                    {it.label} {k + 1}
-                  </span>
+                  <span className="shrink-0 font-semibold text-brand">{encabezado(x, k)}</span>
                   {cerrada ? (
                     <>
                       <span className="min-w-0 flex-1 truncate text-ink">{resumenFila(it, x)}</span>
@@ -160,7 +164,7 @@ export function ItemsEditor({
                 </button>
               ) : (
                 <p className="text-[13.5px] font-semibold text-brand">
-                  {it.label} {k + 1}
+                  {encabezado(x, k)}
                   {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
                 </p>
               )}
@@ -230,7 +234,10 @@ export function ItemsEditor({
                 onChange={(v) => set(k, { opcion: v, titulo: ops.find((o) => o.id === v)?.nombre ?? x.titulo })}
                 placeholder="Elige de la lista…"
                 opciones={[
-                  ...ops.map((o) => ({ value: o.id, label: o.nombre })),
+                  ...ops.map((o) => {
+                    const usada = it.unicaAlMes && o.id !== x.opcion && (ocupadas.includes(o.id) || valor.some((y, j) => j !== k && y.opcion === o.id));
+                    return { value: o.id, label: o.nombre, deshabilitada: usada, nota: usada ? "Ya registrado" : undefined };
+                  }),
                   // Opción retirada de la lista: se mantiene en este registro
                   ...(x.opcion && !ops.some((o) => o.id === x.opcion) ? [{ value: x.opcion, label: x.titulo }] : []),
                 ]}
