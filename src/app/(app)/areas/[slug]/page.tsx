@@ -9,6 +9,7 @@ import { puedeRegistrar, puedeVerArea, veTodo } from "@/lib/permisos";
 import { calcular, metaPara } from "@/lib/kpi";
 import { PeriodoSelector } from "@/components/periodo-selector";
 import { GraficoTendencia } from "@/components/charts";
+import { COLOR_UNICO, colorSerie } from "@/lib/paleta";
 import { KpiCard, textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { AreaIcon } from "@/components/iconos";
 import { EvidenciaEnlaces } from "@/components/evidencia";
@@ -151,7 +152,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         <div className="border-t border-line-2 p-4 lg:border-l lg:border-t-0">
           <GraficoTendencia
             datos={datos}
-            series={empresas.map((e) => ({ key: e.slug, nombre: e.nombre, color: e.color }))}
+            series={empresas.map((e) => ({ key: e.slug, nombre: e.nombre, color: colorSerie(cat.empresas.findIndex((x) => x.id === e.id)) }))}
             unidad={ind.unidad}
             meta={meta?.activo ? meta.meta : null}
             alto={280}
@@ -183,7 +184,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
           <div className="border-t border-line-2 p-4 lg:border-l lg:border-t-0">
             <GraficoTendencia
               datos={datos}
-              series={[{ key: "v", nombre: ind.nombre, color: "#2e5e4e" }]}
+              series={[{ key: "v", nombre: ind.nombre, color: COLOR_UNICO }]}
               unidad={ind.unidad}
               tipo={ind.unidad === "soles" || ind.unidad === "numero" ? "barra" : "area"}
               meta={meta?.activo ? meta.meta : null}

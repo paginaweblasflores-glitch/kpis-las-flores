@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import { fmtCompacto, fmtNumero } from "@/lib/format";
 import type { UnidadIndicador } from "@/lib/types";
+import { COLOR_UNICO, NEUTRO } from "@/lib/paleta";
 
 export interface Serie {
   key: string;
@@ -25,7 +26,9 @@ export interface Serie {
   color: string;
 }
 
-const EJE = { fontSize: 11.5, fill: "#5d6964" };
+const EJE = { fontSize: 11.5, fill: NEUTRO.texto };
+/** La leyenda va en el color del texto; el punto de color ya identifica la serie */
+const textoLeyenda = (valor: string) => <span style={{ color: NEUTRO.texto }}>{valor}</span>;
 
 function TooltipCaja({
   active,
@@ -71,8 +74,8 @@ export function GraficoTendencia({
 }) {
   const comunes = (
     <>
-      <CartesianGrid vertical={false} stroke="#ebede7" />
-      <XAxis dataKey="label" tick={EJE} tickLine={false} axisLine={{ stroke: "#dde1db" }} />
+      <CartesianGrid vertical={false} stroke={NEUTRO.grilla} />
+      <XAxis dataKey="label" tick={EJE} tickLine={false} axisLine={{ stroke: NEUTRO.eje }} />
       <YAxis
         tick={EJE}
         tickLine={false}
@@ -81,10 +84,10 @@ export function GraficoTendencia({
         tickFormatter={(v: number) => fmtCompacto(v, unidad)}
         domain={unidad === "rating" ? [0, 5] : ["auto", "auto"]}
       />
-      <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
-      {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
+      <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: NEUTRO.cursor, stroke: NEUTRO.eje }} />
+      {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} formatter={textoLeyenda} />}
       {meta !== null && meta !== undefined && (
-        <ReferenceLine y={meta} stroke="#2f7a43" strokeDasharray="5 4" label={{ value: "Meta", position: "insideTopRight", fill: "#2f7a43", fontSize: 11 }} />
+        <ReferenceLine y={meta} stroke={NEUTRO.meta} strokeDasharray="5 4" label={{ value: "Meta", position: "insideTopRight", fill: NEUTRO.meta, fontSize: 11 }} />
       )}
     </>
   );
@@ -96,7 +99,7 @@ export function GraficoTendencia({
           <BarChart data={datos} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
             {comunes}
             {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={28} />
+              <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={28} />
             ))}
           </BarChart>
         ) : tipo === "area" && series.length === 1 ? (
@@ -144,7 +147,7 @@ export function GraficoTendencia({
 }
 
 /** Mini gráfico para tarjetas. */
-export function Sparkline({ valores, color = "#2e5e4e" }: { valores: (number | null)[]; color?: string }) {
+export function Sparkline({ valores, color = COLOR_UNICO }: { valores: (number | null)[]; color?: string }) {
   const datos = valores.map((v, i) => ({ i, v }));
   if (valores.filter((v) => v !== null).length < 2) return <div className="h-10" />;
   return (
@@ -206,8 +209,8 @@ export function GraficoDiario({
     <div style={{ height: alto }} className="w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={conTendencia} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="#ebede7" />
-          <XAxis dataKey="label" tick={EJE} tickLine={false} axisLine={{ stroke: "#dde1db" }} minTickGap={12} />
+          <CartesianGrid vertical={false} stroke={NEUTRO.grilla} />
+          <XAxis dataKey="label" tick={EJE} tickLine={false} axisLine={{ stroke: NEUTRO.eje }} minTickGap={12} />
           <YAxis
             tick={EJE}
             tickLine={false}
@@ -219,18 +222,18 @@ export function GraficoDiario({
             // Porcentajes en escala de 0 a 100 %: un 0 % no aparece como «0 a 4 %»
             domain={unidad === "rating" ? [0, 5] : unidad === "porcentaje" ? [0, (max: number) => Math.max(100, max)] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
-          <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
-          {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
+          <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: NEUTRO.cursor, stroke: NEUTRO.eje }} />
+          {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} formatter={textoLeyenda} />}
           {series.map((s) =>
             tipo === "barra" ? (
-              <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[5, 5, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />
+              <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />
             ) : (
               <Line key={s.key} type="linear" dataKey={s.key} name={s.nombre} stroke={s.color} strokeWidth={grosorLinea} dot={{ r: 3, strokeWidth: 0, fill: s.color }} activeDot={{ r: 5 }} connectNulls />
             ),
           )}
           {/* Con 2 puntos la tendencia es la misma línea: se muestra desde 3 */}
           {mostrarTendencia && pts.length >= 3 && !multi && (
-            <Line type="linear" dataKey="__t" name="Tendencia" stroke="#e2a81e" strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
+            <Line type="linear" dataKey="__t" name="Tendencia" stroke={NEUTRO.tendencia} strokeWidth={1.6} strokeDasharray="6 4" dot={false} activeDot={false} legendType="plainline" />
           )}
         </ComposedChart>
       </ResponsiveContainer>

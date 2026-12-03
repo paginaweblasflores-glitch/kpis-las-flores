@@ -9,6 +9,7 @@ import { metaPara } from "@/lib/kpi";
 import { PeriodoSelector } from "@/components/periodo-selector";
 import { SelectorUrl } from "@/components/selector-url";
 import { GraficoTendencia } from "@/components/charts";
+import { colorSerie } from "@/lib/paleta";
 import { textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { Card, CardHeader, EmpresaChip, PageHeader, SectionTitle, SemaforoBadge, Tendencia, cx } from "@/components/ui";
 
@@ -60,7 +61,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
           <div className="p-5">
             <GraficoTendencia
               datos={datos}
-              series={cat.empresas.map((e) => ({ key: e.slug, nombre: e.nombre, color: e.color }))}
+              series={cat.empresas.map((e, i) => ({ key: e.slug, nombre: e.nombre, color: colorSerie(i) }))}
               unidad={ind.unidad}
               tipo={ind.unidad === "soles" || ind.unidad === "numero" ? "barra" : "linea"}
               meta={meta?.activo ? meta.meta : null}

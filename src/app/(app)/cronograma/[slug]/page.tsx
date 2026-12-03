@@ -14,13 +14,14 @@ import { Gantt, LeyendaGantt, escalaPara, type FilaGantt, type Tono } from "@/co
 import { BotonPdf } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, Vacio, btn, btnSm, cx } from "@/components/ui";
 import type { Empresa, Indicador, Movimiento } from "@/lib/types";
+import { COLOR_UNICO } from "@/lib/paleta";
 
 const fecha = (f: string) => {
   const { anio, mes, dia } = partesFecha(f);
   return `${dia} ${MESES_CORTOS[mes - 1].toLowerCase()}. ${anio}`;
 };
 
-const VIGENTE = "#0d9488";
+const VIGENTE = COLOR_UNICO;
 
 const TONO_TXT: Record<Tono, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", brand: "text-brand", gris: "text-muted" };
 
