@@ -216,7 +216,8 @@ export function GraficoDiario({
             // Totales como el CRM (8 900, 8 950): cifra completa; «8.9k» repetido no dice nada
             tickFormatter={(v: number) => (unidad === "numero" ? fmtNumero(Math.round(v), "numero") : fmtCompacto(v, unidad))}
             allowDecimals={unidad !== "numero"}
-            domain={unidad === "rating" ? [0, 5] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
+            // Porcentajes en escala de 0 a 100 %: un 0 % no aparece como «0 a 4 %»
+            domain={unidad === "rating" ? [0, 5] : unidad === "porcentaje" ? [0, (max: number) => Math.max(100, max)] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
           <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: "rgba(46,94,78,0.07)", stroke: "#dde1db" }} />
           {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />}
