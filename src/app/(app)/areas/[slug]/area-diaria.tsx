@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarRange, ClipboardPen, Download } from "lucide-react";
+import { CalendarRange, ClipboardPen, Download, UserCheck } from "lucide-react";
 import { db } from "@/lib/supabase";
 import { agregar, clavePrecio, claveRed, comprasEn, nombreUnidad, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { TablaConteo } from "@/components/tabla-conteo";
@@ -40,6 +40,7 @@ export async function AreaDiaria({
   arriba,
   anual = false,
   gerencia = false,
+  responsable = null,
 }: {
   area: Area;
   empresas: Empresa[];
@@ -53,6 +54,8 @@ export async function AreaDiaria({
   anual?: boolean;
   /** Gerencia: solo Trimestre, Semestre y Año */
   gerencia?: boolean;
+  /** Responsable designado del área */
+  responsable?: string | null;
 }) {
   const hoy = hoyLima();
   let desde = fechaValida(param(sp, "desde")) ?? (anual ? `${hoy.slice(0, 4)}-01-01` : `${hoy.slice(0, 8)}01`);
@@ -120,6 +123,7 @@ export async function AreaDiaria({
         subtitle={
           <>
             <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {rango}
+            <Responsable nombre={responsable} />
           </>
         }
       >
@@ -674,5 +678,15 @@ function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimi
         </div>
       )}
     </div>
+  );
+}
+
+/** «Responsable: Nombre» bajo el título del área (si el área ya lo definió). */
+export function Responsable({ nombre }: { nombre: string | null }) {
+  if (!nombre) return null;
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-[13px]">
+      <UserCheck className="h-3.5 w-3.5 text-brand" /> Responsable: <span className="font-semibold text-ink">{nombre}</span>
+    </span>
   );
 }

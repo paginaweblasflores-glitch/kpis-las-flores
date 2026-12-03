@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ClipboardPen } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
-import { crearLector, obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
+import { crearLector, obtenerCatalogo, obtenerDataset, registroDe, responsableDeArea, resultadosEmpresa } from "@/lib/data";
 import { aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
 import { MESES_CORTOS, fmtNumero, periodoLabel, ultimosMeses } from "@/lib/format";
 import { puedeRegistrar, puedeVerArea, veTodo } from "@/lib/permisos";
@@ -15,7 +15,7 @@ import { EvidenciaEnlaces } from "@/components/evidencia";
 import { Card, EmpresaChip, EstadoBadge, PageHeader, Tendencia, btn, cx } from "@/components/ui";
 import type { Indicador } from "@/lib/types";
 import { esDiaria, hoyLima } from "@/lib/diario";
-import { AreaDiaria } from "./area-diaria";
+import { AreaDiaria, Responsable } from "./area-diaria";
 import { ResumenProyectos } from "./resumen-proyectos";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -33,6 +33,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const area = cat.areas.find((a) => a.slug === slug);
   if (!area) notFound();
   if (!puedeVerArea(u, area.id)) redirect("/");
+  const responsable = await responsableDeArea(area.id);
 
   // Ventas y Marketing: vista por fechas (de fecha a fecha) con tendencia diaria
   if (esDiaria(area)) {
@@ -46,6 +47,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         indicadores={cat.indicadores.filter((i) => i.area_id === area.id)}
         sp={sp}
         puedeRegistrar={puedeRegistrar(u, area.id)}
+        responsable={responsable}
         anual={veTodo(u)}
         gerencia={u.rol === "gerencia"}
         arriba={area.slug === "sistemas" ? <ResumenProyectos empresaId={emps.length === 1 ? emps[0].id : undefined} hoy={hoyLima()} /> : undefined}
@@ -68,6 +70,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         subtitle={
           <>
             <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {periodoLabel(anio, mes)}
+            <Responsable nombre={responsable} />
           </>
         }
       >

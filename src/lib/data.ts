@@ -160,6 +160,18 @@ export function resultadosEmpresa(
   }));
 }
 
+/** Responsable designado de cada área (lo guarda el área en Configuración). */
+const responsablesCacheados = unstable_cache(
+  async () => {
+    const { data, error } = await db().from("usuarios").select("area_id, responsable").eq("activo", true).not("responsable", "is", null);
+    if (error) return [] as [number, string][];
+    return (data ?? []).filter((u) => u.area_id && u.responsable).map((u) => [u.area_id as number, u.responsable as string] as [number, string]);
+  },
+  ["responsables-area-v1"],
+  { revalidate: 300, tags: ["responsables"] },
+);
+export const responsableDeArea = cache(async (areaId: number) => (await responsablesCacheados()).find(([a]) => a === areaId)?.[1] ?? null);
+
 export const nombresUsuarios = cache(async () => {
   const { data } = await db().from("usuarios").select("id, nombre");
   return new Map((data ?? []).map((u) => [u.id as string, u.nombre as string]));
