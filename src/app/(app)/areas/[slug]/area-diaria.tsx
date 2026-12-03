@@ -17,9 +17,9 @@ const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tip
 /** Paleta profesional: cada indicador del área con su color (cian, naranja, verde, violeta, guinda, azul acero) */
 
 /** Colores de marca de cada red social */
-const REDES_ORDEN = ["facebook", "instagram", "tiktok"];
-/** Cada red social conserva siempre su color, aunque se filtre alguna */
-const colorDe = (key: string, index: number) => colorSerie(REDES_ORDEN.includes(key) ? REDES_ORDEN.indexOf(key) : index);
+/** Colores propios de cada red social (definidos por el área: no cambian) */
+const COLORES_REDES: Record<string, string> = { facebook: "#1877f2", instagram: "#ec4899", tiktok: "#111111" };
+const colorDe = (key: string, index: number) => COLORES_REDES[key] ?? colorSerie(index);
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
 const fechaCorta = (f: string) => {
@@ -613,7 +613,7 @@ function GraficosPorSerie({
               tipo="linea"
               alto={150}
               leyenda={false}
-              grosorLinea={REDES_ORDEN.includes(s.key) ? 2.6 : undefined}
+              grosorLinea={COLORES_REDES[s.key] ? 3.4 : undefined}
             />
           </div>
         );
