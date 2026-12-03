@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { BarChart3, BriefcaseBusiness, CalendarRange, ChevronDown, ListChecks, Save, Trash2 } from "lucide-react";
+import { BarChart3, BriefcaseBusiness, CalendarRange, ChevronDown, ExternalLink, Link2, ListChecks, Save, Trash2 } from "lucide-react";
 import { Card, CardHeader, Vacio, btn, btnSm, inputCls, labelCls } from "@/components/ui";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { veTodo } from "@/lib/permisos";
-import { actualizarAvance, borrarActividad, borrarProyecto, crearActividad, crearProyecto } from "./proyectos-actions";
+import { actualizarAvance, borrarActividad, borrarProyecto, crearActividad, crearProyecto, guardarEnlace } from "./proyectos-actions";
 import { BotonEnviar, FormBorrar, SelectorProyecto } from "./proyectos-botones";
 
 interface Proyecto {
@@ -13,6 +13,8 @@ interface Proyecto {
   responsable: string;
   fecha_inicio: string;
   fecha_fin: string;
+  /** Sistema publicado (columna de database/18) */
+  enlace?: string | null;
 }
 
 interface Actividad {
@@ -38,7 +40,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
   if (usuario.rol !== "sistemas" && !veTodo(usuario)) return <>{children}</>;
   if (usuario.rol !== "sistemas") editable = false;
   const [proyectosResult, actividadesResult] = await Promise.all([
-    db().from("proyectos").select("id, nombre, responsable, fecha_inicio, fecha_fin").order("creado_en", { ascending: false }),
+    db().from("proyectos").select("*").order("fecha_inicio", { ascending: false }),
     db()
       .from("proyecto_actividades")
       .select("id, proyecto_id, nombre, responsable, fecha_inicio, fecha_fin, avance")
@@ -71,7 +73,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
   const actividades = (actividadesResult.data ?? []) as Actividad[];
   const abierto = proyectos.find((x) => x.id === feedback.proyecto)?.id;
   const aviso =
-    feedback.guardado && (feedback.guardado === "proyecto" ? "Proyecto guardado." : feedback.guardado === "actividad" ? "Etapa agregada." : feedback.guardado === "borrado" ? "Borrado." : "Avance actualizado.");
+    feedback.guardado && (feedback.guardado === "proyecto" ? "Proyecto guardado." : feedback.guardado === "actividad" ? "Etapa agregada." : feedback.guardado === "borrado" ? "Borrado." : feedback.guardado === "enlace" ? "Enlace guardado." : "Avance actualizado.");
 
   const encabezado = (
     <>
@@ -118,6 +120,11 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
               <Campo label="Fin" id="proyecto-fin">
                 <input id="proyecto-fin" name="fecha_fin" type="date" required className={inputCls} />
               </Campo>
+              <div className="sm:col-span-2">
+                <Campo label="Enlace del sistema (opcional)" id="proyecto-enlace">
+                  <input id="proyecto-enlace" name="enlace" type="url" maxLength={300} pattern="https://.*" className={inputCls} placeholder="https://…" />
+                </Campo>
+              </div>
               <p className="text-[12.5px] text-muted sm:col-span-2">Se crea con 5 etapas de 20 %: análisis de requerimientos, diseño, desarrollo, pruebas y despliegue.</p>
               <BotonEnviar className={`${btn.primary} sm:col-span-2`}>Guardar proyecto</BotonEnviar>
             </form>
@@ -207,6 +214,11 @@ function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { p
         <span className="min-w-[180px] flex-1">
           <span className="block text-[16px] font-semibold text-ink">{proyecto.nombre}</span>
           <span className="block text-[12.5px] text-muted">{proyecto.responsable} · {fechaCorta(proyecto.fecha_inicio)} – {fechaCorta(proyecto.fecha_fin)}</span>
+          {proyecto.enlace && (
+            <a href={proyecto.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline">
+              Abrir proyecto <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
         </span>
         <span className="block h-2 w-[200px] overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
           <span className="block h-full rounded-full bg-brand" style={{ width: `${total}%` }} />
@@ -264,7 +276,23 @@ function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { p
       )}
       {editable && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 px-5 py-2.5">
-          <p className="text-[12px] text-muted">Edita el porcentaje y presiona Enter para guardar.</p>
+          <form action={guardarEnlace} className="flex min-w-[260px] flex-1 items-center gap-1.5">
+            <input type="hidden" name="proyecto_id" value={proyecto.id} />
+            <Link2 className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <input
+              aria-label={`Enlace de ${proyecto.nombre}`}
+              name="enlace"
+              type="url"
+              maxLength={300}
+              pattern="https://.*"
+              defaultValue={proyecto.enlace ?? ""}
+              placeholder="Enlace del sistema (https://…)"
+              className="h-9 min-w-0 flex-1 rounded-lg border border-field-line bg-field px-2.5 text-[13px] text-ink outline-none focus:border-brand focus:ring-2 focus:ring-brand/15"
+            />
+            <BotonEnviar label={`Guardar enlace de ${proyecto.nombre}`} enviando="…" className={`${btnSm.secondary} h-9 w-9 p-0`}>
+              <Save className="h-4 w-4" />
+            </BotonEnviar>
+          </form>
           <FormBorrar action={borrarProyecto} campo="proyecto_id" valor={proyecto.id} pregunta={`¿Borrar «${proyecto.nombre}» y sus etapas?`}>
             <BotonEnviar enviando="Borrando…" className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-muted hover:bg-line-2 hover:text-bad">
               <Trash2 className="h-4 w-4" /> Borrar proyecto

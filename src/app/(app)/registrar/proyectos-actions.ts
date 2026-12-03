@@ -27,6 +27,18 @@ function texto(formData: FormData, campo: string, maximo: number) {
   return typeof valor === "string" ? valor.trim().slice(0, maximo) : "";
 }
 
+/** Enlace del sistema publicado: solo https, o vacío para quitarlo. */
+function enlaceDe(formData: FormData) {
+  const valor = texto(formData, "enlace", 300);
+  if (!valor) return null;
+  try {
+    const u = new URL(valor);
+    return u.protocol === "https:" ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function fechaValida(fecha: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return false;
   const valor = new Date(`${fecha}T00:00:00.000Z`);
@@ -54,8 +66,10 @@ export async function crearProyecto(formData: FormData) {
   const responsable = texto(formData, "responsable", 120);
   const fechaInicio = texto(formData, "fecha_inicio", 10);
   const fechaFin = texto(formData, "fecha_fin", 10);
+  const enlace = enlaceDe(formData);
 
   if (nombre.length < 2 || responsable.length < 2) errorFormulario("Completa el nombre del proyecto y su responsable.");
+  if (enlace === undefined) errorFormulario("El enlace debe empezar con https://");
   if (!fechaValida(fechaInicio) || !fechaValida(fechaFin) || fechaFin < fechaInicio) {
     errorFormulario("Las fechas del proyecto no son válidas.");
   }
@@ -65,7 +79,7 @@ export async function crearProyecto(formData: FormData) {
 
   const { data: proyecto, error } = await db()
     .from("proyectos")
-    .insert({ nombre, responsable, fecha_inicio: fechaInicio, fecha_fin: fechaFin, creado_por: usuario.id })
+    .insert({ nombre, responsable, fecha_inicio: fechaInicio, fecha_fin: fechaFin, creado_por: usuario.id, ...(enlace ? { enlace } : {}) })
     .select("id")
     .single();
   if (error || !proyecto) errorFormulario("No se pudo guardar el proyecto.");
@@ -132,6 +146,16 @@ export async function actualizarAvance(formData: FormData) {
     .maybeSingle();
   if (error) errorFormulario("No se pudo actualizar el avance.");
   resultado("avance", data?.proyecto_id);
+}
+
+export async function guardarEnlace(formData: FormData) {
+  await requerirSistemas();
+  const proyectoId = texto(formData, "proyecto_id", 36);
+  const enlace = enlaceDe(formData);
+  if (enlace === undefined) errorFormulario("El enlace debe empezar con https://");
+  const { error } = await db().from("proyectos").update({ enlace, actualizado_en: new Date().toISOString() }).eq("id", proyectoId);
+  if (error) errorFormulario("No se pudo guardar el enlace.");
+  resultado("enlace", proyectoId);
 }
 
 export async function borrarProyecto(formData: FormData) {

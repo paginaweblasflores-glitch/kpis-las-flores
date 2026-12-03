@@ -1,7 +1,6 @@
-import { ExternalLink } from "lucide-react";
 import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, esExcelEvidencia, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { db } from "@/lib/supabase";
-import { cx } from "./ui";
+import { ListaEvidencias } from "./evidencia-lista";
 
 /** Se mantiene la lectura de enlaces antiguos para no romper registros históricos. */
 export function partirEvidencia(texto: string | null | undefined) {
@@ -49,23 +48,27 @@ export async function EvidenciaEnlaces({
     return { item, href: error || !data ? null : data.signedUrl };
   }));
   return (
-    <ul className={cx("space-y-0.5", className)}>
-      {enlaces.map(({ item, href }, i) => (
-        <li key={i}>
-          {href && /^https?:\/\//i.test(href) ? (
-            <a href={href} target="_blank" rel="noreferrer" title={item} className="inline-flex items-center gap-1 font-semibold text-brand hover:underline">
-              {item.startsWith(EVIDENCIAS_PREFIX)
-                ? compacto ? (esImagenEvidencia(item) ? "Imagen" : esExcelEvidencia(item) ? "Excel" : "PDF") : etiqueta(nombreEvidencia(item), 60)
-                : compacto ? `Enlace ${items.length > 1 ? i + 1 : ""}`.trim() : etiqueta(item, 60)}
-              <ExternalLink className="h-3 w-3 shrink-0" />
-            </a>
-          ) : (
-            <span className="font-semibold text-ink" title={href ? undefined : "No se pudo abrir el archivo"}>
-              {item.startsWith(EVIDENCIAS_PREFIX) ? `${nombreEvidencia(item)} (no disponible)` : item}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <ListaEvidencias
+      className={className}
+      enlaces={enlaces.map(({ item, href }, i) => {
+        const archivo = item.startsWith(EVIDENCIAS_PREFIX);
+        return {
+          href: href && /^https?:\/\//i.test(href) ? href : null,
+          imagen: archivo && esImagenEvidencia(item),
+          titulo: archivo ? nombreEvidencia(item) : item,
+          texto: !(href && /^https?:\/\//i.test(href))
+            ? archivo
+              ? `${nombreEvidencia(item)} (no disponible)`
+              : item
+            : archivo
+              ? compacto
+                ? esImagenEvidencia(item) ? "Imagen" : esExcelEvidencia(item) ? "Excel" : "PDF"
+                : etiqueta(nombreEvidencia(item), 60)
+              : compacto
+                ? `Enlace ${items.length > 1 ? i + 1 : ""}`.trim()
+                : etiqueta(item, 60),
+        };
+      })}
+    />
   );
 }

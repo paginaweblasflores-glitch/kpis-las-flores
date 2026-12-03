@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPen, Download, Flag } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPen, Download, ExternalLink, Flag } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { hoyLima, itemsDe, paraEmpresa, partesFecha, sumarMeses, tiempoEntre, vencimientosA } from "@/lib/diario";
@@ -12,7 +12,7 @@ import { db } from "@/lib/supabase";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { Gantt, LeyendaGantt, escalaPara, type FilaGantt, type Tono } from "@/components/gantt";
 import { BotonPdf } from "@/components/rango-fechas";
-import { Card, EmpresaChip, PageHeader, Vacio, btn, cx } from "@/components/ui";
+import { Card, EmpresaChip, PageHeader, Vacio, btn, btnSm, cx } from "@/components/ui";
 import type { Empresa, Indicador, Movimiento } from "@/lib/types";
 
 const fecha = (f: string) => {
@@ -190,6 +190,8 @@ interface Proyecto {
   responsable: string;
   fecha_inicio: string;
   fecha_fin: string;
+  /** Sistema publicado (columna de database/18) */
+  enlace?: string | null;
 }
 
 interface Etapa {
@@ -208,7 +210,7 @@ const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - D
 /** Cada proyecto se despliega con su propio diagrama, del largo que dure. */
 async function Proyectos({ hoy }: { hoy: string }) {
   const [p, e] = await Promise.all([
-    db().from("proyectos").select("id, nombre, responsable, fecha_inicio, fecha_fin").order("fecha_inicio", { ascending: false }),
+    db().from("proyectos").select("*").order("fecha_inicio", { ascending: false }),
     db().from("proyecto_actividades").select("id, proyecto_id, nombre, responsable, fecha_inicio, fecha_fin, avance").order("fecha_inicio").order("creado_en"),
   ]);
   if (p.error || e.error) return <Vacio titulo="No se pudieron cargar los proyectos" />;
@@ -280,6 +282,11 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
             <span className="block text-[12.5px] text-muted">
               {x.responsable} · {fecha(x.fecha_inicio)} – {fecha(x.fecha_fin)}
             </span>
+            {x.enlace && (
+              <a href={x.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline">
+                Abrir proyecto <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
           </span>
           <span className="w-[200px]">
             <span className="block text-[12.5px] text-muted">{actual ? `Fase actual: ${actual.nombre}` : termino ? "Todas las fases terminadas" : "Sin fases"}</span>
@@ -293,6 +300,14 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
           </span>
         </summary>
         <div className="border-t border-line-2">
+          {x.enlace && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-2 bg-tint px-5 py-2.5">
+              <span className="truncate text-[12.5px] text-muted">{x.enlace.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
+              <a href={x.enlace} target="_blank" rel="noreferrer" className={btnSm.secondary}>
+                <ExternalLink className="h-4 w-4" /> Abrir proyecto
+              </a>
+            </div>
+          )}
           <Gantt {...rango} hoy={hoy} filas={filas} titulo={{ dia: "Por día", semana: "Por semana", mes: "Por mes" }[rango.escala]} ladoTitulo="Avance" />
           <LeyendaGantt
             items={[

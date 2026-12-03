@@ -5,6 +5,7 @@ import { CheckCircle2, FileText, ImageIcon, Link2, Plus, Upload, X } from "lucid
 import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, subirEvidencia } from "@/app/(app)/registrar/actions";
+import { useVisorEvidencias } from "./visor-imagenes";
 
 const LADO_MAX = 1600;
 const PESO_SIN_REDUCIR = 350 * 1024;
@@ -60,6 +61,7 @@ export function EvidenciaEditor({
 }) {
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const visor = useVisorEvidencias();
 
   const cargar = async (archivos: File[]) => {
     if (!archivos.length) return;
@@ -102,9 +104,20 @@ export function EvidenciaEditor({
         <ul className="mb-2 space-y-2">
           {valor.map((ev, k) => (
             <li key={k} className="flex items-center gap-2">
-              {esArchivoEvidencia(ev) ? (
+              {esArchivoEvidencia(ev) && esImagenEvidencia(ev) ? (
+                <button
+                  type="button"
+                  onClick={() => void visor.abrir(valor, ev)}
+                  title="Ver imagen"
+                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[13.5px] hover:border-brand"
+                >
+                  <ImageIcon className="h-4 w-4 shrink-0 text-brand" />
+                  <span className="truncate font-medium text-brand underline-offset-2 hover:underline">{nombreEvidencia(ev)}</span>
+                  {visor.cargando ? <span className="ml-auto text-[12px] text-muted">Abriendo…</span> : <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />}
+                </button>
+              ) : esArchivoEvidencia(ev) ? (
                 <span className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-[13.5px]">
-                  {esImagenEvidencia(ev) ? <ImageIcon className="h-4 w-4 shrink-0 text-brand" /> : <FileText className="h-4 w-4 shrink-0 text-bad" />}
+                  <FileText className="h-4 w-4 shrink-0 text-bad" />
                   <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
                   <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
                 </span>
@@ -166,6 +179,7 @@ export function EvidenciaEditor({
         </div>
       )}
       {error && <p className="mt-1.5 text-[12.5px] text-bad">{error}</p>}
+      {visor.visor}
     </div>
   );
 }

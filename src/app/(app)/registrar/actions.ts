@@ -4,7 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
-import { puedeRegistrar } from "@/lib/permisos";
+import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
 import { camposFaltantes } from "@/lib/kpi";
 import { EVIDENCIAS_BUCKET, EVIDENCIAS_PREFIX, MAX_EVIDENCIA_BYTES, MAX_EVIDENCIAS, esArchivoDeArea, esEvidenciaValida, partirEvidencias, tipoPorNombre } from "@/lib/evidencia";
 import type { Valores } from "@/lib/types";
@@ -278,6 +278,18 @@ export async function guardarResponsable(nombre: string): Promise<ResultadoAccio
   revalidatePath("/registrar");
   revalidatePath("/configuracion");
   return { ok: true, mensaje: "Responsable guardado." };
+}
+
+/** Enlaces temporales (1 h) para ver fotos ya subidas sin salir de la página; solo de áreas que el usuario puede ver. */
+export async function verEvidencias(rutas: string[]): Promise<Record<string, string>> {
+  const u = await requerirUsuario();
+  const propias = [...new Set(rutas)].slice(0, 30).filter((r) => {
+    const area = Number(r.split("/")[1]);
+    return Number.isInteger(area) && puedeVerArea(u, area) && esArchivoDeArea(r, area);
+  });
+  if (!propias.length) return {};
+  const { data } = await db().storage.from(EVIDENCIAS_BUCKET).createSignedUrls(propias, 3600);
+  return Object.fromEntries((data ?? []).flatMap((d) => (d.path && d.signedUrl && !d.error ? [[d.path, d.signedUrl]] : [])));
 }
 
 /**

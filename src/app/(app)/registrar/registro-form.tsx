@@ -9,6 +9,7 @@ import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, guardarRegistro, subirEvidencia } from "./actions";
+import { useVisorEvidencias } from "@/components/visor-imagenes";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
 
 /** codigo → "anio-mes" → valores */
@@ -49,6 +50,7 @@ export function RegistroForm(props: {
 }) {
   const router = useRouter();
   const [pendiente, start] = useTransition();
+  const visor = useVisorEvidencias();
   const [accion, setAccion] = useState<"guardar" | "enviar" | null>(null);
   const responsable = props.responsableInicial;
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -333,7 +335,13 @@ export function RegistroForm(props: {
                               {esArchivoEvidencia(ev) ? (
                                 <span className="flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3.5 text-[14px]">
                                   {esImagenEvidencia(ev) ? <ImageIcon className="h-4 w-4 shrink-0 text-brand" /> : <FileText className="h-4 w-4 shrink-0 text-bad" />}
-                                  <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
+                                  {esImagenEvidencia(ev) ? (
+                                    <button type="button" title="Ver imagen" onClick={() => void visor.abrir(bloques[ind.id].evidencias, ev)} className="truncate text-left font-medium text-brand hover:underline">
+                                      {nombreEvidencia(ev)}
+                                    </button>
+                                  ) : (
+                                    <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
+                                  )}
                                   <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
                                 </span>
                               ) : (
@@ -458,7 +466,7 @@ export function RegistroForm(props: {
       {/* Acciones fijas en móvil */}
       {!bloqueado && (
         <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">{acciones(true)}</div>
-      )}
+      )}      {visor.visor}
     </div>
   );
 }
