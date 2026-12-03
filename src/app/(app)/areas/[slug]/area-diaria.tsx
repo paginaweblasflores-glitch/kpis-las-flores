@@ -1,21 +1,25 @@
 import Link from "next/link";
-import { CalendarRange, ClipboardPen, Download } from "lucide-react";
+import { CalendarRange, ClipboardPen, Download, UserCheck } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, clavePrecio, claveRed, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, clavePrecio, claveRed, comprasEn, nombreUnidad, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { TablaConteo } from "@/components/tabla-conteo";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
 import { GraficoDiario, type Serie } from "@/components/charts";
+import { COLOR_UNICO, colorSerie } from "@/lib/paleta";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { BotonPdf, RangoFechas } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, btn, btnSm, cx } from "@/components/ui";
 import type { Area, Empresa, Indicador, ItemLinea, Movimiento, UnidadIndicador } from "@/lib/types";
 
 const COLUMNAS = "id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en";
-const SERIES_COLORES = ["#2e5e4e", "#a0561c", "#5b2333"];
-const COLORES_REDES: Record<string, string> = { facebook: "#0866ff", instagram: "#f97316", tiktok: "#000000" };
-const colorSerie = (key: string, index: number) => COLORES_REDES[key] ?? SERIES_COLORES[index % SERIES_COLORES.length];
+/** Paleta profesional: cada indicador del área con su color (cian, naranja, verde, violeta, guinda, azul acero) */
+
+/** Colores de marca de cada red social */
+/** Colores propios de cada red social (definidos por el área: no cambian) */
+const COLORES_REDES: Record<string, string> = { facebook: "#1877f2", instagram: "#ec4899", tiktok: "#111111" };
+const colorDe = (key: string, index: number) => COLORES_REDES[key] ?? colorSerie(index);
 const fechaValida = (x: string | undefined) => (x && /^\d{4}-\d{2}-\d{2}$/.test(x) ? x : null);
 
 const fechaCorta = (f: string) => {
@@ -36,6 +40,9 @@ export async function AreaDiaria({
   sp,
   puedeRegistrar,
   arriba,
+  anual = false,
+  gerencia = false,
+  responsable = null,
 }: {
   area: Area;
   empresas: Empresa[];
@@ -45,9 +52,15 @@ export async function AreaDiaria({
   puedeRegistrar: boolean;
   /** Bloque propio del área, antes de los indicadores (Sistemas: proyectos) */
   arriba?: React.ReactNode;
+  /** Gerencia y Administración: por defecto todo el año */
+  anual?: boolean;
+  /** Gerencia: solo Trimestre, Semestre y Año */
+  gerencia?: boolean;
+  /** Responsable designado del área */
+  responsable?: string | null;
 }) {
   const hoy = hoyLima();
-  let desde = fechaValida(param(sp, "desde")) ?? `${hoy.slice(0, 8)}01`;
+  let desde = fechaValida(param(sp, "desde")) ?? (anual ? `${hoy.slice(0, 4)}-01-01` : `${hoy.slice(0, 8)}01`);
   let hasta = fechaValida(param(sp, "hasta")) ?? hoy;
   if (hasta > hoy) hasta = hoy;
   if (desde > hasta) [desde, hasta] = [hasta, desde];
@@ -112,6 +125,7 @@ export async function AreaDiaria({
         subtitle={
           <>
             <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {rango}
+            <Responsable nombre={responsable} />
           </>
         }
       >
@@ -126,7 +140,7 @@ export async function AreaDiaria({
       </PageHeader>
 
       <div className="no-print mb-6">
-        <RangoFechas desde={desde} hasta={hasta} hoy={hoy} />
+        <RangoFechas desde={desde} hasta={hasta} hoy={hoy} vistas={gerencia ? ["trimestre", "semestre", "anio"] : undefined} />
       </div>
 
       <div className="space-y-6">
@@ -144,7 +158,7 @@ export async function AreaDiaria({
               {global ? (
                 <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
               ) : (
-                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} />
+                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} color={COLOR_UNICO} />
               )}
             </Card>
           );
@@ -259,25 +273,29 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
   return { principal, unidad, lineas, titulo };
 }
 
-/** Serie por fecha para el gráfico. */
-function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null) {
+const MES_GRAF = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
+
+/** Serie por fecha para el gráfico; si los registros abarcan más de 2 meses, una barra por mes. */
+function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null, porMes = false, color: string = COLOR_UNICO) {
   const cap = ind.captura!;
   // Totales (CRM, seguidores): la línea arranca en el último registro anterior al rango
   const regs = [...(previo ? [previo] : []), ...registrosDe(movs)];
-  const fechas = [...new Set(regs.map((m) => m.fecha))].sort();
+  const grupo = (f: string) => (porMes ? f.slice(0, 7) : f);
+  const fechas = [...new Set(regs.map((m) => grupo(m.fecha)))].sort();
+  const delDiaTxt = porMes ? "del mes" : "del día";
   const stock = camposStock(ind);
   const redes = cap.lineas?.redes ?? [];
   const multi = !cap.lineas && stock.length > 1;
   const cuenta = cap.items?.cuenta;
   // Publicidad: barras apiladas por red (Facebook, Instagram, TikTok)
   const series: Serie[] = redes.length
-    ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorSerie(r.key, i) }))
+    ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorDe(r.key, i) }))
     : multi
-      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i) }))
-      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} del día` : cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
+      ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorDe(c.key, i) }))
+      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color }];
   const datos = fechas.map((f) => {
-    const delDia = regs.filter((m) => m.fecha === f);
-    const fila: Record<string, string | number | null> = { label: fechaCorta(f) };
+    const delDia = regs.filter((m) => grupo(m.fecha) === f);
+    const fila: Record<string, string | number | null> = { label: porMes ? `${MES_GRAF[Number(f.slice(5, 7)) - 1]} ${f.slice(2, 4)}` : fechaCorta(f) };
     if (redes.length) {
       for (const r of redes) fila[r.key] = delDia.reduce((s, m) => s + (m.valores[claveRed(cap.lineas!.key, r.key)] ?? 0), 0);
     } else if (multi) {
@@ -304,6 +322,7 @@ function DetalleIndicador({
   periodo,
   previo,
   firmadas,
+  color,
 }: {
   ind: Indicador;
   movs: Movimiento[];
@@ -311,10 +330,14 @@ function DetalleIndicador({
   periodo: Periodo;
   previo: Movimiento | null;
   firmadas: Map<string, string>;
+  color: string;
 }) {
   const cap = ind.captura!;
   const r = resumenRango(ind, movs, previo, hist, periodo);
-  const g = seriePorDia(ind, movs, previo);
+  // Una barra por mes solo si los registros abarcan más de 2 meses; si no, por día (se ve el detalle)
+  const fechasRegs = registrosDe(movs).map((m) => Date.parse(m.fecha));
+  const porMes = fechasRegs.length > 1 && Math.max(...fechasRegs) - Math.min(...fechasRegs) > 62 * 864e5;
+  const g = seriePorDia(ind, movs, previo, porMes, color);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
   const conGrafico = cap.grafico !== false;
@@ -603,6 +626,7 @@ function GraficosPorSerie({
 function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimiento[]; periodo: Periodo }) {
   const it = ind.captura!.items!;
   const productos = preciosEn(it, movs, periodo.desde, periodo.hasta);
+  const compras = comprasEn(it, movs, periodo.desde, periodo.hasta).filter((c) => c.cantidad > 0);
   const con = productos.filter((p) => p.precio !== null);
   const sin = productos.filter((p) => p.precio === null);
   const base = new Set(con.map((p) => p.fechaPrevio).filter(Boolean));
@@ -621,9 +645,50 @@ function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimi
   return (
     <div className="border-t border-line-2 p-5">
       {con.length > 0 && (
-        <GraficosPorSerie datos={datos} series={con.map((p, i) => ({ key: p.id, nombre: p.nombre, color: SERIES_COLORES[i % SERIES_COLORES.length] }))} unidad="soles" menorEsMejor />
+        <GraficosPorSerie datos={datos} series={con.map((p, i) => ({ key: p.id, nombre: p.nombre, color: colorSerie(i) }))} unidad="soles" menorEsMejor />
       )}
       {sin.length > 0 && <p className="mt-3 text-[13px] text-muted">Sin precio en el rango: {sin.map((p) => p.nombre).join(", ")}</p>}
+      {compras.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <p className="mb-1.5 text-[13px] font-semibold text-ink">Compras de Logística en el rango</p>
+          <table className="w-full min-w-[480px] text-[13.5px]">
+            <thead>
+              <tr className="border-b border-line text-left text-[12px] uppercase tracking-wider text-muted">
+                <th className="py-1.5 pr-3 font-semibold">Producto</th>
+                <th className="py-1.5 pr-3 text-right font-semibold">Cantidad</th>
+                <th className="py-1.5 pr-3 text-right font-semibold">Total</th>
+                <th className="py-1.5 text-right font-semibold">Precio promedio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {compras.map((c) => (
+                <tr key={c.id} className="border-b border-line-2">
+                  <td className="py-1.5 pr-3 text-ink">{c.nombre}</td>
+                  <td className="py-1.5 pr-3 text-right tabular">
+                    {fmtNumero(c.cantidad)} {nombreUnidad(c.unidad, c.cantidad)}
+                  </td>
+                  <td className="py-1.5 pr-3 text-right tabular">{fmtNumero(c.total, "soles")}</td>
+                  <td className="py-1.5 text-right font-semibold tabular">
+                    {fmtNumero(c.promedio, "soles")}
+                    {c.unidad && <span className="font-normal text-muted"> por {nombreUnidad(c.unidad, 1)}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-[12.5px] text-muted">Precio promedio = total pagado ÷ cantidad comprada (si se compró a varios precios, pesa más lo que más se compró).</p>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** «Responsable: Nombre» bajo el título del área (si el área ya lo definió). */
+export function Responsable({ nombre }: { nombre: string | null }) {
+  if (!nombre) return null;
+  return (
+    <span className="mt-1 flex items-center gap-1.5 text-[13px]">
+      <UserCheck className="h-3.5 w-3.5 text-brand" /> Responsable: <span className="font-semibold text-ink">{nombre}</span>
+    </span>
   );
 }

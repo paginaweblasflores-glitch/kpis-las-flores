@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardPen, Gauge, LayoutGrid } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
 import { alcance, calcularAlertas, TIPO_ALERTA_LABEL } from "@/lib/alertas";
-import { aniosDisponibles, leerPeriodo, param, type SearchParams } from "@/lib/periodo";
+import { aniosDisponibles, etiquetaVista, leerPeriodo, leerVista, rangoDeParte, type SearchParams } from "@/lib/periodo";
 import { MESES_CORTOS, fmtCompacto, fmtNumero, periodoLabel } from "@/lib/format";
 import { puedeRegistrar, veTodo } from "@/lib/permisos";
 import { PeriodoSelector } from "@/components/periodo-selector";
-import { SelectorPeriodoGerencia } from "@/components/selector-periodo-gerencia";
+import { SelectorVista } from "@/components/selector-vista";
+import { TablaMeses } from "@/components/tabla-meses";
 import { textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { AreaIcon } from "@/components/iconos";
 import { BotonVerAvisos } from "@/components/avisos-campana";
@@ -24,6 +26,8 @@ const DESTACADOS = ["ventas_generadas", "satisfaccion_postventa", "costo_persona
 export default async function PanelPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const u = await requerirUsuario();
+  // Gerencia no usa el panel: entra directo a los indicadores de las áreas
+  if (u.rol === "gerencia") redirect("/areas/ventas");
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
   // Ventas y Marketing registran a diario: por defecto ven el mes en curso (el resto, el mes cerrado)
   const areaDiaria = !veTodo(u) && esDiaria(cat.areas.find((a) => a.id === u.area_id));
@@ -31,27 +35,18 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   const todoDiario = veTodo(u) && cat.areas.every((a) => esDiaria(a));
   const hoyP = partesFecha(hoyLima());
   const periodoInicial = (areaDiaria || todoDiario) && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
-  const modoParametro = param(sp, "vistaPeriodo");
-  const modoPeriodo: "mes" | "trimestre" | "anio" =
-    u.rol === "gerencia" && (modoParametro === "trimestre" || modoParametro === "anio") ? modoParametro : "mes";
-  const trimestreParametro = Number(param(sp, "trimestre"));
-  const trimestre = Number.isInteger(trimestreParametro) && trimestreParametro >= 1 && trimestreParametro <= 4
-    ? trimestreParametro
-    : Math.ceil(periodoInicial.mes / 3);
-  const anio = periodoInicial.anio;
-  const mes = modoPeriodo === "trimestre" ? (trimestre - 1) * 3 + 1 : modoPeriodo === "anio" ? 1 : periodoInicial.mes;
-  const mesesVista = modoPeriodo === "trimestre"
-    ? [1, 2, 3].map((n) => (trimestre - 1) * 3 + n)
-    : modoPeriodo === "anio"
-      ? Array.from({ length: 12 }, (_, i) => i + 1)
-      : [mes];
-  const periodosVista = mesesVista.map((mesVista) => ({ anio, mes: mesVista }));
-  const etiquetaPeriodo = modoPeriodo === "trimestre"
-    ? `Trimestre ${trimestre} · ${anio}`
-    : modoPeriodo === "anio"
-      ? `Año ${anio}`
-      : periodoLabel(anio, mes);
-  const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
+  // Gerencia y Administración: por Mes, Bimestre, Trimestre o Año (por defecto, el año en curso)
+  const hoy = hoyLima();
+  const vistaSel = veTodo(u) ? leerVista(sp, hoy) : null;
+  const anio = vistaSel ? vistaSel.anio : periodoInicial.anio;
+  const mes = vistaSel ? vistaSel.meses[vistaSel.meses.length - 1] : periodoInicial.mes;
+  const periodosVista = (vistaSel ? vistaSel.meses : [mes]).map((mesVista) => ({ anio, mes: mesVista }));
+  const variosMeses = periodosVista.length > 1;
+  const etiquetaPeriodo = vistaSel ? etiquetaVista(vistaSel.anio, vistaSel.vista, vistaSel.n) : periodoLabel(anio, mes);
+  // «Ver detalle» abre el área con las mismas fechas del periodo elegido
+  const rangoVista = vistaSel ? rangoDeParte(vistaSel.anio, vistaSel.vista, vistaSel.n, hoy) : null;
+  const qsDetalle = (anioP: number, mesP: number) => (rangoVista ? `desde=${rangoVista.desde}&hasta=${rangoVista.hasta}` : `anio=${anioP}&mes=${mesP}`);
+  const dsPropio = await obtenerDataset(true);
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";
   const qs = `anio=${anio}&mes=${mes}`;
@@ -111,14 +106,8 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   return (
     <div className="mx-auto max-w-[1400px]">
       <PageHeader title="Panel principal" subtitle={subtitulo}>
-        {u.rol === "gerencia" ? (
-          <SelectorPeriodoGerencia
-            anio={anio}
-            mes={mes}
-            trimestre={trimestre}
-            modo={modoPeriodo}
-            anios={[...new Set([...aniosDisponibles(), hoyP.anio])].sort((a, b) => a - b)}
-          />
+        {vistaSel ? (
+          <SelectorVista anio={vistaSel.anio} vista={vistaSel.vista} n={vistaSel.n} hoy={hoy} modo="periodo" />
         ) : (
           <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
         )}
@@ -241,8 +230,31 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       {/* Destacados (Gerencia / Administración) */}
       {veTodo(u) && (
         <>
-          {periodosVista.map((p) => {
-            const qsPeriodo = `anio=${p.anio}&mes=${p.mes}`;
+          {variosMeses ? (
+            <div>
+              <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {etiquetaPeriodo}</SectionTitle>
+              <div className="space-y-4">
+                {empresas.map((e) => (
+                  <Card key={e.id}>
+                    {empresas.length > 1 && (
+                      <div className="border-b border-line-2 px-5 py-3">
+                        <EmpresaChip empresa={e} />
+                      </div>
+                    )}
+                    <TablaMeses
+                      cat={cat}
+                      ds={ds}
+                      empresa={e}
+                      inds={DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean)}
+                      periodos={periodosVista}
+                      conArea
+                    />
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ) : periodosVista.map((p) => {
+            const qsPeriodo = qsDetalle(p.anio, p.mes);
             return (
               <div key={`destacados-${p.mes}`}>
                 <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {periodoLabel(p.anio, p.mes)}</SectionTitle>
@@ -304,12 +316,30 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
         <div>
           <SectionTitle icon={<LayoutGrid className="h-4 w-4" />}>{veTodo(u) ? "Resultados por área" : "Mis indicadores"}</SectionTitle>
           <div className="space-y-4">
-            {periodosVista.map((p) => {
-              const qsPeriodo = `anio=${p.anio}&mes=${p.mes}`;
+            {variosMeses && areas.map((a) => (
+              <Card key={a.id}>
+                <CardHeader
+                  icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
+                  title={a.nombre}
+                  right={
+                    <Link href={`/areas/${a.slug}?${qsDetalle(anio, mes)}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+                      Ver detalle <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  }
+                />
+                {empresas.map((e) => (
+                  <div key={e.id}>
+                    {empresas.length > 1 && <div className="border-t border-line-2 px-5 pt-3"><EmpresaChip empresa={e} className="text-[12px]" /></div>}
+                    <TablaMeses cat={cat} ds={ds} empresa={e} inds={cat.indicadores.filter((i) => i.area_id === a.id)} periodos={periodosVista} />
+                  </div>
+                ))}
+              </Card>
+            ))}
+            {!variosMeses && periodosVista.map((p) => {
+              const qsPeriodo = qsDetalle(p.anio, p.mes);
               const celdasPeriodo = celdasDeMes(p.mes);
               return (
                 <section key={`areas-${p.mes}`} className="space-y-4">
-                  {periodosVista.length > 1 && <h3 className="text-[15px] font-semibold text-ink">{periodoLabel(p.anio, p.mes)}</h3>}
                   {areas.map((a) => {
                     const inds = cat.indicadores.filter((i) => i.area_id === a.id);
                     return (

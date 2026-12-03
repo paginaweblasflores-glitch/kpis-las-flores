@@ -2,13 +2,14 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ListPlus, Plus, Save, X } from "lucide-react";
+import { ChevronDown, ListPlus, Paperclip, Plus, Save, X } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { esArchivoEvidencia } from "@/lib/evidencia";
 import { TablaConteo } from "@/components/tabla-conteo";
 import { btn, btnSm, cx, inputCls, inputSmCls, labelCls, textareaCls } from "@/components/ui";
 import { fmtFecha } from "@/lib/format";
+import { UNIDADES_COMPRA } from "@/lib/diario";
 import { descartarEvidencia } from "./actions";
 import { guardarOpciones } from "./diario-actions";
 import type { ItemLinea, ItemsCaptura } from "@/lib/types";
@@ -20,16 +21,18 @@ export interface ItemForm {
   titulo: string;
   ok: boolean | null;
   numero: string;
+  /** Precios: cantidad comprada (productos de Logística) */
+  cantidad: string;
   registrado?: string;
   textos: Record<string, string>;
   /** Conteo por producto: lo escrito en Kardex y Stock actual */
   tabla: Record<string, { nombre: string; kardex: string; stock: string }>;
 }
 
-export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", textos: {}, tabla: {} });
+export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", cantidad: "", textos: {}, tabla: {} });
 
 export const itemsForm = (l: ItemLinea[]): ItemForm[] =>
-  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {}, tabla: Object.fromEntries((x.tabla ?? []).map((t) => [t.id, { nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }])) })) : [itemVacio()];
+  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), cantidad: x.cantidad == null ? "" : String(x.cantidad), registrado: x.registrado, textos: x.textos ?? {}, tabla: Object.fromEntries((x.tabla ?? []).map((t) => [t.id, { nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }])) })) : [itemVacio()];
 
 /** Productos del conteo; uno retirado de la lista se conserva en el registro que ya lo tenía. */
 const filasConteo = (it: ItemsCaptura, x: ItemForm) => {
@@ -44,6 +47,25 @@ const filasConteo = (it: ItemsCaptura, x: ItemForm) => {
 /** Nombres ya usados de ese tipo, sin repetir. */
 const nombresDe = (l: ItemLinea[], tipo: string) => [...new Map(l.filter((x) => x.tipo === tipo).map((x) => [x.titulo.trim().toLowerCase(), x.titulo.trim()])).values()].sort((a, b) => a.localeCompare(b, "es"));
 
+/** Con más de 2 filas, cada una se pliega en una línea: lo que es, si está conforme y sus evidencias. */
+const PLEGAR_DESDE = 3;
+
+function resumenFila(it: ItemsCaptura, x: ItemForm) {
+  const partes: string[] = [];
+  const tipo = it.tipos?.find((t) => t.key === x.tipo)?.label;
+  if (tipo) partes.push(tipo);
+  if (it.tabla) {
+    const n = Object.values(x.tabla).filter((t) => t.kardex.trim() || t.stock.trim()).length;
+    partes.push(n ? `${n} ${n === 1 ? "producto" : "productos"}` : "Sin llenar");
+  } else {
+    const titulo = (it.opciones?.find((o) => o.id === x.opcion)?.nombre ?? x.titulo).trim();
+    if (titulo) partes.push(titulo.replace(/\s+/g, " "));
+    else if (!(it.lista === "fija" && it.opciones?.length === 1)) partes.push("Sin llenar");
+  }
+  if (it.numero && x.numero.trim()) partes.push(it.numero.unidad === "soles" ? `S/ ${x.numero}` : x.numero);
+  return partes.join(" · ");
+}
+
 /** Filas cualitativas: texto u opción de la lista, con Sí/No y cantidad. Cada fila cuenta como uno. */
 export function ItemsEditor({
   idBase,
@@ -56,6 +78,8 @@ export function ItemsEditor({
   evidenciaObligatoria,
   subiendo,
   onSubiendo,
+  error,
+  ocupadas = [],
 }: {
   idBase: string;
   areaId: number;
@@ -69,8 +93,33 @@ export function ItemsEditor({
   evidenciaObligatoria: boolean;
   subiendo: boolean;
   onSubiendo: (v: boolean) => void;
+  /** Error al guardar: si nombra una fila («Registro 7: …»), esa fila se abre */
+  error?: string | null;
+  /** Opciones ya registradas en otro registro del mes (unicaAlMes): se ven pero no se eligen */
+  ocupadas?: string[];
 }) {
   const ops = it.opciones;
+  const plegar = valor.length >= PLEGAR_DESDE;
+  // Filas abiertas (por posición); la que se agrega aparece abierta
+  const [abiertas, setAbiertas] = useState<Set<number>>(() => new Set());
+  const alternar = (k: number) =>
+    setAbiertas((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  const fila = error?.match(new RegExp(`^${it.label} (\\d+):`))?.[1];
+  const [errorVisto, setErrorVisto] = useState(error);
+  if (error !== errorVisto) {
+    setErrorVisto(error);
+    if (fila) setAbiertas((s) => new Set(s).add(Number(fila) - 1));
+  }
+  // Lista fija de una sola opción (un solo almacén): no se muestra, no hay nada que elegir
+  const unica = it.lista === "fija" && ops?.length === 1;
+  // Con lista única al mes (Conteo 1…4) el encabezado es lo elegido, no un número de fila
+  const encabezado = (x: ItemForm, k: number) =>
+    it.unicaAlMes ? (ops?.find((o) => o.id === x.opcion)?.nombre ?? it.label) : `${it.label} ${k + 1}`;
   const set = (k: number, p: Partial<ItemForm>) => onChange((l) => l.map((x, j) => (j === k ? { ...x, ...p } : x)));
 
   if (ops && ops.length === 0 && !bloqueado) {
@@ -84,29 +133,60 @@ export function ItemsEditor({
   return (
     <div>
       <div className="space-y-3">
-        {valor.map((x, k) => (
-          <div key={k} className={cx("rounded-xl border p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[13.5px] font-semibold text-brand">
-                {it.label} {k + 1}
-                {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
-              </p>
+        {valor.map((x, k) => {
+          const cerrada = plegar && !abiertas.has(k);
+          return (
+          <div key={k} className={cx("rounded-xl border", cerrada ? "px-1.5 py-1" : "p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
+            <div className={cx("flex items-center justify-between gap-2", !cerrada && "mb-2")}>
+              {plegar ? (
+                <button
+                  type="button"
+                  onClick={() => alternar(k)}
+                  aria-expanded={!cerrada}
+                  title={cerrada ? "Ver todo" : "Ocultar"}
+                  className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-[13.5px]", cerrada && "px-2 py-1.5 hover:bg-tint")}
+                >
+                  <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform", cerrada && "-rotate-90")} />
+                  <span className="shrink-0 font-semibold text-brand">{encabezado(x, k)}</span>
+                  {cerrada ? (
+                    <>
+                      <span className="min-w-0 flex-1 truncate text-ink">{resumenFila(it, x)}</span>
+                      {it.estado && x.ok !== null && <span className={cx("shrink-0 font-semibold", x.ok ? "text-ok" : "text-bad")}>{x.ok ? "Sí" : "No"}</span>}
+                      {x.evidencias.length > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted">
+                          <Paperclip className="h-3.5 w-3.5" /> {x.evidencias.length}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    x.registrado && <span suppressHydrationWarning className="font-normal text-muted">{fmtFecha(x.registrado, true)}</span>
+                  )}
+                </button>
+              ) : (
+                <p className="text-[13.5px] font-semibold text-brand">
+                  {encabezado(x, k)}
+                  {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
+                </p>
+              )}
               {!bloqueado && valor.length > 1 && (
                 <button
                   type="button"
                   disabled={subiendo}
                   onClick={() => {
                     onChange((l) => l.filter((_, j) => j !== k));
+                    // Las filas abiertas después de la quitada suben un lugar
+                    setAbiertas((s) => new Set([...s].filter((j) => j !== k).map((j) => (j > k ? j - 1 : j))));
                     // Sus fotos se borran del almacenamiento (si ningún registro guardado las usa)
                     for (const ev of x.evidencias) if (esArchivoEvidencia(ev)) void descartarEvidencia(ev).catch(() => undefined);
                   }}
                   aria-label={`Quitar ${it.label.toLowerCase()} ${k + 1}`}
-                  className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
+            {!cerrada && (<>
             {it.tipos && (
               <div role="radiogroup" aria-label={`Tipo de ${it.label.toLowerCase()} ${k + 1}`} className={cx("grid grid-cols-2 gap-2", (x.tipo || bloqueado) && "mb-3")}>
                 {it.tipos.map((t) => (
@@ -124,7 +204,7 @@ export function ItemsEditor({
               </div>
             )}
             {(!it.tipos || x.tipo) && (<>
-            {!it.tabla && (
+            {!it.tabla && !unica && (
               <label htmlFor={`${idBase}-t${k}`} className={labelCls}>
                 {it.titulo.label} <span className="text-bad">*</span>
               </label>
@@ -144,7 +224,7 @@ export function ItemsEditor({
                         )
                 }
               />
-            ) : bloqueado ? (
+            ) : unica ? null : bloqueado ? (
               <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14.5px] text-ink">{x.titulo}</p>
             ) : ops ? (
               <Desplegable
@@ -154,7 +234,10 @@ export function ItemsEditor({
                 onChange={(v) => set(k, { opcion: v, titulo: ops.find((o) => o.id === v)?.nombre ?? x.titulo })}
                 placeholder="Elige de la lista…"
                 opciones={[
-                  ...ops.map((o) => ({ value: o.id, label: o.nombre })),
+                  ...ops.map((o) => {
+                    const usada = it.unicaAlMes && o.id !== x.opcion && (ocupadas.includes(o.id) || valor.some((y, j) => j !== k && y.opcion === o.id));
+                    return { value: o.id, label: o.nombre, deshabilitada: usada, nota: usada ? "Ya registrado" : undefined };
+                  }),
                   // Opción retirada de la lista: se mantiene en este registro
                   ...(x.opcion && !ops.some((o) => o.id === x.opcion) ? [{ value: x.opcion, label: x.titulo }] : []),
                 ]}
@@ -246,11 +329,18 @@ export function ItemsEditor({
               </div>
             )}
             </>)}
+            </>)}
           </div>
-        ))}
+          );
+        })}
       </div>
       {!bloqueado && (
-        <button type="button" onClick={() => onChange((l) => [...l, itemVacio()])} className={cx(btnSm.secondary, "mt-2")}>
+        <button
+          type="button"
+          onClick={() => {
+            setAbiertas((s) => new Set(s).add(valor.length));
+            onChange((l) => [...l, itemVacio()]);
+          }} className={cx(btnSm.secondary, "mt-2")}>
           <Plus className="h-4 w-4" /> Agregar {it.label.toLowerCase()}
         </button>
       )}
@@ -261,13 +351,15 @@ export function ItemsEditor({
 /** El área edita su propia lista (manuales, plan de capacitaciones, certificados y cada cuánto vencen). */
 export function EditarLista({ indicadorId, it }: { indicadorId: number; it: ItemsCaptura }) {
   const conMeses = it.modo === "vencimientos";
+  // Productos: si los compra Logística se anota también la cantidad
+  const conLogistica = it.modo === "precios";
   // Primera vez (productos): se definen juntos
   const primera = it.lista === "permanente" && (it.opciones?.length ?? 0) === 0;
-  const inicial = () => (it.opciones ?? []).map((o) => ({ id: o.id as string | undefined, nombre: o.nombre, meses: String(o.meses ?? "") }));
+  const inicial = () => (it.opciones ?? []).map((o) => ({ id: o.id as string | undefined, nombre: o.nombre, meses: String(o.meses ?? ""), logistica: Boolean(o.logistica), unidad: o.unidad ?? "" }));
   const [abierto, setAbierto] = useState(false);
   // Lo que había en la lista al abrirla
   const [vistas, setVistas] = useState(() => inicial().map((x) => x.id!));
-  const [filas, setFilas] = useState(() => (primera ? Array.from({ length: 10 }, () => ({ id: undefined as string | undefined, nombre: "", meses: "" })) : inicial()));
+  const [filas, setFilas] = useState(() => (primera ? Array.from({ length: 10 }, () => ({ id: undefined as string | undefined, nombre: "", meses: "", logistica: true, unidad: "" })) : inicial()));
   const [error, setError] = useState<string | null>(null);
   const [pendiente, start] = useTransition();
   const router = useRouter();
@@ -279,7 +371,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
         onClick={() => {
           const f = inicial();
           setVistas(f.map((x) => x.id!));
-          setFilas(f.length ? f : [{ id: undefined, nombre: "", meses: "" }]);
+          setFilas(f.length ? f : [{ id: undefined, nombre: "", meses: "", logistica: true, unidad: "" }]);
           setError(null);
           setAbierto(true);
         }}
@@ -294,6 +386,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
     <div className="rounded-xl border border-line bg-tint p-3.5">
       <p className="mb-2 text-[13.5px] font-semibold text-ink">{primera ? "Define tus productos principales" : `Lista de ${it.titulo.label.toLowerCase()}`}</p>
       {primera && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">Solo la primera vez. Incluye la unidad, por ejemplo «Arroz (kg)».</p>}
+      {conLogistica && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">«Incluye logística»: elige la unidad en que se compra (saco, litro, caja…); se anota cantidad y precio por esa unidad, y sale el total. Sin marcar, otra área entrega el precio consolidado y solo se anota el precio.</p>}
       <div className="space-y-2">
         {filas.map((x, k) => (
           <div key={k} className="flex items-center gap-2">
@@ -318,6 +411,30 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
                 meses
               </label>
             )}
+            {conLogistica && (
+              <label className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-ink-2" title="Márcalo si lo compra Logística: se anota la cantidad y sale el total. Sin marcar, otra área entrega el precio ya consolidado.">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[#2e5e4e]"
+                  checked={x.logistica}
+                  onChange={(e) => setFilas((l) => l.map((y, j) => (j === k ? { ...y, logistica: e.target.checked } : y)))}
+                />
+                Incluye logística
+              </label>
+            )}
+            {conLogistica && x.logistica && (
+              <div className="w-[118px] shrink-0">
+                <Desplegable
+                  ariaLabel={`Unidad de compra de ${x.nombre || k + 1}`}
+                  value={x.unidad}
+                  onChange={(v) => setFilas((l) => l.map((y, j) => (j === k ? { ...y, unidad: v } : y)))}
+                  placeholder="Unidad…"
+                  variante="campoSm"
+                  anchoMin={140}
+                  opciones={Object.entries(UNIDADES_COMPRA).map(([v, [sing]]) => ({ value: v, label: sing }))}
+                />
+              </div>
+            )}
             <button type="button" onClick={() => setFilas((l) => l.filter((_, j) => j !== k))} aria-label={`Quitar ${x.nombre || k + 1}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad">
               <X className="h-4 w-4" />
             </button>
@@ -326,7 +443,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
       </div>
       {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setFilas((l) => [...l, { id: undefined, nombre: "", meses: "" }])} className={btnSm.secondary}>
+        <button type="button" onClick={() => setFilas((l) => [...l, { id: undefined, nombre: "", meses: "", logistica: true, unidad: "" }])} className={btnSm.secondary}>
           <Plus className="h-4 w-4" /> Agregar
         </button>
         {!primera && (
@@ -346,7 +463,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
             const quitados = it.lista === "permanente" ? (it.opciones ?? []).filter((o) => vistas.includes(o.id) && !filas.some((x) => x.id === o.id && x.nombre.trim())).map((o) => o.nombre) : [];
             if (quitados.length && !confirm(`Se eliminará: ${quitados.join(", ")}. ¿Continuar?`)) return;
             start(async () => {
-              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null })), vistas);
+              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null, logistica: conLogistica && x.logistica, unidad: x.unidad || null })), vistas);
               if (!r.ok) {
                 setError(r.error ?? "No se pudo guardar la lista.");
                 return;

@@ -57,6 +57,10 @@ export interface OpcionLista {
   meses?: number;
   /** Solo para estos negocios (almacenes); sin esto, vale para todos */
   empresas?: number[];
+  /** Precios: lo compra Logística, así que se anota también la cantidad (el total sale solo) */
+  logistica?: boolean;
+  /** Unidad en que se compra siempre (saco, litro, caja...): cantidad y precio van en esta unidad */
+  unidad?: string;
 }
 
 /** Registros cualitativos: cada fila es un texto o una opción de la lista y cuenta como uno. */
@@ -81,6 +85,8 @@ export interface ItemsCaptura {
   cuenta: string;
   /** plan y vencimientos: valor con el tamaño de la lista */
   total?: string;
+  /** Cada opción de la lista se registra una sola vez al mes (Conteo 1…4) */
+  unicaAlMes?: boolean;
   /** Sí / No por fila (conforme, se solucionó) */
   estado?: { key: string; label: string };
   /** Cantidad por fila (participantes) o precio en soles */
@@ -99,6 +105,8 @@ export interface ItemLinea {
   titulo: string;
   ok?: boolean;
   numero?: number;
+  /** Precios: cantidad comprada (productos que compra Logística) */
+  cantidad?: number;
   /** Fecha y hora reales en que se guardó la fila (las pone el servidor) */
   registrado?: string;
   textos?: Record<string, string>;

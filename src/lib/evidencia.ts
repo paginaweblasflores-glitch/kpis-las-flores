@@ -16,6 +16,10 @@ const aceptar = (tipos: readonly (typeof TIPOS_EVIDENCIA)[number][]) => [...tipo
 export const ACCEPT_EVIDENCIA = aceptar(TIPOS_EVIDENCIA.filter((t) => t.tipo !== "excel"));
 export const ACCEPT_CON_EXCEL = aceptar(TIPOS_EVIDENCIA);
 
+/** Áreas que pueden subir Excel como evidencia en todos sus indicadores (8 = Logística). */
+const AREAS_EVIDENCIA_EXCEL = new Set([8]);
+export const aceptaExcel = (areaId: number) => AREAS_EVIDENCIA_EXCEL.has(areaId);
+
 /** Tipo de archivo según la extensión de la ruta o del nombre (null si no es aceptado). */
 export function tipoPorNombre(nombre: string) {
   const n = nombre.toLowerCase();

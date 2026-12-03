@@ -86,6 +86,53 @@ export const claveTipo = (key: string, tipo: string) => `${key}_${tipo}`;
 /** Precio del producto dentro de los valores. */
 export const clavePrecio = (id: string) => `p_${id}`;
 
+/** Unidades de compra de los productos de Logística: singular y plural. */
+export const UNIDADES_COMPRA: Record<string, [string, string]> = {
+  saco: ["saco", "sacos"],
+  kg: ["kg", "kg"],
+  litro: ["litro", "litros"],
+  bidon: ["bidón", "bidones"],
+  galon: ["galón", "galones"],
+  unidad: ["unidad", "unidades"],
+  caja: ["caja", "cajas"],
+  paquete: ["paquete", "paquetes"],
+  pack: ["pack", "packs"],
+  lata: ["lata", "latas"],
+  bolsa: ["bolsa", "bolsas"],
+  docena: ["docena", "docenas"],
+};
+/** «3 sacos», «1 saco»; sin unidad, solo el número. */
+export function nombreUnidad(unidad: string | undefined, cantidad = 2) {
+  const u = unidad ? UNIDADES_COMPRA[unidad] : undefined;
+  return u ? u[cantidad === 1 ? 0 : 1] : "";
+}
+
+/** Cantidad comprada del producto dentro de los valores. */
+export const claveCantidad = (id: string) => `c_${id}`;
+
+/**
+ * Compras de Logística en el rango: cantidad, total y precio promedio ponderado
+ * (S/ 26 × 20 + S/ 27 × 30 = S/ 26.60 por unidad, no S/ 26.50).
+ */
+export function comprasEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], desde: string, hasta: string) {
+  const enRango = movs.filter((m) => m.tipo === "registro" && m.fecha >= desde && m.fecha <= hasta);
+  return (it.opciones ?? [])
+    .filter((o) => o.logistica)
+    .map((o) => {
+      let cantidad = 0;
+      let total = 0;
+      for (const m of enRango) {
+        const p = m.valores[clavePrecio(o.id)];
+        const c = m.valores[claveCantidad(o.id)];
+        if (isNum(p) && isNum(c)) {
+          cantidad += c;
+          total += p * c;
+        }
+      }
+      return { ...o, cantidad: Math.round(cantidad * 100) / 100, total: Math.round(total * 100) / 100, promedio: cantidad ? Math.round((total / cantidad) * 100) / 100 : null };
+    });
+}
+
 /** Último precio de cada producto en el rango y el anterior a ese rango. */
 export function preciosEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], desde: string, hasta: string) {
   const orden = movs.filter((m) => m.tipo === "registro" && m.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -200,7 +247,10 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
     }
   }
   if (cap.fijo) {
-    const a = partesFecha(rango?.desde ?? orden[0].fecha);
+    // Lo programado cuenta desde el mes del primer registro: antes no se hacía el seguimiento
+    // (en la vista anual, 4 inspecciones × 12 meses daría un % falso si se empezó en octubre)
+    const primero = registros[0]?.fecha ?? orden[0].fecha;
+    const a = partesFecha(rango?.desde && rango.desde > primero ? rango.desde : primero);
     const b = partesFecha(rango?.hasta ?? orden[0].fecha);
     out[cap.fijo.key] = cap.fijo.valor * (cap.fijo.porOpcion ? (cap.items?.opciones?.length ?? 1) : 1) * Math.max(1, b.anio * 12 + b.mes - (a.anio * 12 + a.mes) + 1);
   }

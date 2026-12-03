@@ -128,8 +128,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
                 <input id="proyecto-fin" name="fecha_fin" type="date" required className={inputCls} />
               </Campo>
               <Campo label="Negocio" id="proyecto-negocio">
-                <select id="proyecto-negocio" name="empresa_id" defaultValue={empresa?.id ?? ""} className={inputCls}>
-                  <option value="">Toda la corporación</option>
+                <select id="proyecto-negocio" name="empresa_id" required defaultValue={empresa?.id ?? cat.empresas[0]?.id} className={inputCls}>
                   {cat.empresas.map((x) => (
                     <option key={x.id} value={x.id}>{x.nombre}</option>
                   ))}

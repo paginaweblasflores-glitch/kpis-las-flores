@@ -2,41 +2,11 @@
 
 import { useState } from "react";
 import { CheckCircle2, FileText, ImageIcon, Link2, Plus, Upload, X } from "lucide-react";
-import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
+import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, aceptaExcel, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia } from "@/lib/evidencia";
 import { btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, subirEvidencia } from "@/app/(app)/registrar/actions";
 import { useVisorEvidencias } from "./visor-imagenes";
-
-const LADO_MAX = 1600;
-const PESO_SIN_REDUCIR = 350 * 1024;
-
-/**
- * Reduce fotos y capturas antes de subirlas (máx. 1600 px, JPEG): una foto de
- * celular de 4 MB queda en ~250 KB. Así el almacenamiento aguanta años de boletas.
- */
-async function reducirImagen(archivo: File): Promise<File> {
-  if (!/^image\/(jpeg|png|webp)$/.test(archivo.type) || archivo.size <= PESO_SIN_REDUCIR) return archivo;
-  try {
-    const bmp = await createImageBitmap(archivo);
-    const escala = Math.min(1, LADO_MAX / Math.max(bmp.width, bmp.height));
-    const w = Math.round(bmp.width * escala);
-    const h = Math.round(bmp.height * escala);
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return archivo;
-    ctx.fillStyle = "#fff"; // fondo blanco para PNG con transparencia
-    ctx.fillRect(0, 0, w, h);
-    ctx.drawImage(bmp, 0, 0, w, h);
-    bmp.close();
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, "image/jpeg", 0.8));
-    if (!blob || blob.size >= archivo.size) return archivo;
-    return new File([blob], archivo.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
-  } catch {
-    return archivo;
-  }
-}
+import { ZonaCarga, abrirArchivo, reducirImagen } from "./carga-evidencias";
 
 /** Lista de evidencias (archivos y enlaces) con «Subir archivo» y «Agregar enlace». */
 export function EvidenciaEditor({
@@ -62,6 +32,7 @@ export function EvidenciaEditor({
   const [subiendo, setSubiendo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const visor = useVisorEvidencias();
+  const conExcel = Boolean(archivo) || aceptaExcel(areaId);
 
   const cargar = async (archivos: File[]) => {
     if (!archivos.length) return;
@@ -96,7 +67,7 @@ export function EvidenciaEditor({
   };
 
   return (
-    <div>
+    <ZonaCarga onArchivos={(l) => void cargar(l)} disabled={disabled || subiendo || valor.length >= MAX_EVIDENCIAS} conExcel={conExcel}>
       <p className={labelCls}>
         {archivo ?? "Evidencia"} {obligatoria ? <span className="text-bad">*</span> : <span className="font-normal text-muted">(opcional)</span>}
       </p>
@@ -116,11 +87,16 @@ export function EvidenciaEditor({
                   {visor.cargando ? <span className="ml-auto text-[12px] text-muted">Abriendo…</span> : <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />}
                 </button>
               ) : esArchivoEvidencia(ev) ? (
-                <span className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-[13.5px]">
+                <button
+                  type="button"
+                  onClick={() => void abrirArchivo(ev)}
+                  title="Abrir archivo"
+                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[13.5px] hover:border-brand"
+                >
                   <FileText className="h-4 w-4 shrink-0 text-bad" />
-                  <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
+                  <span className="truncate font-medium text-brand underline-offset-2 hover:underline">{nombreEvidencia(ev)}</span>
                   <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
-                </span>
+                </button>
               ) : (
                 <span className="relative min-w-0 flex-1">
                   <Link2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
@@ -156,11 +132,11 @@ export function EvidenciaEditor({
       {!disabled && valor.length < MAX_EVIDENCIAS && (
         <div className="flex flex-wrap gap-2">
           <label className={cx(btnSm.secondary, "cursor-pointer", subiendo && "pointer-events-none opacity-55")}>
-            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : archivo ? "Subir Excel, PDF o imagen" : "Subir foto o PDF"}
+            <Upload className="h-4 w-4" /> {subiendo ? "Subiendo…" : archivo ? "Subir Excel, PDF o imagen" : conExcel ? "Subir foto, PDF o Excel" : "Subir foto o PDF"}
             <input
               id={id}
               type="file"
-              accept={archivo ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
+              accept={conExcel ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
               multiple
               className="sr-only"
               disabled={subiendo}
@@ -180,6 +156,6 @@ export function EvidenciaEditor({
       )}
       {error && <p className="mt-1.5 text-[12.5px] text-bad">{error}</p>}
       {visor.visor}
-    </div>
+    </ZonaCarga>
   );
 }

@@ -36,7 +36,7 @@ export interface SidebarProps {
   empresas: Empresa[];
   empresaSel: string;
   areas: Area[];
-  permisos: { registrar: boolean; comparativo: boolean; validacion: boolean };
+  permisos: { registrar: boolean; comparativo: boolean; validacion: boolean; gerencia?: boolean };
   pendientesValidacion?: number;
   avisos?: number;
 }
@@ -48,6 +48,7 @@ export function Sidebar(props: SidebarProps) {
   const abierto = abiertoEn === pathname;
   const conCronograma = props.areas.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug));
   const setAbierto = (v: boolean) => setAbiertoEn(v ? pathname : null);
+  const gerencia = Boolean(props.permisos.gerencia);
 
   return (
     <>
@@ -79,13 +80,14 @@ export function Sidebar(props: SidebarProps) {
         </Suspense>
 
         <nav className="scroll-fino mt-4 flex-1 space-y-0.5 overflow-y-auto px-2.5 pb-4" aria-label="Principal">
-          <Item href="/" icon={LayoutDashboard} label="Panel principal" exacto />
+          {/* Gerencia entra directo a los indicadores: sin panel, comparativo, validación ni reportes */}
+          {!gerencia && <Item href="/" icon={LayoutDashboard} label="Panel principal" exacto />}
           {props.permisos.registrar && <Item href="/registrar" icon={ClipboardPen} label="Registrar datos" />}
-          <Grupo icon={BarChart3} label="Indicadores" base="/areas" areas={props.areas} />
-          {conCronograma.length > 0 && <Grupo icon={CalendarRange} label="Cronograma" base="/cronograma" areas={conCronograma} />}
-          {props.permisos.comparativo && <Item href="/comparativo" icon={GitCompareArrows} label="Comparativo" />}
-          {props.permisos.validacion && <Item href="/validacion" icon={ShieldCheck} label="Validación" badge={props.pendientesValidacion} />}
-          <Item href="/reportes" icon={FileSpreadsheet} label="Reportes" />
+          <Grupo icon={BarChart3} label="Indicadores" base="/areas" areas={props.areas} abiertoInicial={gerencia} />
+          {conCronograma.length > 0 && <Grupo icon={CalendarRange} label="Cronograma" base="/cronograma" areas={conCronograma} abiertoInicial={gerencia} />}
+          {props.permisos.comparativo && !gerencia && <Item href="/comparativo" icon={GitCompareArrows} label="Comparativo" />}
+          {props.permisos.validacion && !gerencia && <Item href="/validacion" icon={ShieldCheck} label="Validación" badge={props.pendientesValidacion} />}
+          {!gerencia && <Item href="/reportes" icon={FileSpreadsheet} label="Reportes" />}
           <Item href="/configuracion" icon={Settings} label="Configuración" />
         </nav>
 
@@ -282,12 +284,12 @@ function Item({
   );
 }
 
-function Grupo({ icon: Icon, label, base, areas }: { icon: React.ComponentType<{ className?: string }>; label: string; base: string; areas: Area[] }) {
+function Grupo({ icon: Icon, label, base, areas, abiertoInicial = false }: { icon: React.ComponentType<{ className?: string }>; label: string; base: string; areas: Area[]; abiertoInicial?: boolean }) {
   const pathname = usePathname();
   const dentro = pathname.startsWith(base);
   const [manual, setManual] = useState<boolean | null>(null);
   const [navegando, setNavegando] = useState<string | null>(null);
-  const abierto = manual ?? dentro;
+  const abierto = manual ?? (dentro || abiertoInicial);
 
   if (areas.length === 1) {
     return <Item href={`${base}/${areas[0].slug}`} icon={Icon} label={`${label} · ${areas[0].nombre}`} />;

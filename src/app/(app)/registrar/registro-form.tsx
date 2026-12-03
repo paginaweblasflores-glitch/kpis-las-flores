@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, CheckCircle2, Circle, CircleDashed, FileText, ImageIcon, Link2, Lock, MessageSquareWarning, Plus, Save, Send, Upload, X } from "lucide-react";
 import { calcular, camposFaltantes, type Lector } from "@/lib/kpi";
-import { ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
+import { ACCEPT_CON_EXCEL, ACCEPT_EVIDENCIA, MAX_EVIDENCIAS, aceptaExcel, esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, nombreEvidencia, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { NO_CALCULABLE, fmtNumero, fmtPct, fmtVariacion } from "@/lib/format";
 import { EstadoBadge, Tendencia, btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
 import { descartarEvidencia, guardarRegistro, subirEvidencia } from "./actions";
 import { useVisorEvidencias } from "@/components/visor-imagenes";
+import { ZonaCarga, abrirArchivo, reducirImagen } from "@/components/carga-evidencias";
 import type { Campo, EstadoRegistro, Indicador, Valores } from "@/lib/types";
 
 /** codigo → "anio-mes" → valores */
@@ -120,7 +121,7 @@ export function RegistroForm(props: {
       for (const archivo of archivos) {
         const formData = new FormData();
         formData.set("areaId", String(props.areaId));
-        formData.set("archivo", archivo);
+        formData.set("archivo", await reducirImagen(archivo));
         const resultado = await subirEvidencia(formData);
         if (!resultado.ok || !resultado.ruta) {
           setErrorEv((e) => ({ ...e, [id]: `${archivo.name}: ${resultado.error ?? "no se pudo cargar."}` }));
@@ -323,7 +324,12 @@ export function RegistroForm(props: {
                   ))}
 
                   <div className="grid grid-cols-1 gap-4 border-t border-dashed border-line pt-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
+                    <ZonaCarga
+                      className="sm:col-span-2"
+                      onArchivos={(l) => void cargarEvidencias(ind.id, l)}
+                      disabled={bloqueado || pendiente || subiendo[ind.id] || bloques[ind.id].evidencias.length >= MAX_EVIDENCIAS}
+                      conExcel={aceptaExcel(props.areaId)}
+                    >
                       <p className={labelCls}>
                         Evidencia <span className="text-bad">*</span>
                         <span className="ml-1 font-normal text-muted">(PDF, imagen o enlace)</span>
@@ -340,7 +346,9 @@ export function RegistroForm(props: {
                                       {nombreEvidencia(ev)}
                                     </button>
                                   ) : (
-                                    <span className="truncate font-medium text-ink">{nombreEvidencia(ev)}</span>
+                                    <button type="button" title="Abrir archivo" onClick={() => void abrirArchivo(ev)} className="truncate text-left font-medium text-brand hover:underline">
+                                      {nombreEvidencia(ev)}
+                                    </button>
                                   )}
                                   <CheckCircle2 className="ml-auto h-4 w-4 shrink-0 text-ok" />
                                 </span>
@@ -381,7 +389,7 @@ export function RegistroForm(props: {
                             <Upload className="h-4 w-4" /> {subiendo[ind.id] ? "Subiendo…" : "Subir archivo"}
                             <input
                               type="file"
-                              accept={ACCEPT_EVIDENCIA}
+                              accept={aceptaExcel(props.areaId) ? ACCEPT_CON_EXCEL : ACCEPT_EVIDENCIA}
                               multiple
                               className="sr-only"
                               disabled={pendiente || subiendo[ind.id]}
@@ -399,7 +407,7 @@ export function RegistroForm(props: {
                         </div>
                       )}
                       {errorEv[ind.id] && <p className="mt-1.5 text-[12.5px] text-bad">{errorEv[ind.id]}</p>}
-                    </div>
+                    </ZonaCarga>
                     <div>
                       <label htmlFor={`${ind.id}-nota`} className={labelCls}>
                         Comentario <span className="font-normal text-muted">(opcional)</span>

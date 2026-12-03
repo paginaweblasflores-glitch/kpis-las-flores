@@ -277,6 +277,7 @@ export async function guardarResponsable(nombre: string): Promise<ResultadoAccio
   });
   revalidatePath("/registrar");
   revalidatePath("/configuracion");
+  updateTag("responsables"); // se ve de inmediato en el panel del área y de Gerencia
   return { ok: true, mensaje: "Responsable guardado." };
 }
 

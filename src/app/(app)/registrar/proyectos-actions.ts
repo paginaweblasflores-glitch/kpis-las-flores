@@ -71,6 +71,7 @@ export async function crearProyecto(formData: FormData) {
 
   if (nombre.length < 2 || responsable.length < 2) errorFormulario("Completa el nombre del proyecto y su responsable.");
   if (enlace === undefined) errorFormulario("El enlace debe empezar con https://");
+  if (!empresaId) errorFormulario("Elige el negocio del proyecto.");
   if (!fechaValida(fechaInicio) || !fechaValida(fechaFin) || fechaFin < fechaInicio) {
     errorFormulario("Las fechas del proyecto no son válidas.");
   }
@@ -80,7 +81,7 @@ export async function crearProyecto(formData: FormData) {
 
   const { data: proyecto, error } = await db()
     .from("proyectos")
-    .insert({ nombre, responsable, fecha_inicio: fechaInicio, fecha_fin: fechaFin, creado_por: usuario.id, ...(enlace ? { enlace } : {}), ...(empresaId ? { empresa_id: empresaId } : {}) })
+    .insert({ nombre, responsable, fecha_inicio: fechaInicio, fecha_fin: fechaFin, creado_por: usuario.id, ...(enlace ? { enlace } : {}), empresa_id: empresaId })
     .select("id")
     .single();
   if (error || !proyecto) errorFormulario("No se pudo guardar el proyecto.");

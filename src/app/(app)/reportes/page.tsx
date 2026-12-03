@@ -1,17 +1,18 @@
 import { FileSpreadsheet, Lock } from "lucide-react";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { crearLector, obtenerCatalogo, obtenerDataset } from "@/lib/data";
-import { param, aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
-import { MESES, fmtFecha, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
+import { param, etiquetaVista, leerVista, type SearchParams } from "@/lib/periodo";
+import { fmtFecha, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
 import { calcular, metaPara } from "@/lib/kpi";
 import { veTodo } from "@/lib/permisos";
 import { SelectorUrl } from "@/components/selector-url";
+import { SelectorVista } from "@/components/selector-vista";
 import { textoPrincipal } from "@/components/kpi-card";
 import { Card, EstadoBadge, PageHeader, Vacio, cx, estadoLabel } from "@/components/ui";
 import { AreaIcon } from "@/components/iconos";
 import { Exportar, type FilaReporte } from "./exportar";
 import type { EstadoRegistro } from "@/lib/types";
-import { esDiaria } from "@/lib/diario";
+import { esDiaria, hoyLima } from "@/lib/diario";
 
 export const metadata = { title: "Reportes" };
 
@@ -19,13 +20,15 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
   const sp = await searchParams;
   const u = await requerirUsuario();
   const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
-  const def = leerPeriodo(sp);
 
   const fEmpresa = empresaSel !== "global" ? empresaSel : "";
   const areasPermitidas = veTodo(u) ? cat.areas : cat.areas.filter((a) => a.id === u.area_id);
   const fArea = veTodo(u) ? param(sp, "area") ?? "" : areasPermitidas[0]?.slug ?? "";
-  const fAnio = Number(param(sp, "anio") ?? def.anio);
-  const fMes = param(sp, "mes") ?? String(def.mes); // "" = todos los meses
+  // Mes, Bimestre, Trimestre o Año (Gerencia y Administración: el año por defecto)
+  const hoy = hoyLima();
+  const vista = leerVista(sp, hoy, veTodo(u) ? "anio" : "mes");
+  const fAnio = vista.anio;
+  const mesesSel = vista.meses;
   const fEstado = (param(sp, "estado") ?? "") as EstadoRegistro | "";
   // Solo responsables de las áreas que el usuario puede ver (un área no ve nombres de otras áreas)
   const responsables = [
@@ -37,7 +40,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
 
   const regs = ds.registros
     .filter((r) => r.anio === fAnio)
-    .filter((r) => !fMes || r.mes === Number(fMes))
+    .filter((r) => mesesSel.includes(r.mes))
     .filter((r) => !fEmpresa || cat.empresas.find((e) => e.id === r.empresa_id)?.slug === fEmpresa)
     .filter((r) => areasPermitidas.some((a) => a.id === r.area_id && !esDiaria(a)))
     .filter((r) => !fArea || cat.areas.find((a) => a.id === r.area_id)?.slug === fArea)
@@ -88,7 +91,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
       for (const a of areasPermitidas.filter((x) => esDiaria(x) && (!fArea || x.slug === fArea))) {
         const inds = cat.indicadores.filter((i) => i.area_id === a.id);
         for (let mes = 1; mes <= 12; mes++) {
-          if (fMes && mes !== Number(fMes)) continue;
+          if (!mesesSel.includes(mes)) continue;
           if (!inds.some((i) => ds.diario.has(`${e.id}|${i.id}|${fAnio}|${mes}`))) continue;
           for (const ind of inds) {
             const v = ds.diario.get(`${e.id}|${ind.id}|${fAnio}|${mes}`);
@@ -130,7 +133,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
     "Reporte de KPIs",
     fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Todas las empresas",
     fArea ? cat.areas.find((a) => a.slug === fArea)?.nombre : veTodo(u) ? "Todas las áreas" : null,
-    fMes ? periodoLabel(fAnio, Number(fMes)) : `Año ${fAnio}`,
+    etiquetaVista(vista.anio, vista.vista, vista.n),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -142,8 +145,12 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
         subtitle={<span className="font-semibold text-ink">{fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Toda la corporación"}</span>}
       />
 
+      <div className="no-print mb-4">
+        <SelectorVista anio={vista.anio} vista={vista.vista} n={vista.n} hoy={hoy} modo="periodo" />
+      </div>
+
       <Card className="mb-5 p-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {veTodo(u) && (
             <SelectorUrl
               nombre="area"
@@ -168,14 +175,6 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
             ancho="w-full"
             opciones={[{ value: "", label: "Todos los responsables" }, ...responsables.map((r) => ({ value: r, label: r }))]}
           />
-          <SelectorUrl
-            nombre="mes"
-            valor={fMes}
-            etiqueta="Mes"
-            ancho="w-full"
-            opciones={[{ value: "", label: "Todos los meses" }, ...MESES.map((m, i) => ({ value: String(i + 1), label: m }))]}
-          />
-          <SelectorUrl nombre="anio" valor={String(fAnio)} etiqueta="Año" ancho="w-full" opciones={aniosDisponibles().map((a) => ({ value: String(a), label: String(a) }))} />
           <SelectorUrl
             nombre="estado"
             valor={fEstado}

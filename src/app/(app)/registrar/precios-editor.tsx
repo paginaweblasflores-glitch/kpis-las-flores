@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Pencil, Save, Trash2, X } from "lucide-react";
 import { btnSm, cx, inputSmCls, labelCls } from "@/components/ui";
-import { preciosEn } from "@/lib/diario";
+import { Desplegable } from "@/components/desplegable";
+import { UNIDADES_COMPRA, nombreUnidad, preciosEn } from "@/lib/diario";
 import { fmtNumero } from "@/lib/format";
-import { editarOpcion } from "./diario-actions";
+import { editarOpcion, fijarUnidad } from "./diario-actions";
 import type { ItemsCaptura, Movimiento } from "@/lib/types";
 
 const icono = "grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-line-2 disabled:opacity-50";
@@ -20,6 +21,8 @@ export function PreciosEditor({
   fecha,
   valorDe,
   guardadoDe,
+  cantidadDe,
+  cantidadGuardadaDe,
   onChange,
   onGuardar,
   alBorrar,
@@ -33,7 +36,10 @@ export function PreciosEditor({
   valorDe: (id: string) => string;
   /** Lo ya guardado ese día */
   guardadoDe: (id: string) => string;
-  onChange: (id: string, nombre: string, texto: string) => void;
+  /** Cantidad escrita y guardada (productos que compra Logística) */
+  cantidadDe: (id: string) => string;
+  cantidadGuardadaDe: (id: string) => string;
+  onChange: (id: string, nombre: string, cambio: { numero?: string; cantidad?: string }) => void;
   /** Devuelve el error, o null si se guardó */
   onGuardar: (id: string) => Promise<string | null>;
   alBorrar: (id: string) => void;
@@ -44,7 +50,7 @@ export function PreciosEditor({
 
   return (
     <div>
-      <p className={labelCls}>Precio actual</p>
+      <p className={labelCls}>Precio actual{ops.some((o) => o.logistica) && " (los de Logística, con la cantidad comprada)"}</p>
       <ul className="divide-y divide-line-2 rounded-xl border border-line">
         {ultimos.map((x) => {
           // El registro inmediatamente anterior al último
@@ -60,13 +66,21 @@ export function PreciosEditor({
               dif={dif}
               valor={valorDe(x.id)}
               guardado={guardadoDe(x.id)}
-              onChange={(t) => onChange(x.id, x.nombre, t)}
+              logistica={Boolean(x.logistica)}
+              unidad={x.unidad}
+              indicadorId={indicadorId}
+              opcionId={x.id}
+              cantidad={cantidadDe(x.id)}
+              cantidadGuardada={cantidadGuardadaDe(x.id)}
+              onChange={(c) => onChange(x.id, x.nombre, c)}
               onGuardar={() => onGuardar(x.id)}
             />
           );
         })}
       </ul>
-      <p className="mt-1.5 text-[12.5px] text-muted">Anota solo el producto que subió o bajó y guárdalo.</p>
+      <p className="mt-1.5 text-[12.5px] text-muted">
+        Anota solo el producto que subió o bajó y guárdalo.{ops.some((o) => o.logistica) && " En los de Logística anota cada compra: cantidad y precio en su unidad (saco, pack…); el total sale solo."}
+      </p>
     </div>
   );
 }
@@ -80,6 +94,12 @@ function FilaPrecio({
   dif,
   valor,
   guardado,
+  logistica,
+  unidad,
+  indicadorId,
+  opcionId,
+  cantidad,
+  cantidadGuardada,
   onChange,
   onGuardar,
 }: {
@@ -91,14 +111,36 @@ function FilaPrecio({
   dif: number | null;
   valor: string;
   guardado: string;
-  onChange: (t: string) => void;
+  logistica: boolean;
+  /** Unidad de compra (saco, litro...) */
+  unidad?: string;
+  indicadorId: number;
+  opcionId: string;
+  cantidad: string;
+  cantidadGuardada: string;
+  onChange: (c: { numero?: string; cantidad?: string }) => void;
   onGuardar: () => Promise<string | null>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
   const [pendiente, start] = useTransition();
+  const router = useRouter();
+  // Sin unidad todavía: se elige una vez y queda fija para siempre
+  const sinUnidad = logistica && !unidad;
+  const elegirUnidad = (u: string) => {
+    if (!u || !confirm(`¿${producto} se compra por ${nombreUnidad(u, 1)}? Quedará fija: siempre anotarás la cantidad en ${nombreUnidad(u)}.`)) return;
+    setError(null);
+    start(async () => {
+      const r = await fijarUnidad(indicadorId, opcionId, u);
+      if (!r.ok) setError(r.error ?? "No se pudo guardar la unidad.");
+      else router.refresh();
+    });
+  };
   const n = Number(valor.trim().replace(",", "."));
-  const cambio = valor.trim() !== "" && n !== Number(guardado || NaN);
+  const q = Number(cantidad.trim().replace(",", "."));
+  const cambio = valor.trim() !== "" && (n !== Number(guardado || NaN) || (logistica && q !== Number(cantidadGuardada || NaN)));
+  // Total de la compra: cantidad × precio
+  const total = logistica && valor.trim() !== "" && cantidad.trim() !== "" && Number.isFinite(n * q) ? Math.round(n * q * 100) / 100 : null;
   const guardadoYa = listo && !cambio && valor.trim() !== "";
 
   const guardar = () => {
@@ -121,6 +163,7 @@ function FilaPrecio({
           ) : (
             <>
               Último: <span className="font-semibold tabular text-ink-2">{fmtNumero(ultimo, "soles")}</span>
+              {logistica && unidad && ` por ${nombreUnidad(unidad, 1)}`}
               {fechaUltimo && ` · ${fechaUltimo.slice(8)}/${fechaUltimo.slice(5, 7)}`}
               {dif !== null && dif !== 0 && (
                 <span className={cx("ml-1.5 font-semibold tabular", dif > 0 ? "text-bad" : "text-ok")}>
@@ -131,12 +174,52 @@ function FilaPrecio({
           )}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {sinUnidad && (
+          <div className="w-[118px]">
+            <Desplegable
+              ariaLabel={`Unidad de compra de ${producto}`}
+              value=""
+              onChange={elegirUnidad}
+              placeholder="Unidad…"
+              variante="campoSm"
+              anchoMin={140}
+              disabled={pendiente}
+              opciones={Object.entries(UNIDADES_COMPRA).map(([v, [sing]]) => ({ value: v, label: sing }))}
+            />
+          </div>
+        )}
+        {logistica && (
+          <input
+            aria-label={`Cantidad comprada de ${producto}`}
+            disabled={sinUnidad}
+            title={sinUnidad ? "Primero elige la unidad" : undefined}
+            placeholder="Cantidad"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            className="h-10 w-[96px] rounded-xl border-[1.5px] border-field-line bg-field px-2.5 disabled:opacity-50 text-[15px] font-medium tabular text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+            value={cantidad}
+            onChange={(e) => {
+              setListo(false);
+              setError(null);
+              onChange({ cantidad: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              guardar();
+            }}
+          />
+        )}
+        {logistica && !sinUnidad && <span className="min-w-[62px] text-[13px] text-ink-2">{nombreUnidad(unidad, Number.isFinite(q) ? q : 2)}</span>}
         <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
           <span className="grid min-w-[36px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
           <input
             id={idBase}
             aria-label={`Precio de ${producto}`}
+            placeholder={logistica ? "Precio" : undefined}
             type="number"
             inputMode="decimal"
             min={0}
@@ -146,7 +229,7 @@ function FilaPrecio({
             onChange={(e) => {
               setListo(false);
               setError(null);
-              onChange(e.target.value);
+              onChange({ numero: e.target.value });
             }}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
@@ -155,6 +238,12 @@ function FilaPrecio({
             }}
           />
         </span>
+        {logistica && unidad && <span className="text-[13px] text-muted">por {nombreUnidad(unidad, 1)}</span>}
+        {logistica && (
+          <span className="min-w-[92px] text-[13px] text-ink-2">
+            = <span className="font-semibold tabular text-ink">{total === null ? "—" : fmtNumero(total, "soles")}</span>
+          </span>
+        )}
         <button type="button" onClick={guardar} disabled={!cambio || pendiente} aria-label={`Guardar precio de ${producto}`} title="Guardar precio" className={cx(btnSm.secondary, "h-10 w-10 p-0 disabled:opacity-50")}>
           {guardadoYa ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
         </button>
