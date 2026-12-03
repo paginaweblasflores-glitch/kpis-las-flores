@@ -535,6 +535,7 @@ function TarjetaIndicador({
               evidenciaObligatoria={cap.evidencia === "obligatoria"}
               subiendo={subiendo}
               onSubiendo={setSubiendo}
+              error={msg && !msg.ok ? msg.t : null}
             />
           )}
 

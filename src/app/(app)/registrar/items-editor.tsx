@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ListPlus, Plus, Save, X } from "lucide-react";
+import { ChevronDown, ListPlus, Paperclip, Plus, Save, X } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { esArchivoEvidencia } from "@/lib/evidencia";
@@ -47,6 +47,25 @@ const filasConteo = (it: ItemsCaptura, x: ItemForm) => {
 /** Nombres ya usados de ese tipo, sin repetir. */
 const nombresDe = (l: ItemLinea[], tipo: string) => [...new Map(l.filter((x) => x.tipo === tipo).map((x) => [x.titulo.trim().toLowerCase(), x.titulo.trim()])).values()].sort((a, b) => a.localeCompare(b, "es"));
 
+/** Con más de 2 filas, cada una se pliega en una línea: lo que es, si está conforme y sus evidencias. */
+const PLEGAR_DESDE = 3;
+
+function resumenFila(it: ItemsCaptura, x: ItemForm) {
+  const partes: string[] = [];
+  const tipo = it.tipos?.find((t) => t.key === x.tipo)?.label;
+  if (tipo) partes.push(tipo);
+  if (it.tabla) {
+    const n = Object.values(x.tabla).filter((t) => t.kardex.trim() || t.stock.trim()).length;
+    partes.push(n ? `${n} ${n === 1 ? "producto" : "productos"}` : "Sin llenar");
+  } else {
+    const titulo = (it.opciones?.find((o) => o.id === x.opcion)?.nombre ?? x.titulo).trim();
+    if (titulo) partes.push(titulo.replace(/\s+/g, " "));
+    else if (!(it.lista === "fija" && it.opciones?.length === 1)) partes.push("Sin llenar");
+  }
+  if (it.numero && x.numero.trim()) partes.push(it.numero.unidad === "soles" ? `S/ ${x.numero}` : x.numero);
+  return partes.join(" · ");
+}
+
 /** Filas cualitativas: texto u opción de la lista, con Sí/No y cantidad. Cada fila cuenta como uno. */
 export function ItemsEditor({
   idBase,
@@ -59,6 +78,7 @@ export function ItemsEditor({
   evidenciaObligatoria,
   subiendo,
   onSubiendo,
+  error,
 }: {
   idBase: string;
   areaId: number;
@@ -72,8 +92,26 @@ export function ItemsEditor({
   evidenciaObligatoria: boolean;
   subiendo: boolean;
   onSubiendo: (v: boolean) => void;
+  /** Error al guardar: si nombra una fila («Registro 7: …»), esa fila se abre */
+  error?: string | null;
 }) {
   const ops = it.opciones;
+  const plegar = valor.length >= PLEGAR_DESDE;
+  // Filas abiertas (por posición); la que se agrega aparece abierta
+  const [abiertas, setAbiertas] = useState<Set<number>>(() => new Set());
+  const alternar = (k: number) =>
+    setAbiertas((s) => {
+      const n = new Set(s);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
+  const fila = error?.match(new RegExp(`^${it.label} (\\d+):`))?.[1];
+  const [errorVisto, setErrorVisto] = useState(error);
+  if (error !== errorVisto) {
+    setErrorVisto(error);
+    if (fila) setAbiertas((s) => new Set(s).add(Number(fila) - 1));
+  }
   // Lista fija de una sola opción (un solo almacén): no se muestra, no hay nada que elegir
   const unica = it.lista === "fija" && ops?.length === 1;
   const set = (k: number, p: Partial<ItemForm>) => onChange((l) => l.map((x, j) => (j === k ? { ...x, ...p } : x)));
@@ -89,29 +127,62 @@ export function ItemsEditor({
   return (
     <div>
       <div className="space-y-3">
-        {valor.map((x, k) => (
-          <div key={k} className={cx("rounded-xl border p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[13.5px] font-semibold text-brand">
-                {it.label} {k + 1}
-                {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
-              </p>
+        {valor.map((x, k) => {
+          const cerrada = plegar && !abiertas.has(k);
+          return (
+          <div key={k} className={cx("rounded-xl border", cerrada ? "px-1.5 py-1" : "p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
+            <div className={cx("flex items-center justify-between gap-2", !cerrada && "mb-2")}>
+              {plegar ? (
+                <button
+                  type="button"
+                  onClick={() => alternar(k)}
+                  aria-expanded={!cerrada}
+                  title={cerrada ? "Ver todo" : "Ocultar"}
+                  className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-[13.5px]", cerrada && "px-2 py-1.5 hover:bg-tint")}
+                >
+                  <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform", cerrada && "-rotate-90")} />
+                  <span className="shrink-0 font-semibold text-brand">
+                    {it.label} {k + 1}
+                  </span>
+                  {cerrada ? (
+                    <>
+                      <span className="min-w-0 flex-1 truncate text-ink">{resumenFila(it, x)}</span>
+                      {it.estado && x.ok !== null && <span className={cx("shrink-0 font-semibold", x.ok ? "text-ok" : "text-bad")}>{x.ok ? "Sí" : "No"}</span>}
+                      {x.evidencias.length > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] text-muted">
+                          <Paperclip className="h-3.5 w-3.5" /> {x.evidencias.length}
+                        </span>
+                      )}
+                    </>
+                  ) : (
+                    x.registrado && <span suppressHydrationWarning className="font-normal text-muted">{fmtFecha(x.registrado, true)}</span>
+                  )}
+                </button>
+              ) : (
+                <p className="text-[13.5px] font-semibold text-brand">
+                  {it.label} {k + 1}
+                  {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
+                </p>
+              )}
               {!bloqueado && valor.length > 1 && (
                 <button
                   type="button"
                   disabled={subiendo}
                   onClick={() => {
                     onChange((l) => l.filter((_, j) => j !== k));
+                    // Las filas abiertas después de la quitada suben un lugar
+                    setAbiertas((s) => new Set([...s].filter((j) => j !== k).map((j) => (j > k ? j - 1 : j))));
                     // Sus fotos se borran del almacenamiento (si ningún registro guardado las usa)
                     for (const ev of x.evidencias) if (esArchivoEvidencia(ev)) void descartarEvidencia(ev).catch(() => undefined);
                   }}
                   aria-label={`Quitar ${it.label.toLowerCase()} ${k + 1}`}
-                  className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-line-2 hover:text-bad"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
+            {!cerrada && (<>
             {it.tipos && (
               <div role="radiogroup" aria-label={`Tipo de ${it.label.toLowerCase()} ${k + 1}`} className={cx("grid grid-cols-2 gap-2", (x.tipo || bloqueado) && "mb-3")}>
                 {it.tipos.map((t) => (
@@ -251,11 +322,18 @@ export function ItemsEditor({
               </div>
             )}
             </>)}
+            </>)}
           </div>
-        ))}
+          );
+        })}
       </div>
       {!bloqueado && (
-        <button type="button" onClick={() => onChange((l) => [...l, itemVacio()])} className={cx(btnSm.secondary, "mt-2")}>
+        <button
+          type="button"
+          onClick={() => {
+            setAbiertas((s) => new Set(s).add(valor.length));
+            onChange((l) => [...l, itemVacio()]);
+          }} className={cx(btnSm.secondary, "mt-2")}>
           <Plus className="h-4 w-4" /> Agregar {it.label.toLowerCase()}
         </button>
       )}
