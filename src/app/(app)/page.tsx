@@ -3,10 +3,11 @@ import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardPen, Gauge, LayoutG
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
 import { alcance, calcularAlertas, TIPO_ALERTA_LABEL } from "@/lib/alertas";
-import { aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
+import { aniosDisponibles, leerPeriodo, param, type SearchParams } from "@/lib/periodo";
 import { MESES_CORTOS, fmtCompacto, fmtNumero, periodoLabel } from "@/lib/format";
 import { puedeRegistrar, veTodo } from "@/lib/permisos";
 import { PeriodoSelector } from "@/components/periodo-selector";
+import { SelectorPeriodoGerencia } from "@/components/selector-periodo-gerencia";
 import { textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { AreaIcon } from "@/components/iconos";
 import { BotonVerAvisos } from "@/components/avisos-campana";
@@ -29,28 +30,57 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   // Si todas las áreas registran por día, Gerencia y Administración también ven el mes en curso
   const todoDiario = veTodo(u) && cat.areas.every((a) => esDiaria(a));
   const hoyP = partesFecha(hoyLima());
-  const { anio, mes } = (areaDiaria || todoDiario) && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
+  const periodoInicial = (areaDiaria || todoDiario) && !sp.anio && !sp.mes ? { anio: hoyP.anio, mes: hoyP.mes } : leerPeriodo(sp);
+  const modoParametro = param(sp, "vistaPeriodo");
+  const modoPeriodo: "mes" | "trimestre" | "anio" =
+    u.rol === "gerencia" && (modoParametro === "trimestre" || modoParametro === "anio") ? modoParametro : "mes";
+  const trimestreParametro = Number(param(sp, "trimestre"));
+  const trimestre = Number.isInteger(trimestreParametro) && trimestreParametro >= 1 && trimestreParametro <= 4
+    ? trimestreParametro
+    : Math.ceil(periodoInicial.mes / 3);
+  const anio = periodoInicial.anio;
+  const mes = modoPeriodo === "trimestre" ? (trimestre - 1) * 3 + 1 : modoPeriodo === "anio" ? 1 : periodoInicial.mes;
+  const mesesVista = modoPeriodo === "trimestre"
+    ? [1, 2, 3].map((n) => (trimestre - 1) * 3 + n)
+    : modoPeriodo === "anio"
+      ? Array.from({ length: 12 }, (_, i) => i + 1)
+      : [mes];
+  const periodosVista = mesesVista.map((mesVista) => ({ anio, mes: mesVista }));
+  const etiquetaPeriodo = modoPeriodo === "trimestre"
+    ? `Trimestre ${trimestre} · ${anio}`
+    : modoPeriodo === "anio"
+      ? `Año ${anio}`
+      : periodoLabel(anio, mes);
   const dsPropio = u.rol !== "gerencia" ? await obtenerDataset(true) : null;
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";
   const qs = `anio=${anio}&mes=${mes}`;
 
-  const alertas = calcularAlertas(cat, ds, dsPropio, u, empresas, areas, anio, mes);
+  const alertas = [...new Map(
+    periodosVista.flatMap((p) => calcularAlertas(cat, ds, dsPropio, u, empresas, areas, p.anio, p.mes)).map((a) => [a.clave, a] as const),
+  ).values()];
 
   // Estado de reportes del mes (solo áreas con reporte mensual)
   const miArea = areas.find((a) => a.id === u.area_id) ?? null;
   const diaria = !veTodo(u) && esDiaria(miArea);
-  const celdas = empresas.flatMap((e) =>
+  const celdasDeMes = (mesVista: number) => empresas.flatMap((e) =>
     areas.filter((a) => !esDiaria(a)).map((a) => {
-      const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mes);
+      const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mesVista);
       return { e, a, estado: reg?.estado ?? null, observacion: reg?.observacion ?? null };
     }),
   );
-  const total = celdas.length;
-  const enviados = celdas.filter((c) => c.estado && c.estado !== "borrador").length;
-  const validados = celdas.filter((c) => c.estado === "validado").length;
-  const observados = celdas.filter((c) => c.estado === "observado").length;
-
+  const celdas = celdasDeMes(mes);
+  const estadosPorPeriodo = periodosVista.map((p) => {
+    const registros = celdasDeMes(p.mes);
+    return {
+      ...p,
+      celdas: registros,
+      total: registros.length,
+      enviados: registros.filter((c) => c.estado && c.estado !== "borrador").length,
+      validados: registros.filter((c) => c.estado === "validado").length,
+      observados: registros.filter((c) => c.estado === "observado").length,
+    };
+  });
   // Área con registro diario: cuántos registros hizo hoy en cada negocio
   let registrosHoy = new Map<number, number>();
   if (diaria && miArea) {
@@ -74,14 +104,24 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
 
   const subtitulo = (
     <>
-      <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {periodoLabel(anio, mes)}
+      <span className="font-semibold text-ink">{global ? "Toda la corporación" : empresas[0].nombre}</span> · {etiquetaPeriodo}
     </>
   );
 
   return (
     <div className="mx-auto max-w-[1400px]">
       <PageHeader title="Panel principal" subtitle={subtitulo}>
-        <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
+        {u.rol === "gerencia" ? (
+          <SelectorPeriodoGerencia
+            anio={anio}
+            mes={mes}
+            trimestre={trimestre}
+            modo={modoPeriodo}
+            anios={[...new Set([...aniosDisponibles(), hoyP.anio])].sort((a, b) => a - b)}
+          />
+        ) : (
+          <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
+        )}
         {puedeRegistrar(u) && (
           <Link href={`/registrar?${qs}`} className={btn.primary}>
             <ClipboardPen className="h-4 w-4" /> {diaria ? "Registrar hoy" : `Registrar ${periodoLabel(anio, mes)}`}
@@ -93,12 +133,12 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       {veTodo(u) ? (
         <>
           {/* Áreas con reporte mensual: avance del cierre (solo si queda alguna) */}
-          {total > 0 && (
-            <>
-              <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte mensual</SectionTitle>
-              <BandaEstado total={total} validados={validados} porValidar={enviados - validados - observados} observados={observados} />
-            </>
-          )}
+          {estadosPorPeriodo.map((p) => p.total > 0 && (
+            <div key={`estado-${p.mes}`}>
+              <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Estado del reporte · {periodoLabel(p.anio, p.mes)}</SectionTitle>
+              <BandaEstado total={p.total} validados={p.validados} porValidar={p.enviados - p.validados - p.observados} observados={p.observados} />
+            </div>
+          ))}
           {/* Áreas con registro diario: quién registró hoy */}
           {areasDiarias.length > 0 && (
             <>
@@ -201,54 +241,61 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       {/* Destacados (Gerencia / Administración) */}
       {veTodo(u) && (
         <>
-          <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {periodoLabel(anio, mes)}</SectionTitle>
-          {global ? (
-            <Destacadosglobal cat={cat} ds={ds} empresas={empresas} anio={anio} mes={mes} />
-          ) : (
-            <Card className="divide-y divide-line-2">
-              {resultadosEmpresa(
-                cat,
-                ds,
-                empresas[0],
-                DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean),
-                anio,
-                mes,
-              ).map((x) => {
-                const area = cat.areas.find((a) => a.id === x.indicador.area_id)!;
-                const r = x.resultado;
-                const extra = r.extras.find((q) => q.unidad === "porcentaje");
-                return (
-                  <Link
-                    key={x.indicador.id}
-                    href={`/areas/${area.slug}?${qs}`}
-                    className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-4 transition hover:bg-tint sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_200px_minmax(0,1.3fr)]"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-ink">{x.indicador.nombre}</p>
-                      <p className="text-[12.5px] text-muted">{area.nombre}</p>
-                    </div>
-                    <div>
-                      <p className={cx("text-[22px] font-bold tracking-[-0.01em] tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
-                        {textoPrincipal(r)}
-                      </p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
-                        {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
-                        {extra && extra.valor !== null && <span>{fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}</span>}
-                      </div>
-                    </div>
-                    <dl className="hidden grid-cols-6 gap-1 lg:grid">
-                      {x.serie.slice(-6).map((s) => (
-                        <div key={`${s.anio}-${s.mes}`} className="rounded-lg bg-tint px-1.5 py-1.5 text-center">
-                          <dt className="text-[11.5px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
-                          <dd className="truncate text-[12px] font-semibold tabular text-ink-2">{s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad)}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </Link>
-                );
-              })}
-            </Card>
-          )}
+          {periodosVista.map((p) => {
+            const qsPeriodo = `anio=${p.anio}&mes=${p.mes}`;
+            return (
+              <div key={`destacados-${p.mes}`}>
+                <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {periodoLabel(p.anio, p.mes)}</SectionTitle>
+                {global ? (
+                  <Destacadosglobal cat={cat} ds={ds} empresas={empresas} anio={p.anio} mes={p.mes} />
+                ) : (
+                  <Card className="divide-y divide-line-2">
+                    {resultadosEmpresa(
+                      cat,
+                      ds,
+                      empresas[0],
+                      DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean),
+                      p.anio,
+                      p.mes,
+                    ).map((x) => {
+                      const area = cat.areas.find((a) => a.id === x.indicador.area_id)!;
+                      const r = x.resultado;
+                      const extra = r.extras.find((q) => q.unidad === "porcentaje");
+                      return (
+                        <Link
+                          key={x.indicador.id}
+                          href={`/areas/${area.slug}?${qsPeriodo}`}
+                          className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-4 transition hover:bg-tint sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_200px_minmax(0,1.3fr)]"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-semibold text-ink">{x.indicador.nombre}</p>
+                            <p className="text-[12.5px] text-muted">{area.nombre}</p>
+                          </div>
+                          <div>
+                            <p className={cx("text-[22px] font-bold tracking-[-0.01em] tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
+                              {textoPrincipal(r)}
+                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+                              {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
+                              {extra && extra.valor !== null && <span>{fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}</span>}
+                            </div>
+                          </div>
+                          <dl className="hidden grid-cols-6 gap-1 lg:grid">
+                            {x.serie.slice(-6).map((s) => (
+                              <div key={`${s.anio}-${s.mes}`} className="rounded-lg bg-tint px-1.5 py-1.5 text-center">
+                                <dt className="text-[11.5px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
+                                <dd className="truncate text-[12px] font-semibold tabular text-ink-2">{s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad)}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </Link>
+                      );
+                    })}
+                  </Card>
+                )}
+              </div>
+            );
+          })}
         </>
       )}
 
@@ -257,67 +304,75 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
         <div>
           <SectionTitle icon={<LayoutGrid className="h-4 w-4" />}>{veTodo(u) ? "Resultados por área" : "Mis indicadores"}</SectionTitle>
           <div className="space-y-4">
-            {areas.map((a) => {
-              const inds = cat.indicadores.filter((i) => i.area_id === a.id);
+            {periodosVista.map((p) => {
+              const qsPeriodo = `anio=${p.anio}&mes=${p.mes}`;
+              const celdasPeriodo = celdasDeMes(p.mes);
               return (
-                <Card key={a.id}>
-                  <CardHeader
-                    icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
-                    title={a.nombre}
-                    right={
-                      <Link href={`/areas/${a.slug}?${qs}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
-                        Ver detalle <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    }
-                  />
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[560px] text-[13px]">
-                      <thead>
-                        <tr className="text-left text-[11.5px] uppercase tracking-wider text-muted">
-                          <th className="px-5 py-2.5 font-semibold">Indicador</th>
-                          {empresas.map((e) => (
-                            <th key={e.id} className="px-3 py-2.5 font-semibold">
-                              {global ? <span className="normal-case tracking-normal"><EmpresaChip empresa={e} className="text-[12px]" /></span> : "Resultado"}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {inds.map((ind) => (
-                          <tr key={ind.id} className="border-t border-line-2">
-                            <td className="px-5 py-2.5 font-medium text-ink">{ind.nombre}</td>
-                            {empresas.map((e) => {
-                              const r = resultadosEmpresa(cat, ds, e, [ind], anio, mes, 1)[0].resultado;
-                              return (
-                                <td key={e.id} className="px-3 py-2.5">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className={cx("font-bold tabular", r.principal === null ? "font-medium text-muted" : "text-ink")}>{textoPrincipal(r)}</span>
-                                    {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
-                                    <SemaforoBadge s={r.semaforo} punto />
-                                  </div>
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                        {/* Las áreas ya ven su estado arriba, en «Tu reporte» */}
-                        {veTodo(u) && !esDiaria(a) && (
-                          <tr className="border-t border-line-2 bg-tint">
-                            <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
-                            {empresas.map((e) => {
-                              const c = celdas.find((x) => x.e.id === e.id && x.a.id === a.id);
-                              return (
-                                <td key={e.id} className="px-3 py-2">
-                                  <EstadoBadge estado={c?.estado ?? null} />
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </Card>
+                <section key={`areas-${p.mes}`} className="space-y-4">
+                  {periodosVista.length > 1 && <h3 className="text-[15px] font-semibold text-ink">{periodoLabel(p.anio, p.mes)}</h3>}
+                  {areas.map((a) => {
+                    const inds = cat.indicadores.filter((i) => i.area_id === a.id);
+                    return (
+                      <Card key={a.id}>
+                        <CardHeader
+                          icon={<AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />}
+                          title={a.nombre}
+                          right={
+                            <Link href={`/areas/${a.slug}?${qsPeriodo}`} className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
+                              Ver detalle <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          }
+                        />
+                        <div className="overflow-x-auto">
+                          <table className="w-full min-w-[560px] text-[13px]">
+                            <thead>
+                              <tr className="text-left text-[11.5px] uppercase tracking-wider text-muted">
+                                <th className="px-5 py-2.5 font-semibold">Indicador</th>
+                                {empresas.map((e) => (
+                                  <th key={e.id} className="px-3 py-2.5 font-semibold">
+                                    {global ? <span className="normal-case tracking-normal"><EmpresaChip empresa={e} className="text-[12px]" /></span> : "Resultado"}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {inds.map((ind) => (
+                                <tr key={ind.id} className="border-t border-line-2">
+                                  <td className="px-5 py-2.5 font-medium text-ink">{ind.nombre}</td>
+                                  {empresas.map((e) => {
+                                    const r = resultadosEmpresa(cat, ds, e, [ind], p.anio, p.mes, 1)[0].resultado;
+                                    return (
+                                      <td key={e.id} className="px-3 py-2.5">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span className={cx("font-bold tabular", r.principal === null ? "font-medium text-muted" : "text-ink")}>{textoPrincipal(r)}</span>
+                                          {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
+                                          <SemaforoBadge s={r.semaforo} punto />
+                                        </div>
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              ))}
+                              {veTodo(u) && !esDiaria(a) && (
+                                <tr className="border-t border-line-2 bg-tint">
+                                  <td className="px-5 py-2 text-[12px] text-muted">Estado del reporte</td>
+                                  {empresas.map((e) => {
+                                    const c = celdasPeriodo.find((x) => x.e.id === e.id && x.a.id === a.id);
+                                    return (
+                                      <td key={e.id} className="px-3 py-2">
+                                        <EstadoBadge estado={c?.estado ?? null} />
+                                      </td>
+                                    );
+                                  })}
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </Card>
+                    );
+                  })}
+                </section>
               );
             })}
           </div>
