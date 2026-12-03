@@ -5,7 +5,7 @@ import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { crearLector, obtenerCatalogo, obtenerDataset, registroDe, resultadosEmpresa } from "@/lib/data";
 import { aniosDisponibles, leerPeriodo, type SearchParams } from "@/lib/periodo";
 import { MESES_CORTOS, fmtNumero, periodoLabel, ultimosMeses } from "@/lib/format";
-import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
+import { puedeRegistrar, puedeVerArea, veTodo } from "@/lib/permisos";
 import { calcular, metaPara } from "@/lib/kpi";
 import { PeriodoSelector } from "@/components/periodo-selector";
 import { GraficoTendencia } from "@/components/charts";
@@ -46,6 +46,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         indicadores={cat.indicadores.filter((i) => i.area_id === area.id)}
         sp={sp}
         puedeRegistrar={puedeRegistrar(u, area.id)}
+        anual={veTodo(u)}
         arriba={area.slug === "sistemas" ? <ResumenProyectos empresaId={emps.length === 1 ? emps[0].id : undefined} hoy={hoyLima()} /> : undefined}
       />
     );

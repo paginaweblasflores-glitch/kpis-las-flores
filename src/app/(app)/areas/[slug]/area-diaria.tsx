@@ -36,6 +36,7 @@ export async function AreaDiaria({
   sp,
   puedeRegistrar,
   arriba,
+  anual = false,
 }: {
   area: Area;
   empresas: Empresa[];
@@ -45,9 +46,11 @@ export async function AreaDiaria({
   puedeRegistrar: boolean;
   /** Bloque propio del área, antes de los indicadores (Sistemas: proyectos) */
   arriba?: React.ReactNode;
+  /** Gerencia y Administración: por defecto todo el año */
+  anual?: boolean;
 }) {
   const hoy = hoyLima();
-  let desde = fechaValida(param(sp, "desde")) ?? `${hoy.slice(0, 8)}01`;
+  let desde = fechaValida(param(sp, "desde")) ?? (anual ? `${hoy.slice(0, 4)}-01-01` : `${hoy.slice(0, 8)}01`);
   let hasta = fechaValida(param(sp, "hasta")) ?? hoy;
   if (hasta > hoy) hasta = hoy;
   if (desde > hasta) [desde, hasta] = [hasta, desde];
@@ -259,12 +262,16 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
   return { principal, unidad, lineas, titulo };
 }
 
-/** Serie por fecha para el gráfico. */
-function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null) {
+const MES_GRAF = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Set", "Oct", "Nov", "Dic"];
+
+/** Serie por fecha para el gráfico; en rangos largos (más de 2 meses), una barra por mes. */
+function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | null = null, porMes = false) {
   const cap = ind.captura!;
   // Totales (CRM, seguidores): la línea arranca en el último registro anterior al rango
   const regs = [...(previo ? [previo] : []), ...registrosDe(movs)];
-  const fechas = [...new Set(regs.map((m) => m.fecha))].sort();
+  const grupo = (f: string) => (porMes ? f.slice(0, 7) : f);
+  const fechas = [...new Set(regs.map((m) => grupo(m.fecha)))].sort();
+  const delDiaTxt = porMes ? "del mes" : "del día";
   const stock = camposStock(ind);
   const redes = cap.lineas?.redes ?? [];
   const multi = !cap.lineas && stock.length > 1;
@@ -274,10 +281,10 @@ function seriePorDia(ind: Indicador, movs: Movimiento[], previo: Movimiento | nu
     ? redes.map((r, i) => ({ key: r.key, nombre: r.label, color: colorSerie(r.key, i) }))
     : multi
       ? stock.map((c, i) => ({ key: c.key, nombre: c.label, color: colorSerie(c.key, i) }))
-      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} del día` : cap.lineas ? `${plural(cap.lineas.label)} del día` : ind.nombre, color: "#2e5e4e" }];
+      : [{ key: "v", nombre: cap.items ? `${plural(cap.items.label)} ${delDiaTxt}` : cap.lineas ? `${plural(cap.lineas.label)} ${delDiaTxt}` : ind.nombre, color: "#2e5e4e" }];
   const datos = fechas.map((f) => {
-    const delDia = regs.filter((m) => m.fecha === f);
-    const fila: Record<string, string | number | null> = { label: fechaCorta(f) };
+    const delDia = regs.filter((m) => grupo(m.fecha) === f);
+    const fila: Record<string, string | number | null> = { label: porMes ? `${MES_GRAF[Number(f.slice(5, 7)) - 1]} ${f.slice(2, 4)}` : fechaCorta(f) };
     if (redes.length) {
       for (const r of redes) fila[r.key] = delDia.reduce((s, m) => s + (m.valores[claveRed(cap.lineas!.key, r.key)] ?? 0), 0);
     } else if (multi) {
@@ -314,7 +321,7 @@ function DetalleIndicador({
 }) {
   const cap = ind.captura!;
   const r = resumenRango(ind, movs, previo, hist, periodo);
-  const g = seriePorDia(ind, movs, previo);
+  const g = seriePorDia(ind, movs, previo, Date.parse(periodo.hasta) - Date.parse(periodo.desde) > 62 * 864e5);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
   const conGrafico = cap.grafico !== false;
