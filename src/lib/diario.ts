@@ -86,6 +86,32 @@ export const claveTipo = (key: string, tipo: string) => `${key}_${tipo}`;
 /** Precio del producto dentro de los valores. */
 export const clavePrecio = (id: string) => `p_${id}`;
 
+/** Cantidad comprada del producto dentro de los valores. */
+export const claveCantidad = (id: string) => `c_${id}`;
+
+/**
+ * Compras de Logística en el rango: cantidad, total y precio promedio ponderado
+ * (S/ 26 × 20 + S/ 27 × 30 = S/ 26.60 por unidad, no S/ 26.50).
+ */
+export function comprasEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], desde: string, hasta: string) {
+  const enRango = movs.filter((m) => m.tipo === "registro" && m.fecha >= desde && m.fecha <= hasta);
+  return (it.opciones ?? [])
+    .filter((o) => o.logistica)
+    .map((o) => {
+      let cantidad = 0;
+      let total = 0;
+      for (const m of enRango) {
+        const p = m.valores[clavePrecio(o.id)];
+        const c = m.valores[claveCantidad(o.id)];
+        if (isNum(p) && isNum(c)) {
+          cantidad += c;
+          total += p * c;
+        }
+      }
+      return { ...o, cantidad: Math.round(cantidad * 100) / 100, total: Math.round(total * 100) / 100, promedio: cantidad ? Math.round((total / cantidad) * 100) / 100 : null };
+    });
+}
+
 /** Último precio de cada producto en el rango y el anterior a ese rango. */
 export function preciosEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "tipo" | "valores">[], desde: string, hasta: string) {
   const orden = movs.filter((m) => m.tipo === "registro" && m.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha));

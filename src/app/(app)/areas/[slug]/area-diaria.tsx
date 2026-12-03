@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, clavePrecio, claveRed, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, clavePrecio, claveRed, comprasEn, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { TablaConteo } from "@/components/tabla-conteo";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
@@ -620,6 +620,7 @@ function GraficosPorSerie({
 function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimiento[]; periodo: Periodo }) {
   const it = ind.captura!.items!;
   const productos = preciosEn(it, movs, periodo.desde, periodo.hasta);
+  const compras = comprasEn(it, movs, periodo.desde, periodo.hasta).filter((c) => c.cantidad > 0);
   const con = productos.filter((p) => p.precio !== null);
   const sin = productos.filter((p) => p.precio === null);
   const base = new Set(con.map((p) => p.fechaPrevio).filter(Boolean));
@@ -641,6 +642,32 @@ function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimi
         <GraficosPorSerie datos={datos} series={con.map((p, i) => ({ key: p.id, nombre: p.nombre, color: SERIES_COLORES[i % SERIES_COLORES.length] }))} unidad="soles" menorEsMejor />
       )}
       {sin.length > 0 && <p className="mt-3 text-[13px] text-muted">Sin precio en el rango: {sin.map((p) => p.nombre).join(", ")}</p>}
+      {compras.length > 0 && (
+        <div className="mt-4 overflow-x-auto">
+          <p className="mb-1.5 text-[13px] font-semibold text-ink">Compras de Logística en el rango</p>
+          <table className="w-full min-w-[480px] text-[13.5px]">
+            <thead>
+              <tr className="border-b border-line text-left text-[12px] uppercase tracking-wider text-muted">
+                <th className="py-1.5 pr-3 font-semibold">Producto</th>
+                <th className="py-1.5 pr-3 text-right font-semibold">Cantidad</th>
+                <th className="py-1.5 pr-3 text-right font-semibold">Total</th>
+                <th className="py-1.5 text-right font-semibold">Precio promedio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {compras.map((c) => (
+                <tr key={c.id} className="border-b border-line-2">
+                  <td className="py-1.5 pr-3 text-ink">{c.nombre}</td>
+                  <td className="py-1.5 pr-3 text-right tabular">{fmtNumero(c.cantidad)}</td>
+                  <td className="py-1.5 pr-3 text-right tabular">{fmtNumero(c.total, "soles")}</td>
+                  <td className="py-1.5 text-right font-semibold tabular">{fmtNumero(c.promedio, "soles")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-[12.5px] text-muted">Precio promedio = total pagado ÷ cantidad comprada (si se compró a varios precios, pesa más lo que más se compró).</p>
+        </div>
+      )}
     </div>
   );
 }

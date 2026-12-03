@@ -20,6 +20,8 @@ export function PreciosEditor({
   fecha,
   valorDe,
   guardadoDe,
+  cantidadDe,
+  cantidadGuardadaDe,
   onChange,
   onGuardar,
   alBorrar,
@@ -33,7 +35,10 @@ export function PreciosEditor({
   valorDe: (id: string) => string;
   /** Lo ya guardado ese día */
   guardadoDe: (id: string) => string;
-  onChange: (id: string, nombre: string, texto: string) => void;
+  /** Cantidad escrita y guardada (productos que compra Logística) */
+  cantidadDe: (id: string) => string;
+  cantidadGuardadaDe: (id: string) => string;
+  onChange: (id: string, nombre: string, cambio: { numero?: string; cantidad?: string }) => void;
   /** Devuelve el error, o null si se guardó */
   onGuardar: (id: string) => Promise<string | null>;
   alBorrar: (id: string) => void;
@@ -44,7 +49,7 @@ export function PreciosEditor({
 
   return (
     <div>
-      <p className={labelCls}>Precio actual</p>
+      <p className={labelCls}>Precio actual{ops.some((o) => o.logistica) && " (los de Logística, con la cantidad comprada)"}</p>
       <ul className="divide-y divide-line-2 rounded-xl border border-line">
         {ultimos.map((x) => {
           // El registro inmediatamente anterior al último
@@ -60,13 +65,18 @@ export function PreciosEditor({
               dif={dif}
               valor={valorDe(x.id)}
               guardado={guardadoDe(x.id)}
-              onChange={(t) => onChange(x.id, x.nombre, t)}
+              logistica={Boolean(x.logistica)}
+              cantidad={cantidadDe(x.id)}
+              cantidadGuardada={cantidadGuardadaDe(x.id)}
+              onChange={(c) => onChange(x.id, x.nombre, c)}
               onGuardar={() => onGuardar(x.id)}
             />
           );
         })}
       </ul>
-      <p className="mt-1.5 text-[12.5px] text-muted">Anota solo el producto que subió o bajó y guárdalo.</p>
+      <p className="mt-1.5 text-[12.5px] text-muted">
+        Anota solo el producto que subió o bajó y guárdalo.{ops.some((o) => o.logistica) && " En los de Logística anota cada compra: cantidad y precio por unidad; el total sale solo."}
+      </p>
     </div>
   );
 }
@@ -80,6 +90,9 @@ function FilaPrecio({
   dif,
   valor,
   guardado,
+  logistica,
+  cantidad,
+  cantidadGuardada,
   onChange,
   onGuardar,
 }: {
@@ -91,14 +104,20 @@ function FilaPrecio({
   dif: number | null;
   valor: string;
   guardado: string;
-  onChange: (t: string) => void;
+  logistica: boolean;
+  cantidad: string;
+  cantidadGuardada: string;
+  onChange: (c: { numero?: string; cantidad?: string }) => void;
   onGuardar: () => Promise<string | null>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
   const [pendiente, start] = useTransition();
   const n = Number(valor.trim().replace(",", "."));
-  const cambio = valor.trim() !== "" && n !== Number(guardado || NaN);
+  const q = Number(cantidad.trim().replace(",", "."));
+  const cambio = valor.trim() !== "" && (n !== Number(guardado || NaN) || (logistica && q !== Number(cantidadGuardada || NaN)));
+  // Total de la compra: cantidad × precio
+  const total = logistica && valor.trim() !== "" && cantidad.trim() !== "" && Number.isFinite(n * q) ? Math.round(n * q * 100) / 100 : null;
   const guardadoYa = listo && !cambio && valor.trim() !== "";
 
   const guardar = () => {
@@ -131,12 +150,36 @@ function FilaPrecio({
           )}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {logistica && (
+          <input
+            aria-label={`Cantidad comprada de ${producto}`}
+            placeholder="Cantidad"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="any"
+            className="h-10 w-[96px] rounded-xl border-[1.5px] border-field-line bg-field px-2.5 text-[15px] font-medium tabular text-ink outline-none focus:border-brand focus:ring-4 focus:ring-brand/15"
+            value={cantidad}
+            onChange={(e) => {
+              setListo(false);
+              setError(null);
+              onChange({ cantidad: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              guardar();
+            }}
+          />
+        )}
+        {logistica && <span className="text-[13px] text-muted">×</span>}
         <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
           <span className="grid min-w-[36px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
           <input
             id={idBase}
             aria-label={`Precio de ${producto}`}
+            placeholder={logistica ? "Precio" : undefined}
             type="number"
             inputMode="decimal"
             min={0}
@@ -146,7 +189,7 @@ function FilaPrecio({
             onChange={(e) => {
               setListo(false);
               setError(null);
-              onChange(e.target.value);
+              onChange({ numero: e.target.value });
             }}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
@@ -155,6 +198,11 @@ function FilaPrecio({
             }}
           />
         </span>
+        {logistica && (
+          <span className="min-w-[92px] text-[13px] text-ink-2">
+            = <span className="font-semibold tabular text-ink">{total === null ? "—" : fmtNumero(total, "soles")}</span>
+          </span>
+        )}
         <button type="button" onClick={guardar} disabled={!cambio || pendiente} aria-label={`Guardar precio de ${producto}`} title="Guardar precio" className={cx(btnSm.secondary, "h-10 w-10 p-0 disabled:opacity-50")}>
           {guardadoYa ? <Check className="h-4 w-4" /> : <Save className="h-4 w-4" />}
         </button>

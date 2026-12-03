@@ -57,6 +57,8 @@ export interface OpcionLista {
   meses?: number;
   /** Solo para estos negocios (almacenes); sin esto, vale para todos */
   empresas?: number[];
+  /** Precios: lo compra Logística, así que se anota también la cantidad (el total sale solo) */
+  logistica?: boolean;
 }
 
 /** Registros cualitativos: cada fila es un texto o una opción de la lista y cuenta como uno. */
@@ -99,6 +101,8 @@ export interface ItemLinea {
   titulo: string;
   ok?: boolean;
   numero?: number;
+  /** Precios: cantidad comprada (productos que compra Logística) */
+  cantidad?: number;
   /** Fecha y hora reales en que se guardó la fila (las pone el servidor) */
   registrado?: string;
   textos?: Record<string, string>;

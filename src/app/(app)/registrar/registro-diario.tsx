@@ -155,8 +155,8 @@ const huella = (f: Form, cap: Captura) =>
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
     i: f.items
-      .map((x) => [x.opcion || x.tipo, x.titulo.trim(), x.ok, aNumero(x.numero), x.evidencias.map((y) => y.trim()).filter(Boolean).join("|") || null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|"), huellaTabla(x)])
-      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[4] || x[5] || x[6])
+      .map((x) => [x.opcion || x.tipo, x.titulo.trim(), x.ok, aNumero(x.numero), aNumero(x.cantidad), x.evidencias.map((y) => y.trim()).filter(Boolean).join("|") || null, Object.entries(x.textos).map(([k, v]) => [k, v.trim()]).filter((t) => t[1]).sort().join("|"), huellaTabla(x)])
+      .filter((x) => x[0] || x[1] || x[2] !== null || x[3] !== null || x[4] !== null || x[5] || x[6] || x[7])
       .sort((a, b) => (cap.items?.modo === "precios" ? String(a[0]).localeCompare(String(b[0])) : 0)),
     r: [f.desde, f.hasta],
   });
@@ -232,7 +232,7 @@ function TarjetaIndicador({
         lineas: detallada
           ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
           : f.lineas.map(aNumero).filter((x): x is number => x !== null),
-        items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), registrado: x.registrado, textos: x.textos, tabla: cap.items?.tabla ? tablaDe(x) : undefined })) : undefined,
+        items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), cantidad: aNumero(x.cantidad), registrado: x.registrado, textos: x.textos, tabla: cap.items?.tabla ? tablaDe(x) : undefined })) : undefined,
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
         detalle: f.detalle,
         evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean),
@@ -250,21 +250,25 @@ function TarjetaIndicador({
   };
 
   const numeroDe = (l: ItemForm[], id: string) => l.find((x) => x.opcion === id)?.numero ?? "";
-  const ponerPrecio = (id: string, titulo: string, texto: string) => {
+  const cantidadDe = (l: ItemForm[], id: string) => l.find((x) => x.opcion === id)?.cantidad ?? "";
+  // Precio y, en productos de Logística, cantidad; la fila se quita si queda vacía
+  const ponerPrecio = (id: string, titulo: string, cambio: { numero?: string; cantidad?: string }) => {
     setMsg(null);
     setF((x) => {
       const resto = x.items.filter((i) => i.opcion && i.opcion !== id);
-      return { ...x, items: texto.trim() === "" ? resto : [...resto, { ...itemVacio(), opcion: id, titulo, numero: texto }] };
+      const numero = cambio.numero ?? numeroDe(x.items, id);
+      const cantidad = cambio.cantidad ?? cantidadDe(x.items, id);
+      return { ...x, items: numero.trim() === "" && cantidad.trim() === "" ? resto : [...resto, { ...itemVacio(), opcion: id, titulo, numero, cantidad }] };
     });
   };
   const guardarProducto = async (id: string) => {
-    const r = await guardarPrecio({ indicadorId: ind.id, empresaId, fecha, opcion: id, precio: aNumero(numeroDe(f.items, id)), evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean) });
+    const r = await guardarPrecio({ indicadorId: ind.id, empresaId, fecha, opcion: id, precio: aNumero(numeroDe(f.items, id)), cantidad: aNumero(cantidadDe(f.items, id)), evidencia: f.evidencias.map((x) => x.trim()).filter(Boolean) });
     if (!r.ok) return r.error;
     onGuardado(r.movimiento);
     const s = formDe(ind, areaId, r.movimiento, fecha);
     // Lo que se está escribiendo en otros productos se conserva
     setF((x) => {
-      const pend = x.items.filter((i) => i.opcion && i.opcion !== id && i.numero !== numeroDe(inicial.items, i.opcion));
+      const pend = x.items.filter((i) => i.opcion && i.opcion !== id && (i.numero !== numeroDe(inicial.items, i.opcion) || i.cantidad !== cantidadDe(inicial.items, i.opcion)));
       return { ...s, items: [...s.items.filter((i) => !pend.some((q) => q.opcion === i.opcion)), ...pend] };
     });
     return null;
@@ -496,9 +500,11 @@ function TarjetaIndicador({
               fecha={fecha}
               valorDe={(id) => numeroDe(f.items, id)}
               guardadoDe={(id) => numeroDe(inicial.items, id)}
+              cantidadDe={(id) => cantidadDe(f.items, id)}
+              cantidadGuardadaDe={(id) => cantidadDe(inicial.items, id)}
               onChange={ponerPrecio}
               onGuardar={guardarProducto}
-              alBorrar={(id) => ponerPrecio(id, inicial.items.find((x) => x.opcion === id)?.titulo ?? "", numeroDe(inicial.items, id))}
+              alBorrar={(id) => ponerPrecio(id, inicial.items.find((x) => x.opcion === id)?.titulo ?? "", { numero: numeroDe(inicial.items, id), cantidad: cantidadDe(inicial.items, id) })}
             />
           )}
           {cap.items && !precios && (
@@ -809,7 +815,7 @@ function resumen(ind: Indicador, m: Movimiento) {
   const partes: string[] = [];
   if (m.detalle) partes.push(m.detalle);
   const items = itemsDe(ind, m);
-  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}` : ` (${x.numero})`}`).join(", "));
+  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}${x.cantidad == null ? "" : ` × ${fmtNumero(x.cantidad)} = ${fmtNumero(Math.round(x.numero * x.cantidad * 100) / 100, "soles")}`}` : ` (${x.numero})`}`).join(", "));
   if (cap.lineas) {
     const l = m.lineas ?? [];
     const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);

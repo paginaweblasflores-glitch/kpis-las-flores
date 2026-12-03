@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
+import { claveCantidad, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -21,7 +21,7 @@ export interface EntradaMovimiento {
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
   lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
   /** Registros cualitativos: texto u opción de la lista, con su Sí/No y su cantidad */
-  items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; registrado?: string; textos?: Record<string, string>; tabla?: { id: string; kardex: number | null; stock: number | null }[] }[];
+  items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; cantidad?: number | null; registrado?: string; textos?: Record<string, string>; tabla?: { id: string; kardex: number | null; stock: number | null }[] }[];
   valores?: Valores;
   detalle?: string;
   evidencia?: string[];
@@ -165,6 +165,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         if (it.numero?.unidad === "soles") {
           if (!isNum(x.numero) || x.numero <= 0) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()}.` };
           if (l.some((y) => y.opcion === x.opcion)) return { ok: false, error: `«${titulo}» está repetido.` };
+          if (it.modo === "precios" && opcion?.logistica && (!isNum(x.cantidad) || x.cantidad <= 0)) return { ok: false, error: `${titulo}: escribe la cantidad comprada.` };
         } else if (it.numero && (!isNum(x.numero) || x.numero < 0 || !Number.isInteger(x.numero))) return { ok: false, error: `${nombre}: escribe ${it.numero.label.toLowerCase()} (número entero).` };
         if (it.evidencia && cap.evidencia === "obligatoria" && propias.length === 0) return { ok: false, error: it.archivo ? `${nombre}: sube el archivo de ${it.archivo.toLowerCase()}.` : `${nombre}: adjunta su evidencia.` };
         const textos: Record<string, string> = {};
@@ -179,6 +180,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           titulo,
           ...(it.estado ? { ok: x.ok === true } : {}),
           ...(it.numero ? { numero: it.numero.unidad === "soles" ? Math.round(x.numero! * 100) / 100 : x.numero! } : {}),
+          ...(it.modo === "precios" && opcion?.logistica ? { cantidad: Math.round(x.cantidad! * 100) / 100 } : {}),
           ...(it.sello ? { registrado: x.registrado && sellos.has(x.registrado) ? x.registrado : new Date().toISOString() } : {}),
           ...(it.textos ? { textos } : {}),
           ...(it.tabla ? { tabla } : {}),
@@ -196,7 +198,12 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
         valores[claveTipo(it.cuenta, t.key)] = suyas.length;
         if (it.estado) valores[claveTipo(it.estado.key, t.key)] = suyas.filter((x) => x.ok).length;
       }
-      if (it.modo === "precios") for (const x of l) if (x.opcion) valores[clavePrecio(x.opcion)] = x.numero!;
+      if (it.modo === "precios")
+        for (const x of l) {
+          if (!x.opcion) continue;
+          valores[clavePrecio(x.opcion)] = x.numero!;
+          if (x.cantidad != null) valores[claveCantidad(x.opcion)] = x.cantidad;
+        }
       if (it.numero && it.modo !== "precios") valores[it.numero.key] = l.reduce((s, x) => s + (x.numero ?? 0), 0);
       if (it.modo && it.modo !== "precios") for (const x of l) if (x.opcion && x.ok !== false) valores[claveOpcion(x.opcion)] = 1;
     }
@@ -338,7 +345,7 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
 }
 
 /** Guarda el precio de un solo producto; se suma a los que ya se anotaron ese día. */
-export async function guardarPrecio(e: { indicadorId: number; empresaId: number; fecha: string; opcion: string; precio: number | null; evidencia: string[] }): Promise<RespuestaMovimiento> {
+export async function guardarPrecio(e: { indicadorId: number; empresaId: number; fecha: string; opcion: string; precio: number | null; cantidad?: number | null; evidencia: string[] }): Promise<RespuestaMovimiento> {
   const c = await contexto(e.indicadorId, e.empresaId);
   if ("error" in c) return { ok: false, error: c.error! };
   if (c.cap.items?.modo !== "precios" || !c.cap.items.opciones?.some((o) => o.id === e.opcion)) return { ok: false, error: "Ese producto ya no está en la lista." };
@@ -360,7 +367,7 @@ export async function guardarPrecio(e: { indicadorId: number; empresaId: number;
     empresaId: e.empresaId,
     fecha: e.fecha,
     tipo: "registro",
-    items: [...otros.map((x) => ({ opcion: x.opcion, titulo: x.titulo, numero: x.numero })), { opcion: e.opcion, numero: e.precio }],
+    items: [...otros.map((x) => ({ opcion: x.opcion, titulo: x.titulo, numero: x.numero, cantidad: x.cantidad })), { opcion: e.opcion, numero: e.precio, cantidad: e.cantidad }],
     evidencia: [...new Set([...partirEvidencias(dia?.evidencia ?? null), ...e.evidencia])],
   });
   return r.ok ? { ...r, mensaje: "Guardado" } : r;
@@ -391,7 +398,7 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
  * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Vale para los tres negocios.
  * «vistas» son las opciones que tenía en pantalla: lo que otra persona agregó después se conserva.
  */
-export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
+export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; logistica?: boolean }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
   const u = await requerirUsuario();
   const s = db();
   // Se lee de la base (no del catálogo en caché) para no pisar un cambio reciente
@@ -411,7 +418,7 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
     if (conMeses && (!isNum(o.meses) || !Number.isInteger(o.meses) || o.meses < 1 || o.meses > 120)) return { ok: false, error: `«${nombre}»: indica cada cuántos meses se renueva.` };
     // El id se conserva al cambiar el nombre, así no se pierde el historial
     const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}) });
+    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(cap.items.modo === "precios" && o.logistica ? { logistica: true } : {}) });
   }
   if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
 

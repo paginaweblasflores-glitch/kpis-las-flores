@@ -20,16 +20,18 @@ export interface ItemForm {
   titulo: string;
   ok: boolean | null;
   numero: string;
+  /** Precios: cantidad comprada (productos de Logística) */
+  cantidad: string;
   registrado?: string;
   textos: Record<string, string>;
   /** Conteo por producto: lo escrito en Kardex y Stock actual */
   tabla: Record<string, { nombre: string; kardex: string; stock: string }>;
 }
 
-export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", textos: {}, tabla: {} });
+export const itemVacio = (): ItemForm => ({ tipo: "", evidencias: [], opcion: "", titulo: "", ok: null, numero: "", cantidad: "", textos: {}, tabla: {} });
 
 export const itemsForm = (l: ItemLinea[]): ItemForm[] =>
-  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), registrado: x.registrado, textos: x.textos ?? {}, tabla: Object.fromEntries((x.tabla ?? []).map((t) => [t.id, { nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }])) })) : [itemVacio()];
+  l.length ? l.map((x) => ({ tipo: x.tipo ?? "", evidencias: x.evidencia ?? [], opcion: x.opcion ?? "", titulo: x.titulo, ok: x.ok ?? null, numero: x.numero == null ? "" : String(x.numero), cantidad: x.cantidad == null ? "" : String(x.cantidad), registrado: x.registrado, textos: x.textos ?? {}, tabla: Object.fromEntries((x.tabla ?? []).map((t) => [t.id, { nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }])) })) : [itemVacio()];
 
 /** Productos del conteo; uno retirado de la lista se conserva en el registro que ya lo tenía. */
 const filasConteo = (it: ItemsCaptura, x: ItemForm) => {
@@ -263,13 +265,15 @@ export function ItemsEditor({
 /** El área edita su propia lista (manuales, plan de capacitaciones, certificados y cada cuánto vencen). */
 export function EditarLista({ indicadorId, it }: { indicadorId: number; it: ItemsCaptura }) {
   const conMeses = it.modo === "vencimientos";
+  // Productos: si los compra Logística se anota también la cantidad
+  const conLogistica = it.modo === "precios";
   // Primera vez (productos): se definen juntos
   const primera = it.lista === "permanente" && (it.opciones?.length ?? 0) === 0;
-  const inicial = () => (it.opciones ?? []).map((o) => ({ id: o.id as string | undefined, nombre: o.nombre, meses: String(o.meses ?? "") }));
+  const inicial = () => (it.opciones ?? []).map((o) => ({ id: o.id as string | undefined, nombre: o.nombre, meses: String(o.meses ?? ""), logistica: Boolean(o.logistica) }));
   const [abierto, setAbierto] = useState(false);
   // Lo que había en la lista al abrirla
   const [vistas, setVistas] = useState(() => inicial().map((x) => x.id!));
-  const [filas, setFilas] = useState(() => (primera ? Array.from({ length: 10 }, () => ({ id: undefined as string | undefined, nombre: "", meses: "" })) : inicial()));
+  const [filas, setFilas] = useState(() => (primera ? Array.from({ length: 10 }, () => ({ id: undefined as string | undefined, nombre: "", meses: "", logistica: true })) : inicial()));
   const [error, setError] = useState<string | null>(null);
   const [pendiente, start] = useTransition();
   const router = useRouter();
@@ -281,7 +285,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
         onClick={() => {
           const f = inicial();
           setVistas(f.map((x) => x.id!));
-          setFilas(f.length ? f : [{ id: undefined, nombre: "", meses: "" }]);
+          setFilas(f.length ? f : [{ id: undefined, nombre: "", meses: "", logistica: true }]);
           setError(null);
           setAbierto(true);
         }}
@@ -296,6 +300,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
     <div className="rounded-xl border border-line bg-tint p-3.5">
       <p className="mb-2 text-[13.5px] font-semibold text-ink">{primera ? "Define tus productos principales" : `Lista de ${it.titulo.label.toLowerCase()}`}</p>
       {primera && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">Solo la primera vez. Incluye la unidad, por ejemplo «Arroz (kg)».</p>}
+      {conLogistica && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">«Incluye logística»: se anota cantidad y precio, y sale el total. Sin marcar, otra área entrega el precio consolidado y solo se anota el precio.</p>}
       <div className="space-y-2">
         {filas.map((x, k) => (
           <div key={k} className="flex items-center gap-2">
@@ -320,6 +325,17 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
                 meses
               </label>
             )}
+            {conLogistica && (
+              <label className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-ink-2" title="Márcalo si lo compra Logística: se anota la cantidad y sale el total. Sin marcar, otra área entrega el precio ya consolidado.">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[#2e5e4e]"
+                  checked={x.logistica}
+                  onChange={(e) => setFilas((l) => l.map((y, j) => (j === k ? { ...y, logistica: e.target.checked } : y)))}
+                />
+                Incluye logística
+              </label>
+            )}
             <button type="button" onClick={() => setFilas((l) => l.filter((_, j) => j !== k))} aria-label={`Quitar ${x.nombre || k + 1}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-white hover:text-bad">
               <X className="h-4 w-4" />
             </button>
@@ -328,7 +344,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
       </div>
       {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setFilas((l) => [...l, { id: undefined, nombre: "", meses: "" }])} className={btnSm.secondary}>
+        <button type="button" onClick={() => setFilas((l) => [...l, { id: undefined, nombre: "", meses: "", logistica: true }])} className={btnSm.secondary}>
           <Plus className="h-4 w-4" /> Agregar
         </button>
         {!primera && (
@@ -348,7 +364,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
             const quitados = it.lista === "permanente" ? (it.opciones ?? []).filter((o) => vistas.includes(o.id) && !filas.some((x) => x.id === o.id && x.nombre.trim())).map((o) => o.nombre) : [];
             if (quitados.length && !confirm(`Se eliminará: ${quitados.join(", ")}. ¿Continuar?`)) return;
             start(async () => {
-              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null })), vistas);
+              const r = await guardarOpciones(indicadorId, filas.map((x) => ({ id: x.id, nombre: x.nombre, meses: x.meses.trim() ? Number(x.meses) : null, logistica: conLogistica && x.logistica })), vistas);
               if (!r.ok) {
                 setError(r.error ?? "No se pudo guardar la lista.");
                 return;
