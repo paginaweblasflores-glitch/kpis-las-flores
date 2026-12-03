@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarRange, Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
-import { agregar, finDeMes, itemsDe, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, finDeMes, itemsDe, nombreUnidad, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
 import { esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
@@ -815,7 +815,7 @@ function resumen(ind: Indicador, m: Movimiento) {
   const partes: string[] = [];
   if (m.detalle) partes.push(m.detalle);
   const items = itemsDe(ind, m);
-  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}${x.cantidad == null ? "" : ` × ${fmtNumero(x.cantidad)} = ${fmtNumero(Math.round(x.numero * x.cantidad * 100) / 100, "soles")}`}` : ` (${x.numero})`}`).join(", "));
+  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}${x.cantidad == null ? "" : ` × ${fmtNumero(x.cantidad)}${(() => { const u = nombreUnidad(ind.captura?.items?.opciones?.find((o) => o.id === x.opcion)?.unidad, x.cantidad); return u ? ` ${u}` : ""; })()} = ${fmtNumero(Math.round(x.numero * x.cantidad * 100) / 100, "soles")}`}` : ` (${x.numero})`}`).join(", "));
   if (cap.lineas) {
     const l = m.lineas ?? [];
     const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);

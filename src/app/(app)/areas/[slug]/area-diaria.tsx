@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download } from "lucide-react";
 import { db } from "@/lib/supabase";
-import { agregar, clavePrecio, claveRed, comprasEn, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, clavePrecio, claveRed, comprasEn, nombreUnidad, claveTipo, preciosEn, hoyLima, itemsDe, paraEmpresa, partesFecha, plural, principalDe, totalLinea, usaHistorial } from "@/lib/diario";
 import { TablaConteo } from "@/components/tabla-conteo";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
@@ -658,9 +658,14 @@ function EvolucionPrecios({ ind, movs, periodo }: { ind: Indicador; movs: Movimi
               {compras.map((c) => (
                 <tr key={c.id} className="border-b border-line-2">
                   <td className="py-1.5 pr-3 text-ink">{c.nombre}</td>
-                  <td className="py-1.5 pr-3 text-right tabular">{fmtNumero(c.cantidad)}</td>
+                  <td className="py-1.5 pr-3 text-right tabular">
+                    {fmtNumero(c.cantidad)} {nombreUnidad(c.unidad, c.cantidad)}
+                  </td>
                   <td className="py-1.5 pr-3 text-right tabular">{fmtNumero(c.total, "soles")}</td>
-                  <td className="py-1.5 text-right font-semibold tabular">{fmtNumero(c.promedio, "soles")}</td>
+                  <td className="py-1.5 text-right font-semibold tabular">
+                    {fmtNumero(c.promedio, "soles")}
+                    {c.unidad && <span className="font-normal text-muted"> por {nombreUnidad(c.unidad, 1)}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Pencil, Save, Trash2, X } from "lucide-react";
 import { btnSm, cx, inputSmCls, labelCls } from "@/components/ui";
-import { preciosEn } from "@/lib/diario";
+import { nombreUnidad, preciosEn } from "@/lib/diario";
 import { fmtNumero } from "@/lib/format";
 import { editarOpcion } from "./diario-actions";
 import type { ItemsCaptura, Movimiento } from "@/lib/types";
@@ -66,6 +66,7 @@ export function PreciosEditor({
               valor={valorDe(x.id)}
               guardado={guardadoDe(x.id)}
               logistica={Boolean(x.logistica)}
+              unidad={x.unidad}
               cantidad={cantidadDe(x.id)}
               cantidadGuardada={cantidadGuardadaDe(x.id)}
               onChange={(c) => onChange(x.id, x.nombre, c)}
@@ -75,7 +76,7 @@ export function PreciosEditor({
         })}
       </ul>
       <p className="mt-1.5 text-[12.5px] text-muted">
-        Anota solo el producto que subió o bajó y guárdalo.{ops.some((o) => o.logistica) && " En los de Logística anota cada compra: cantidad y precio por unidad; el total sale solo."}
+        Anota solo el producto que subió o bajó y guárdalo.{ops.some((o) => o.logistica) && " En los de Logística anota cada compra: cantidad y precio en su unidad (saco, pack…); el total sale solo."}
       </p>
     </div>
   );
@@ -91,6 +92,7 @@ function FilaPrecio({
   valor,
   guardado,
   logistica,
+  unidad,
   cantidad,
   cantidadGuardada,
   onChange,
@@ -105,6 +107,8 @@ function FilaPrecio({
   valor: string;
   guardado: string;
   logistica: boolean;
+  /** Unidad de compra (saco, litro...) */
+  unidad?: string;
   cantidad: string;
   cantidadGuardada: string;
   onChange: (c: { numero?: string; cantidad?: string }) => void;
@@ -140,6 +144,7 @@ function FilaPrecio({
           ) : (
             <>
               Último: <span className="font-semibold tabular text-ink-2">{fmtNumero(ultimo, "soles")}</span>
+              {logistica && unidad && ` por ${nombreUnidad(unidad, 1)}`}
               {fechaUltimo && ` · ${fechaUltimo.slice(8)}/${fechaUltimo.slice(5, 7)}`}
               {dif !== null && dif !== 0 && (
                 <span className={cx("ml-1.5 font-semibold tabular", dif > 0 ? "text-bad" : "text-ok")}>
@@ -173,7 +178,7 @@ function FilaPrecio({
             }}
           />
         )}
-        {logistica && <span className="text-[13px] text-muted">×</span>}
+        {logistica && <span className="min-w-[62px] text-[13px] text-ink-2">{nombreUnidad(unidad, Number.isFinite(q) ? q : 2) || "×"}</span>}
         <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
           <span className="grid min-w-[36px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
           <input
@@ -198,6 +203,7 @@ function FilaPrecio({
             }}
           />
         </span>
+        {logistica && unidad && <span className="text-[13px] text-muted">por {nombreUnidad(unidad, 1)}</span>}
         {logistica && (
           <span className="min-w-[92px] text-[13px] text-ink-2">
             = <span className="font-semibold tabular text-ink">{total === null ? "—" : fmtNumero(total, "soles")}</span>

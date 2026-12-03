@@ -59,6 +59,8 @@ export interface OpcionLista {
   empresas?: number[];
   /** Precios: lo compra Logística, así que se anota también la cantidad (el total sale solo) */
   logistica?: boolean;
+  /** Unidad en que se compra siempre (saco, litro, caja...): cantidad y precio van en esta unidad */
+  unidad?: string;
 }
 
 /** Registros cualitativos: cada fila es un texto o una opción de la lista y cuenta como uno. */

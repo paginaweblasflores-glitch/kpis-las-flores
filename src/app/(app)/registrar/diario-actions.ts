@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveCantidad, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
+import { UNIDADES_COMPRA, claveCantidad, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -398,7 +398,7 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
  * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Vale para los tres negocios.
  * «vistas» son las opciones que tenía en pantalla: lo que otra persona agregó después se conserva.
  */
-export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; logistica?: boolean }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
+export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; logistica?: boolean; unidad?: string | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
   const u = await requerirUsuario();
   const s = db();
   // Se lee de la base (no del catálogo en caché) para no pisar un cambio reciente
@@ -418,7 +418,9 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
     if (conMeses && (!isNum(o.meses) || !Number.isInteger(o.meses) || o.meses < 1 || o.meses > 120)) return { ok: false, error: `«${nombre}»: indica cada cuántos meses se renueva.` };
     // El id se conserva al cambiar el nombre, así no se pierde el historial
     const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
-    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(cap.items.modo === "precios" && o.logistica ? { logistica: true } : {}) });
+    const logistica = cap.items.modo === "precios" && o.logistica;
+    if (logistica && !(o.unidad && o.unidad in UNIDADES_COMPRA)) return { ok: false, error: `«${nombre}»: elige en qué unidad se compra.` };
+    nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(logistica ? { logistica: true, unidad: o.unidad! } : {}) });
   }
   if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
 

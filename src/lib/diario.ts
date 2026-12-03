@@ -86,6 +86,27 @@ export const claveTipo = (key: string, tipo: string) => `${key}_${tipo}`;
 /** Precio del producto dentro de los valores. */
 export const clavePrecio = (id: string) => `p_${id}`;
 
+/** Unidades de compra de los productos de Logística: singular y plural. */
+export const UNIDADES_COMPRA: Record<string, [string, string]> = {
+  saco: ["saco", "sacos"],
+  kg: ["kg", "kg"],
+  litro: ["litro", "litros"],
+  bidon: ["bidón", "bidones"],
+  galon: ["galón", "galones"],
+  unidad: ["unidad", "unidades"],
+  caja: ["caja", "cajas"],
+  paquete: ["paquete", "paquetes"],
+  pack: ["pack", "packs"],
+  lata: ["lata", "latas"],
+  bolsa: ["bolsa", "bolsas"],
+  docena: ["docena", "docenas"],
+};
+/** «3 sacos», «1 saco»; sin unidad, solo el número. */
+export function nombreUnidad(unidad: string | undefined, cantidad = 2) {
+  const u = unidad ? UNIDADES_COMPRA[unidad] : undefined;
+  return u ? u[cantidad === 1 ? 0 : 1] : "";
+}
+
 /** Cantidad comprada del producto dentro de los valores. */
 export const claveCantidad = (id: string) => `c_${id}`;
 
