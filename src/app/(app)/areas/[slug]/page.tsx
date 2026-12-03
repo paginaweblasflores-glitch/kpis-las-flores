@@ -14,8 +14,9 @@ import { AreaIcon } from "@/components/iconos";
 import { EvidenciaEnlaces } from "@/components/evidencia";
 import { Card, EmpresaChip, EstadoBadge, PageHeader, Tendencia, btn, cx } from "@/components/ui";
 import type { Indicador } from "@/lib/types";
-import { esDiaria } from "@/lib/diario";
+import { esDiaria, hoyLima } from "@/lib/diario";
 import { AreaDiaria } from "./area-diaria";
+import { ResumenProyectos } from "./resumen-proyectos";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -45,6 +46,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         indicadores={cat.indicadores.filter((i) => i.area_id === area.id)}
         sp={sp}
         puedeRegistrar={puedeRegistrar(u, area.id)}
+        arriba={area.slug === "sistemas" ? <ResumenProyectos empresaId={emps.length === 1 ? emps[0].id : undefined} hoy={hoyLima()} /> : undefined}
       />
     );
   }

@@ -35,6 +35,7 @@ export async function AreaDiaria({
   indicadores,
   sp,
   puedeRegistrar,
+  arriba,
 }: {
   area: Area;
   empresas: Empresa[];
@@ -42,6 +43,8 @@ export async function AreaDiaria({
   indicadores: Indicador[];
   sp: Awaited<SearchParams>;
   puedeRegistrar: boolean;
+  /** Bloque propio del área, antes de los indicadores (Sistemas: proyectos) */
+  arriba?: React.ReactNode;
 }) {
   const hoy = hoyLima();
   let desde = fechaValida(param(sp, "desde")) ?? `${hoy.slice(0, 8)}01`;
@@ -127,6 +130,7 @@ export async function AreaDiaria({
       </div>
 
       <div className="space-y-6">
+        {arriba}
         {inds.map((base) => {
           const ind = global ? base : paraEmpresa(base, empresas[0].id);
           const delInd = movs.filter((m) => m.indicador_id === ind.id);
