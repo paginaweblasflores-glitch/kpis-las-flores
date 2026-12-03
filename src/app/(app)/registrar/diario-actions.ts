@@ -5,7 +5,7 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveOpcion, clavePrecio, claveRed, claveTipo, cuentasTabla, difConteo, sumaCampos, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
+import { claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -191,11 +191,6 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
       valores[it.cuenta] = l.length;
       if (it.estado) valores[it.estado.key] = l.filter((x) => x.ok).length;
       for (const t of it.textos ?? []) if (t.cuenta) valores[t.cuenta] = l.filter((x) => x.textos?.[t.key]).length;
-      if (it.tabla) {
-        // Exactitud del conteo: productos sin diferencia de todas las filas, y faltante / sobrante
-        const todas = cuentasTabla(l.flatMap((x) => x.tabla ?? []));
-        Object.assign(valores, todas);
-      }
       for (const t of it.tipos ?? []) {
         const suyas = l.filter((x) => x.tipo === t.key);
         valores[claveTipo(it.cuenta, t.key)] = suyas.length;
@@ -222,10 +217,6 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
     if (cap.escala) {
       const p = promedioEscala(cap.escala, valores);
       if (p !== null) valores[cap.escala.key] = p;
-    }
-    if (cap.suma) {
-      const v = sumaCampos(cap.suma.de, valores);
-      if (v !== null) valores[cap.suma.key] = v;
     }
     // Lo logrado no puede superar al total (realizadas ≤ programadas, conformes ≤ revisados...)
     if (ind.calculo === "ratio" && !ind.permite_exceso) {

@@ -1,8 +1,7 @@
 export type Rol = "gerencia" | "administracion" | "sistemas" | "area";
 export type EstadoRegistro = "borrador" | "enviado" | "observado" | "validado";
 export type Calculo = "valor" | "ratio" | "saldo" | "rating";
-/** cantidad: número con decimales (kilos, unidades de inventario) */
-export type UnidadCampo = "soles" | "numero" | "cantidad" | "rating" | "posicion";
+export type UnidadCampo = "soles" | "numero" | "rating" | "posicion";
 export type UnidadIndicador = "soles" | "numero" | "porcentaje" | "rating";
 
 export interface Empresa {
@@ -131,8 +130,6 @@ export interface Captura {
   neutro?: boolean;
   /** El valor del mes es la cantidad de registros */
   conteo?: string;
-  /** Valor que se calcula solo: suma de otros campos (diferencia = faltante + sobrante) */
-  suma?: { key: string; de: string[] };
   /** Presupuesto del mes, registrado aparte */
   presupuesto?: { key: string; label: string };
   evidencia: "obligatoria" | "opcional";

@@ -115,25 +115,6 @@ export function paraEmpresa(ind: Indicador, empresaId: number): Indicador {
 /** Conteo: lo que hay menos lo que dice el Kardex (negativo = falta). */
 export const difConteo = (kardex: number, stock: number) => Math.round((stock - kardex) * 100) / 100;
 
-/** Suma de campos ya capturados; null si no hay ninguno. */
-export function sumaCampos(de: string[], v: Valores) {
-  const nums = de.map((k) => v[k]).filter(isNum);
-  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) * 100) / 100 : null;
-}
-
-/** Cuentas de una tabla de conteo (Kardex vs stock): exactitud y diferencias, en unidades del conteo. */
-export const CUENTAS_TABLA = ["contados", "exactos", "faltante", "sobrante"] as const;
-export function cuentasTabla(tabla: { kardex: number; stock: number }[]) {
-  const difs = tabla.map((t) => difConteo(t.kardex, t.stock));
-  const r = (n: number) => Math.round(n * 100) / 100;
-  return {
-    contados: tabla.length,
-    exactos: difs.filter((d) => d === 0).length,
-    faltante: r(-difs.filter((d) => d < 0).reduce((a, b) => a + b, 0)),
-    sobrante: r(difs.filter((d) => d > 0).reduce((a, b) => a + b, 0)),
-  };
-}
-
 /** Filas de un registro cualitativo. */
 export const itemsDe = (ind: Indicador, m: Pick<Movimiento, "lineas">): ItemLinea[] =>
   ind.captura?.items ? ((m.lineas ?? []) as unknown as ItemLinea[]) : [];
@@ -215,7 +196,6 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
       if (it.estado) out[it.estado.key] = sumar(registros, it.estado.key);
       if (it.numero) out[it.numero.key] = sumar(registros, it.numero.key);
       for (const t of it.textos ?? []) if (t.cuenta) out[t.cuenta] = sumar(registros, t.cuenta);
-      if (it.tabla) for (const k of CUENTAS_TABLA) out[k] = Math.round(sumar(registros, k) * 100) / 100;
       for (const t of it.tipos ?? []) for (const k of [it.cuenta, ...(it.estado ? [it.estado.key] : [])]) out[claveTipo(k, t.key)] = sumar(registros, claveTipo(k, t.key));
     }
   }
@@ -233,7 +213,6 @@ export function agregar(ind: Indicador, movs: MovAgregable[], rango?: { desde: s
     out[c.key] = nums.length === 0 ? null : c.agrega === "suma" ? nums.reduce((a, b) => a + b, 0) : nums[nums.length - 1];
   }
   if (cap.escala) out[cap.escala.key] = promedioEscala(cap.escala, out);
-  if (cap.suma) out[cap.suma.key] = sumaCampos(cap.suma.de, out);
   if (cap.presupuesto) {
     const p = orden.filter((m) => m.tipo === "presupuesto" && isNum(m.valores[cap.presupuesto!.key]));
     out[cap.presupuesto.key] = p.length ? p[p.length - 1].valores[cap.presupuesto.key]! : null;
