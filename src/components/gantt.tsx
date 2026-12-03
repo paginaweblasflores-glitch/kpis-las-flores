@@ -12,6 +12,8 @@ export interface BarraGantt {
   /** 0–100: parte llena de la barra */
   avance?: number;
   texto: string;
+  /** Color propio (fase del proyecto); si no, el del tono */
+  color?: string;
 }
 
 export interface BanderaGantt {
@@ -139,10 +141,10 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
                       role="img"
                       aria-label={b.texto}
                       title={b.texto}
-                      className={cx("absolute top-[30px] h-4 overflow-hidden rounded", SUAVE[b.tono])}
-                      style={{ left: `${izq}%`, width: `${Math.max(0.4, pos(b.hasta, true) - izq)}%` }}
+                      className={cx("absolute top-[30px] h-4 overflow-hidden rounded", !b.color && SUAVE[b.tono])}
+                      style={{ left: `${izq}%`, width: `${Math.max(0.4, pos(b.hasta, true) - izq)}%`, background: b.color ? `${b.color}30` : undefined }}
                     >
-                      <div className={cx("h-full", FONDO[b.tono])} style={{ width: `${b.avance ?? 100}%` }} />
+                      <div className={cx("h-full", !b.color && FONDO[b.tono])} style={{ width: `${b.avance ?? 100}%`, background: b.color }} />
                     </div>
                   );
                 })}
@@ -164,12 +166,12 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
 }
 
 /** Leyenda de colores y banderas. */
-export function LeyendaGantt({ items }: { items: { tono: Tono; tipo: "barra" | "bandera" | "hueca"; texto: string }[] }) {
+export function LeyendaGantt({ items }: { items: { tono: Tono; tipo: "barra" | "bandera" | "hueca"; texto: string; color?: string }[] }) {
   return (
     <ul className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line-2 px-5 py-3 text-[12.5px] text-ink-2">
       {items.map((x) => (
         <li key={x.texto} className="inline-flex items-center gap-1.5">
-          {x.tipo === "barra" ? <span className={cx("h-3 w-5 rounded", FONDO[x.tono])} /> : <Flag className={cx("h-4 w-4", TEXTO[x.tono])} fill={x.tipo === "hueca" ? "white" : "currentColor"} />}
+          {x.tipo === "barra" ? <span className={cx("h-3 w-5 rounded", !x.color && FONDO[x.tono])} style={{ background: x.color }} /> : <Flag className={cx("h-4 w-4", TEXTO[x.tono])} fill={x.tipo === "hueca" ? "white" : "currentColor"} />}
           {x.texto}
         </li>
       ))}

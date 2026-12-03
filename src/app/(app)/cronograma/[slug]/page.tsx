@@ -7,7 +7,7 @@ import { hoyLima, itemsDe, paraEmpresa, partesFecha, sumarMeses, tiempoEntre, ve
 import { MESES_CORTOS } from "@/lib/format";
 import { param, type SearchParams } from "@/lib/periodo";
 import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
-import { AREAS_CON_CRONOGRAMA } from "@/lib/cronograma";
+import { AREAS_CON_CRONOGRAMA, LEYENDA_FASES, colorFase } from "@/lib/cronograma";
 import { db } from "@/lib/supabase";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
 import { Gantt, LeyendaGantt, escalaPara, type FilaGantt, type Tono } from "@/components/gantt";
@@ -20,12 +20,14 @@ const fecha = (f: string) => {
   return `${dia} ${MESES_CORTOS[mes - 1].toLowerCase()}. ${anio}`;
 };
 
+const VIGENTE = "#0d9488";
+
 const TONO_TXT: Record<Tono, string> = { ok: "text-ok", warn: "text-warn", bad: "text-bad", brand: "text-brand", gris: "text-muted" };
 
-function Lado({ tono, fuerte, sub }: { tono: Tono; fuerte: string; sub?: string }) {
+function Lado({ tono, fuerte, sub, color }: { tono: Tono; fuerte: string; sub?: string; color?: string }) {
   return (
     <>
-      <p className={cx("font-semibold", TONO_TXT[tono])}>{fuerte}</p>
+      <p className={cx("font-semibold", !color && TONO_TXT[tono])} style={{ color }}>{fuerte}</p>
       {sub && <p className="text-[11.5px] text-muted">{sub}</p>}
     </>
   );
@@ -120,7 +122,8 @@ async function Vencimientos({ anio, hoy, empresas, ind }: { anio: number; hoy: s
             const vence = sumarMeses(f, meses);
             const siguiente = x.fechas[i + 1];
             const tono: Tono = !siguiente && x.estado === "por_vencer" ? "warn" : "ok";
-            barras.push({ desde: f, hasta: siguiente && siguiente < vence ? siguiente : vence, tono, texto: `${x.nombre}: vigente del ${fecha(f)} al ${fecha(vence)}` });
+            // Vigente en turquesa; por vencer, ámbar
+            barras.push({ desde: f, hasta: siguiente && siguiente < vence ? siguiente : vence, tono, color: tono === "ok" ? VIGENTE : undefined, texto: `${x.nombre}: vigente del ${fecha(f)} al ${fecha(vence)}` });
             banderas.push({ fecha: f, tono: "ok", texto: `Renovado el ${fecha(f)}` });
             // Tiempo sin cobertura: venció y no se renovó a tiempo
             const limite = siguiente ?? hoy;
@@ -150,7 +153,7 @@ async function Vencimientos({ anio, hoy, empresas, ind }: { anio: number; hoy: s
             <LeyendaGantt
               items={[
                 { tono: "ok", tipo: "bandera", texto: "Renovado" },
-                { tono: "ok", tipo: "barra", texto: "Vigente" },
+                { tono: "ok", tipo: "barra", texto: "Vigente", color: VIGENTE },
                 { tono: "warn", tipo: "barra", texto: "Vence en 30 días o menos" },
                 { tono: "bad", tipo: "barra", texto: "Vencido" },
                 { tono: "bad", tipo: "hueca", texto: "Toca renovar" },
@@ -253,24 +256,29 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
       nombre: "Todo el proyecto",
       sub: `${dias(x.fecha_inicio, x.fecha_fin)} días`,
       principal: true,
-      barras: [{ desde: x.fecha_inicio, hasta: x.fecha_fin, tono: atrasado ? "bad" : termino ? "ok" : "brand", avance: total, texto: `${x.nombre}: ${total} % · ${fecha(x.fecha_inicio)} – ${fecha(x.fecha_fin)}` }],
+      // La barra del proyecto se arma con sus fases, cada una con su color (atrasado: rojo)
+      barras: etapas.length && !atrasado
+        ? etapas.map((t, i) => ({ desde: t.fecha_inicio, hasta: t.fecha_fin, tono: "brand" as Tono, color: colorFase(t.nombre, i), avance: t.avance, texto: `${t.nombre}: ${t.avance} %` }))
+        : [{ desde: x.fecha_inicio, hasta: x.fecha_fin, tono: atrasado ? "bad" : termino ? "ok" : "brand", avance: total, texto: `${x.nombre}: ${total} % · ${fecha(x.fecha_inicio)} – ${fecha(x.fecha_fin)}` }],
       banderas: [{ fecha: x.fecha_fin, tono: termino ? "ok" : "bad", hueca: !termino, texto: `Entrega: ${fecha(x.fecha_fin)}` }],
       lado: <Lado tono={atrasado ? "bad" : "brand"} fuerte={`${total} %`} sub={estado} />,
     },
-    ...etapas.map((t): FilaGantt => {
+    ...etapas.map((t, i): FilaGantt => {
       const hecha = t.avance >= 100;
       const tarde = !hecha && hoy > t.fecha_fin;
       const enCurso = !hecha && t.id === actual?.id;
       const tono: Tono = hecha ? "ok" : tarde ? "bad" : enCurso ? "brand" : "gris";
+      // Cada fase con su color; atrasada, en rojo
+      const color = tarde ? undefined : colorFase(t.nombre, i);
       const n = dias(t.fecha_inicio, t.fecha_fin);
       return {
         id: t.id,
         nombre: t.nombre,
         sub: `${diaMes(t.fecha_inicio)} – ${diaMes(t.fecha_fin)} · ${n} ${n === 1 ? "día" : "días"}`,
         principal: false,
-        barras: [{ desde: t.fecha_inicio, hasta: t.fecha_fin, tono, avance: t.avance, texto: `${t.nombre}: ${t.avance} % · ${t.responsable}` }],
+        barras: [{ desde: t.fecha_inicio, hasta: t.fecha_fin, tono, color, avance: t.avance, texto: `${t.nombre}: ${t.avance} % · ${t.responsable}` }],
         banderas: hecha ? [{ fecha: t.fecha_fin, tono: "ok", texto: `${t.nombre}: terminada` }] : [],
-        lado: <Lado tono={tono} fuerte={`${t.avance} %`} sub={hecha ? "Terminada" : tarde ? "Atrasada" : enCurso ? "Aquí estamos" : "Por empezar"} />,
+        lado: <Lado tono={tono} color={tono === "gris" || tarde ? undefined : color} fuerte={`${t.avance} %`} sub={hecha ? "Terminada" : tarde ? "Atrasada" : enCurso ? "Aquí estamos" : "Por empezar"} />,
       };
     }),
   ];
@@ -294,7 +302,7 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
           <span className="w-[200px]">
             <span className="block text-[12.5px] text-muted">{actual ? `Fase actual: ${actual.nombre}` : termino ? "Todas las fases terminadas" : "Sin fases"}</span>
             <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
-              <span className={cx("block h-full rounded-full", atrasado ? "bg-bad" : termino ? "bg-ok" : "bg-brand")} style={{ width: `${total}%` }} />
+              <span className={cx("block h-full rounded-full", atrasado ? "bg-bad" : termino && "bg-ok")} style={{ width: `${total}%`, background: atrasado || termino ? undefined : colorFase(actual?.nombre) }} />
             </span>
           </span>
           <span className="w-[130px] text-right">
@@ -314,9 +322,7 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
           <Gantt {...rango} hoy={hoy} filas={filas} titulo={{ dia: "Por día", semana: "Por semana", mes: "Por mes" }[rango.escala]} ladoTitulo="Avance" />
           <LeyendaGantt
             items={[
-              { tono: "ok", tipo: "barra", texto: "Terminado" },
-              { tono: "brand", tipo: "barra", texto: "En curso" },
-              { tono: "gris", tipo: "barra", texto: "Por empezar" },
+              ...LEYENDA_FASES.map((x) => ({ tono: "brand" as Tono, tipo: "barra" as const, texto: x.texto, color: x.color })),
               { tono: "bad", tipo: "barra", texto: "Atrasado" },
               { tono: "ok", tipo: "bandera", texto: "Fase terminada" },
               { tono: "bad", tipo: "hueca", texto: "Fecha de entrega" },

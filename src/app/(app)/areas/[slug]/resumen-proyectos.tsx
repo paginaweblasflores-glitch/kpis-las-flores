@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BriefcaseBusiness, CalendarRange, ExternalLink } from "lucide-react";
 import { Card, CardHeader, btnSm, cx } from "@/components/ui";
+import { colorFase } from "@/lib/cronograma";
 import { db } from "@/lib/supabase";
 
 interface Proyecto {
@@ -76,12 +77,18 @@ export async function ResumenProyectos({ empresaId, hoy }: { empresaId?: number;
                     )}
                   </p>
                   <p className={cx("text-[12.5px]", atrasado ? "text-bad" : "text-muted")}>
-                    {x.fase ? `Fase: ${x.fase}` : "Sin fases"}
+                    {x.fase ? (
+                      <>
+                        Fase: <span className="font-semibold" style={{ color: atrasado ? undefined : colorFase(x.fase) }}>{x.fase}</span>
+                      </>
+                    ) : (
+                      "Sin fases"
+                    )}
                     {atrasado && " · atrasado"}
                   </p>
                 </div>
                 <span className="block h-2 w-[160px] overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${x.avance} %`}>
-                  <span className={cx("block h-full rounded-full", atrasado ? "bg-bad" : "bg-brand")} style={{ width: `${x.avance}%` }} />
+                  <span className={cx("block h-full rounded-full", atrasado && "bg-bad")} style={{ width: `${x.avance}%`, background: atrasado ? undefined : colorFase(x.fase) }} />
                 </span>
                 <span className="w-[52px] text-right text-[15px] font-bold tabular text-ink">{x.avance} %</span>
               </li>
