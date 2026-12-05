@@ -91,6 +91,7 @@ export const UNIDADES_COMPRA: Record<string, [string, string]> = {
   saco: ["saco", "sacos"],
   kg: ["kg", "kg"],
   litro: ["litro", "litros"],
+  balde: ["balde", "baldes"],
   bidon: ["bidón", "bidones"],
   galon: ["galón", "galones"],
   unidad: ["unidad", "unidades"],
@@ -98,6 +99,7 @@ export const UNIDADES_COMPRA: Record<string, [string, string]> = {
   paquete: ["paquete", "paquetes"],
   pack: ["pack", "packs"],
   lata: ["lata", "latas"],
+  botella: ["botella", "botellas"],
   bolsa: ["bolsa", "bolsas"],
   docena: ["docena", "docenas"],
 };

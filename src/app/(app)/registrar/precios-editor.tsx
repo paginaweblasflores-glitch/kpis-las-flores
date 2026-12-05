@@ -44,7 +44,7 @@ export function PreciosEditor({
 
   return (
     <div>
-      <p className={labelCls}>Precio actual por unidad</p>
+      <p className={labelCls}>Precio actual</p>
       <ul className="divide-y divide-line-2 rounded-xl border border-line">
         {ultimos.map((x) => {
           // El registro inmediatamente anterior al último
@@ -68,7 +68,7 @@ export function PreciosEditor({
         })}
       </ul>
       <p className="mt-1.5 text-[12.5px] text-muted">
-        Anota el precio de un kilo, un litro o una unidad (ej.: aceite S/ 4.50 = un litro; arroz S/ 5.00 = un kilo). Solo el producto que subió o bajó, y guárdalo.
+        Anota el precio en la presentación que se indica al lado (saco, caja, balde, kg…). Solo el producto que subió o bajó, y guárdalo.
       </p>
     </div>
   );
