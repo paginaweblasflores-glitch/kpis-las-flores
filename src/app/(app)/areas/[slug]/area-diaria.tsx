@@ -392,7 +392,8 @@ function DetalleIndicador({
       )}
 
       {regs.length > 0 && (
-        <details className="group border-t border-line-2" open={!conGrafico}>
+        // Abierto solo si no hay ningún gráfico ni vista (precios, vencimientos, plan) arriba
+        <details className="group border-t border-line-2" open={!conGrafico && !cap.items?.modo}>
           <summary className="no-print cursor-pointer select-none px-5 py-3 text-[13px] font-semibold text-ink-2 hover:bg-tint">
             {regs.length === 1 ? "Ver el registro" : `Ver los ${regs.length} registros`}
           </summary>
