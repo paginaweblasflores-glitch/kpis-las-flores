@@ -72,9 +72,6 @@ export function FormRenovacion({ areaId, opciones, hoy, inicial = "" }: { areaId
         <p className="ayuda">El sistema calcula solo cuándo vence.</p>
       </div>
       <div>
-        <span className="label">
-          Evidencia <span className="font-normal text-subtle">(opcional)</span>
-        </span>
         <EvidenciaEditor id="ren-evidencia" areaId={areaId} valor={evidencia} onChange={(f) => setEvidencia(f)} obligatoria={false} onSubiendo={setSubiendo} />
       </div>
       <Mensaje r={r} />
@@ -165,9 +162,6 @@ export function FormCapacitacion({ areaId, opciones, hoy, obligatoria, inicial =
         </div>
       </div>
       <div>
-        <span className="label">
-          Lista firmada o fotos {!obligatoria && <span className="font-normal text-subtle">(opcional)</span>}
-        </span>
         <EvidenciaEditor id="cap-evidencia" areaId={areaId} valor={evidencia} onChange={(f) => setEvidencia(f)} obligatoria={obligatoria} onSubiendo={setSubiendo} />
       </div>
       <Mensaje r={r} />
@@ -285,9 +279,6 @@ export function FormHallazgo({ areaId, hoy }: { areaId: number; hoy: string }) {
         </div>
       </div>
       <div>
-        <span className="label">
-          Foto o evidencia <span className="font-normal text-subtle">(opcional)</span>
-        </span>
         <EvidenciaEditor id="hal-evidencia" areaId={areaId} valor={evidencia} onChange={(f) => setEvidencia(f)} obligatoria={false} onSubiendo={setSubiendo} />
       </div>
       <Mensaje r={r} />

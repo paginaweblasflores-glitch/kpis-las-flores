@@ -128,7 +128,7 @@ export default async function Hallazgos({ params, searchParams }: { params: Prom
                     {f.evidencia && <EvidenciaEnlaces texto={f.evidencia} compacto firmadas={firmadas} />}
                     {ctx.escribir &&
                       ESTADOS_HALLAZGO.filter((e) => e.valor !== f.estado).map((e) => (
-                        <BotonFila key={e.valor} action={cambiarEstadoHallazgo} campos={{ id: f.id, origen: f.origen, valor: e.valor }} className="h-7 px-2.5 text-[12px]">
+                        <BotonFila key={e.valor} action={cambiarEstadoHallazgo} campos={{ id: f.id, origen: f.origen, valor: e.valor }} className="h-7 border border-line-strong bg-white px-2.5 text-[12px] hover:border-brand-500 hover:text-brand-texto">
                           {e.valor === "solucionado" ? "Marcar solucionado" : e.valor === "en_atencion" ? "En atención" : "Volver a pendiente"}
                         </BotonFila>
                       ))}
