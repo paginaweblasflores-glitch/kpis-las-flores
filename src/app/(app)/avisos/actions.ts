@@ -5,6 +5,8 @@ import { db } from "@/lib/supabase";
 import { obtenerCatalogo, obtenerDataset } from "@/lib/data";
 import { alcance, calcularAlertas, TIPO_ALERTA_LABEL } from "@/lib/alertas";
 import { periodoLabel, periodoPorDefecto } from "@/lib/format";
+import { hoyLima } from "@/lib/diario";
+import { recordatoriosInocuidad } from "@/lib/inocuidad/avisos";
 
 export interface AvisoItem {
   clave: string;
@@ -44,6 +46,8 @@ export async function obtenerAvisos(): Promise<Avisos> {
     u.rol !== "gerencia" && u.area_id ? obtenerDataset(true, u.area_id) : Promise.resolve(null),
     vistosDe(u.id),
   ]);
+  // Recordatorios del módulo de Inocuidad (actividades, inspección, vencimientos, uniformes)
+  const modulo = await recordatoriosInocuidad(u, cat, hoyLima()).catch(() => []);
   const { anio, mes } = periodoPorDefecto();
   const { empresas, areas } = alcance(u, cat, "global");
 
@@ -61,6 +65,9 @@ export async function obtenerAvisos(): Promise<Avisos> {
       href: a.href,
       nuevo: !vistos.has(a.clave),
     }));
+  const area = cat.areas.find((a) => a.slug === "inocuidad")?.nombre ?? "Inocuidad";
+  for (const r of modulo)
+    if (!vistos.get(r.clave)) items.unshift({ ...r, tipo: "Recordatorio", area, nuevo: !vistos.has(r.clave) });
 
   return { periodo: periodoLabel(anio, mes), items, nuevos: items.filter((i) => i.nuevo).length };
 }

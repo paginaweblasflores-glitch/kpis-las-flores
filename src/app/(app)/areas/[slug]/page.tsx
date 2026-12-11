@@ -18,6 +18,7 @@ import type { Indicador } from "@/lib/types";
 import { esDiaria, hoyLima } from "@/lib/diario";
 import { AreaDiaria, Responsable } from "./area-diaria";
 import { ResumenProyectos } from "./resumen-proyectos";
+import { INDICADORES_DEL_MODULO } from "@/lib/modulos";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -47,7 +48,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
         global={sel === "global" || !emps.length}
         indicadores={cat.indicadores.filter((i) => i.area_id === area.id)}
         sp={sp}
-        puedeRegistrar={puedeRegistrar(u, area.id)}
+        puedeRegistrar={puedeRegistrar(u, area.id) && cat.indicadores.some((i) => i.area_id === area.id && !INDICADORES_DEL_MODULO.includes(i.codigo))}
         responsable={responsable}
         anual={veTodo(u)}
         gerencia={u.rol === "gerencia"}

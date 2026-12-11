@@ -18,6 +18,7 @@ import { SelectorFecha } from "@/components/selector-fecha";
 import { SeguimientoProyectos } from "./seguimiento-proyectos";
 import { esDiaria, hoyLima, paraEmpresa, partesFecha, semanaDe, usaHistorial } from "@/lib/diario";
 import type { Auditoria, Movimiento, Valores } from "@/lib/types";
+import { INDICADORES_DEL_MODULO } from "@/lib/modulos";
 
 export const metadata = { title: "Registrar datos" };
 
@@ -30,7 +31,9 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
   const [cat, empresaSel] = await Promise.all([obtenerCatalogo(), empresaSeleccionada()]);
   const area = cat.areas.find((a) => a.id === u.area_id)!;
   const empresa = cat.empresas.find((e) => e.slug === empresaSel) ?? null;
-  const inds = cat.indicadores.filter((i) => i.area_id === area.id);
+  // Los indicadores que llena el módulo del área (inspecciones, vencimientos…) no se registran a mano
+  const inds = cat.indicadores.filter((i) => i.area_id === area.id && !INDICADORES_DEL_MODULO.includes(i.codigo));
+  if (!inds.length) redirect(`/areas/${area.slug}`);
 
   // Ventas y Marketing: registro diario, cada indicador por separado
   if (esDiaria(area)) return <RegistrarDiario area={area} empresa={empresa} empresas={cat.empresas} inds={inds} sp={sp} />;

@@ -11,13 +11,13 @@ export function cx(...c: (string | false | null | undefined)[]) {
    Nichos (cards): superficie blanca sobre piedra, borde + sombra suave.
    --------------------------------------------------------------------- */
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <section className={cx("rounded-2xl border border-line bg-card shadow-card", className)}>{children}</section>;
+  return <section className={cx("rounded-[6px] border border-line bg-card shadow-card", className)}>{children}</section>;
 }
 
 /** Medallón de icono (nicho del retablo). */
 export function Medallon({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand ring-1 ring-inset ring-brand-100", className)}>
+    <div className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-card-2 text-subtle", className)}>
       {children}
     </div>
   );
@@ -37,11 +37,11 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cx("flex flex-wrap items-center gap-3 border-b border-line-2 px-5 py-4", className)}>
+    <div className={cx("flex min-h-[46px] flex-wrap items-center gap-3 border-b border-line bg-card-2/40 px-5 py-2.5", className)}>
       {icon && <Medallon>{icon}</Medallon>}
       <div className="min-w-0 flex-1">
-        <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
+        <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-[12.5px] text-muted">{subtitle}</p>}
       </div>
       {right}
     </div>
@@ -50,13 +50,13 @@ export function CardHeader({
 
 export function PageHeader({ title, subtitle, children }: { title: string; subtitle?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">{title}</h1>
-          {subtitle && <div className="mt-1 text-[14.5px] text-ink-2">{subtitle}</div>}
+          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance text-ink">{title}</h1>
+          {subtitle && <div className="mt-1 text-[13.5px] text-muted">{subtitle}</div>}
         </div>
-        {children && <div className="flex flex-wrap items-center gap-2.5">{children}</div>}
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
     </header>
   );
@@ -66,7 +66,7 @@ export function SectionTitle({ icon, children, right }: { icon?: React.ReactNode
   return (
     <div className="mb-3 mt-10 flex items-center gap-2 first:mt-0">
       {icon && <span className="text-brand">{icon}</span>}
-      <h2 className="flex-1 text-[17px] font-semibold text-ink">{children}</h2>
+      <h2 className="flex-1 text-[15px] font-semibold text-ink">{children}</h2>
       {right}
     </div>
   );
@@ -86,7 +86,7 @@ const ESTADO_ESTILO: Record<EstadoRegistro | "pendiente", { label: string; cls: 
 export function EstadoBadge({ estado, className }: { estado: EstadoRegistro | "pendiente" | null; className?: string }) {
   const e = ESTADO_ESTILO[estado ?? "pendiente"] ?? ESTADO_ESTILO.pendiente;
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-semibold leading-none", e.cls, className)}>
+    <span className={cx("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] font-medium leading-none", e.cls, className)}>
       <span className={cx("h-1.5 w-1.5 rounded-full", e.dot)} />
       {e.label}
     </span>
@@ -167,26 +167,26 @@ export function Vacio({ titulo, texto, icon, children }: { titulo: string; texto
    ok        → aprobar / validar
    --------------------------------------------------------------------- */
 const btnBase =
-  "inline-flex items-center justify-center gap-2 font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px disabled:pointer-events-none disabled:opacity-55";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 const VARIANTES = {
-  primary: "bg-brand text-white shadow-raise hover:bg-brand-600",
-  secondary: "bg-brand-50 text-brand hover:bg-brand-100",
-  ghost: "text-ink-2 hover:bg-line-2 hover:text-ink",
-  ok: "bg-ok text-white shadow-[0_6px_18px_-8px_rgb(47_122_67/0.5)] hover:brightness-95",
+  primary: "bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700",
+  secondary: "border border-line-strong bg-white text-ink hover:border-dusty hover:bg-card-2",
+  ghost: "text-muted hover:bg-card-2 hover:text-ink",
+  ok: "bg-ok text-white hover:brightness-95",
 };
 const mk = (tam: string) =>
   Object.fromEntries(Object.entries(VARIANTES).map(([k, v]) => [k, `${btnBase} ${tam} ${v}`])) as Record<keyof typeof VARIANTES, string>;
 
-export const btn = mk("h-11 rounded-xl px-4.5 text-[14px]");
-export const btnSm = mk("h-9 rounded-lg px-3 text-[13px]");
+export const btn = mk("h-9 rounded-[5px] px-3.5 text-[13.5px]");
+export const btnSm = mk("h-8 rounded-[5px] px-2.5 text-[12.5px]");
 
 /* ---------------------------------------------------------------------
    Campos: se distinguen claramente de las tarjetas (borde marcado,
    ligera sombra interior, foco añil).
    --------------------------------------------------------------------- */
 export const inputCls =
-  "h-11 w-full rounded-xl border-[1.5px] border-field-line bg-field px-3.5 text-[15px] text-ink shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] outline-none transition-[border-color,box-shadow] placeholder:text-muted hover:border-[#93a39a] focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:border-line disabled:bg-tint disabled:text-ink-2 disabled:shadow-none";
+  "h-9 w-full rounded-[5px] border border-line-strong bg-white px-3 text-[13.5px] text-ink outline-none transition-colors placeholder:text-subtle hover:border-dusty focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/20 disabled:bg-card-2 disabled:text-muted";
 
-export const labelCls = "mb-1.5 block text-[13.5px] font-semibold text-ink";
-export const inputSmCls = inputCls.replace("h-11", "h-9").replace("text-[15px]", "text-[13.5px]").replace("rounded-xl", "rounded-lg");
-export const textareaCls = inputCls.replace("h-11", "min-h-[88px] py-2.5");
+export const labelCls = "mb-1.5 block text-[13px] font-medium text-ink";
+export const inputSmCls = inputCls.replace("h-9", "h-8").replace("text-[13.5px]", "text-[13px]");
+export const textareaCls = inputCls.replace("h-9", "min-h-[88px] py-2");

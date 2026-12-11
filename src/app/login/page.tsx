@@ -27,21 +27,24 @@ export default async function LoginPage() {
   const anio = new Date().getFullYear();
 
   return (
-    <main className="relative flex h-dvh items-center justify-center overflow-hidden bg-side px-4 py-4">
-      {/* Fondo corporativo */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(55%_60%_at_50%_45%,rgb(46_94_78/0.5),transparent_70%)]" />
-
-      <div className="relative max-h-full w-full max-w-[400px] overflow-hidden rounded-[24px] bg-white px-8 pb-6 pt-8 shadow-[0_30px_80px_-20px_rgb(8_18_15/0.7)] [@media(max-height:640px)]:pb-5 [@media(max-height:640px)]:pt-6">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gold" />
-        <div className="flex flex-col items-center text-center">
-          <Image src="/logos/corporacion.png" alt="Corporación Las Flores" width={92} height={92} priority className="h-20 w-20 object-contain [@media(max-height:640px)]:h-14 [@media(max-height:640px)]:w-14" />
-          <h1 className="mt-3 text-[26px] font-bold tracking-[-0.02em] text-ink [@media(max-height:640px)]:mt-2 [@media(max-height:640px)]:text-[22px]">KPIs Las Flores</h1>
+    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-void px-4 py-10">
+      <section className="relative w-full max-w-[400px] overflow-hidden rounded-md border border-white/10 bg-card shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]">
+        {/* Cabecera grafito */}
+        <div className="zona-oscura relative border-b border-line bg-void px-8 pt-8 pb-6 text-center">
+          <div className="mx-auto mb-4 grid size-[64px] place-items-center rounded-md bg-white">
+            <Image src="/logos/corporacion-circle.png" alt="Corporación Las Flores" width={54} height={54} priority />
+          </div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Gestión Corporativa</h1>
+          <p className="mt-1 text-[13.5px] text-muted">Selecciona tu usuario e ingresa tu contraseña.</p>
+          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-brand-400" />
         </div>
 
-        <LoginForm usuarios={lista} errorConexion={error} />
-
-        <p className="mt-6 border-t border-line-2 pt-4 text-center text-[12px] text-muted [@media(max-height:640px)]:mt-4 [@media(max-height:640px)]:pt-3">Corporación Las Flores S.A.C. · Huamanga, Ayacucho © {anio}</p>
-      </div>
+        {/* Cuerpo claro */}
+        <div className="px-8 pt-7 pb-6">
+          <LoginForm usuarios={lista} errorConexion={error} />
+          <p className="mt-6 text-center text-xs text-subtle">Corporación Las Flores · Las Flores · Umaru · Mamina · © {anio}</p>
+        </div>
+      </section>
     </main>
   );
 }

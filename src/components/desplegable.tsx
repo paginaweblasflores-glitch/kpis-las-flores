@@ -19,11 +19,11 @@ export interface OpcionDesplegable {
 type Variante = "campo" | "campoSm" | "plano";
 
 const TRIGGER: Record<Variante, string> = {
-  // Igual que los campos del sistema: borde marcado, sombra interior y foco eucalipto
+  // Igual que los campos del sistema (.field de Gestión)
   campo:
-    "h-11 w-full rounded-xl border-[1.5px] border-field-line bg-field pl-3.5 pr-10 text-[14px] text-ink shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] hover:border-[#93a39a]",
+    "h-9 w-full rounded-[5px] border border-line-strong bg-white pl-3 pr-9 text-[13.5px] text-ink hover:border-dusty",
   campoSm:
-    "h-9 w-full rounded-lg border-[1.5px] border-field-line bg-field pl-3 pr-8 text-[13.5px] text-ink shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] hover:border-[#93a39a]",
+    "h-8 w-full rounded-[5px] border border-line-strong bg-white pl-2.5 pr-8 text-[13px] text-ink hover:border-dusty",
   // Sin borde, para controles compactos (mes y año del selector de periodo)
   plano: "h-9 rounded-lg pl-2.5 pr-8 text-[13.5px] font-semibold text-ink hover:bg-canvas",
 };

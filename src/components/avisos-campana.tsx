@@ -26,14 +26,14 @@ export function BotonVerAvisos({ children, className }: { children: React.ReactN
  * - Al hacer clic en un aviso, se lleva al módulo que corresponde y el aviso desaparece.
  * Los avisos se piden después de mostrar la página y cada 3 minutos: no frenan la navegación.
  */
-export function AvisosCampana({ claseItem }: { claseItem: string }) {
+export function AvisosCampana({ claseItem = "", enBarra = false }: { claseItem?: string; enBarra?: boolean }) {
   const router = useRouter();
   const [datos, setDatos] = useState<Avisos | null>(null);
   const [abierto, setAbierto] = useState(false);
   const cerrarRef = useRef<HTMLButtonElement>(null);
   const botonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ left: number; bottom: number; width: number }>({ left: 16, bottom: 16, width: 400 });
+  const [pos, setPos] = useState<{ left: number; bottom?: number; top?: number; width: number }>({ left: 16, bottom: 16, width: 400 });
   const datosRef = useRef<Avisos | null>(null);
   useEffect(() => {
     datosRef.current = datos;
@@ -65,16 +65,22 @@ export function AvisosCampana({ claseItem }: { claseItem: string }) {
     const vw = window.innerWidth;
     const width = Math.min(400, vw - 16);
     // Junto a la campana (a la derecha del menú); en pantallas angostas, sin salirse del borde
-    const left = r ? Math.max(8, Math.min(r.right + 8, vw - width - 8)) : 16;
-    const bottom = r ? Math.max(8, window.innerHeight - r.bottom) : 16;
-    setPos({ left, bottom, width });
+    if (enBarra) {
+      // Barra superior: debajo de la campana, alineado a su borde derecho
+      const left = r ? Math.max(8, Math.min(r.right - width, vw - width - 8)) : 16;
+      setPos({ left, top: r ? r.bottom + 8 : 64, width });
+    } else {
+      const left = r ? Math.max(8, Math.min(r.right + 8, vw - width - 8)) : 16;
+      const bottom = r ? Math.max(8, window.innerHeight - r.bottom) : 16;
+      setPos({ left, bottom, width });
+    }
     setAbierto(true);
     const d = datosRef.current;
     if (!d || d.nuevos === 0) return;
     void marcarAvisosVistos(d.items.filter((i) => i.nuevo).map((i) => i.clave));
     // Se apaga el punto rojo; las etiquetas «Nuevo» siguen visibles mientras el modal está abierto
     setDatos({ ...d, nuevos: 0 });
-  }, []);
+  }, [enBarra]);
 
   const cerrar = useCallback(() => {
     setAbierto(false);
@@ -115,13 +121,20 @@ export function AvisosCampana({ claseItem }: { claseItem: string }) {
 
   return (
     <>
-      <button ref={botonRef} type="button" onClick={() => (abierto ? cerrar() : abrir())} className={`${claseItem} w-full`} aria-expanded={abierto} aria-haspopup="dialog" aria-label={hayNuevos ? `Avisos: ${datos!.nuevos} nuevos` : "Avisos"}>
-        <span className="relative">
-          <Bell className="h-[18px] w-[18px]" />
-          {hayNuevos && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-bad ring-2 ring-side" />}
-        </span>
-        <span className="flex-1 text-left">Avisos</span>
-      </button>
+      {enBarra ? (
+        <button ref={botonRef} type="button" onClick={() => (abierto ? cerrar() : abrir())} title="Avisos" className="relative grid size-9 place-items-center rounded-md text-muted transition-colors hover:bg-card-2 hover:text-ink" aria-expanded={abierto} aria-haspopup="dialog" aria-label={hayNuevos ? `Avisos: ${datos!.nuevos} nuevos` : "Avisos"}>
+          <Bell className="size-[18px]" />
+          {hayNuevos && <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-bad ring-2 ring-card" />}
+        </button>
+      ) : (
+        <button ref={botonRef} type="button" onClick={() => (abierto ? cerrar() : abrir())} className={`${claseItem} w-full`} aria-expanded={abierto} aria-haspopup="dialog" aria-label={hayNuevos ? `Avisos: ${datos!.nuevos} nuevos` : "Avisos"}>
+          <span className="relative">
+            <Bell className="h-[18px] w-[18px]" />
+            {hayNuevos && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-bad ring-2 ring-side" />}
+          </span>
+          <span className="flex-1 text-left">Avisos</span>
+        </button>
+      )}
 
       {/* Panel junto a la campana. Portal al <body>: el menú lateral usa transform y lo encerraría */}
       {abierto &&
@@ -130,7 +143,7 @@ export function AvisosCampana({ claseItem }: { claseItem: string }) {
             ref={panelRef}
             role="dialog"
             aria-labelledby="titulo-avisos"
-            style={{ left: pos.left, bottom: pos.bottom, width: pos.width }}
+            style={{ left: pos.left, bottom: pos.bottom, top: pos.top, width: pos.width }}
             className="fixed z-[60] flex max-h-[min(560px,calc(100vh-24px))] flex-col overflow-hidden rounded-2xl border border-line bg-card text-ink shadow-pop"
           >
             <div className="flex items-center gap-3 border-b border-line-2 px-4 py-3">

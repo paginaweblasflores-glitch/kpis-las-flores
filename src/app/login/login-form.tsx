@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { Eye, EyeOff, LogIn, AlertCircle } from "lucide-react";
+import { AlertCircle, CircleUserRound, Eye, EyeOff, LoaderCircle, LockKeyhole, LogIn } from "lucide-react";
 import { Desplegable } from "@/components/desplegable";
 import { iniciarSesion, type EstadoLogin } from "./actions";
 
@@ -25,17 +25,17 @@ export function LoginForm({ usuarios, errorConexion }: { usuarios: { id: string;
         const datos = new FormData(e.currentTarget);
         startTransition(() => accion(datos));
       }}
-      className="mt-6 space-y-4 [@media(max-height:640px)]:mt-4 [@media(max-height:640px)]:space-y-3">
+      className="space-y-4">
       {(errorConexion || estado.error) && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-bad/20 bg-bad-50 px-3 py-2.5 text-[13px] text-bad">
+        <div role="alert" className="flex items-start gap-2 rounded-md border border-bad/25 bg-bad/5 px-3 py-2 text-[13px] text-bad">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorConexion ?? estado.error}</span>
         </div>
       )}
 
       <div>
-        <label htmlFor="usuario" className="mb-1.5 block text-[13px] font-semibold text-ink">
-          Usuario <span className="text-brand">*</span>
+        <label htmlFor="usuario" className="label-login">
+          <CircleUserRound className="size-3.5" /> Usuario
         </label>
         <Desplegable
           id="usuario"
@@ -48,8 +48,8 @@ export function LoginForm({ usuarios, errorConexion }: { usuarios: { id: string;
       </div>
 
       <div>
-        <label htmlFor="password" className="mb-1.5 block text-[13px] font-semibold text-ink">
-          Contraseña <span className="text-brand">*</span>
+        <label htmlFor="password" className="label-login">
+          <LockKeyhole className="size-3.5" /> Contraseña
         </label>
         <div className="relative">
           <input
@@ -62,13 +62,13 @@ export function LoginForm({ usuarios, errorConexion }: { usuarios: { id: string;
             required
             autoComplete="current-password"
             placeholder="Ingresa tu contraseña"
-            className="h-11 w-full rounded-xl border border-field-line bg-white pl-3.5 pr-11 text-[14px] text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
+            className="field h-12 pr-11"
           />
           <button
             type="button"
             onClick={() => setVer((v) => !v)}
             aria-label={ver ? "Ocultar contraseña" : "Mostrar contraseña"}
-            className="absolute right-2 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-ink-2 hover:bg-line-2"
+            className="absolute inset-y-0 right-0 grid w-11 place-items-center text-muted hover:text-ink"
           >
             {ver ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -78,10 +78,10 @@ export function LoginForm({ usuarios, errorConexion }: { usuarios: { id: string;
       <button
         type="submit"
         disabled={cargando || !!errorConexion}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand text-[14.5px] font-semibold text-white shadow-sm transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+        className="btn-primary h-11 w-full text-[14px]"
       >
-        <LogIn className="h-4 w-4" />
-        {cargando ? "Ingresando…" : "Ingresar"}
+        {cargando ? <LoaderCircle className="size-4 animate-spin" /> : <LogIn className="size-4" />}
+        Iniciar sesión
       </button>
     </form>
   );
