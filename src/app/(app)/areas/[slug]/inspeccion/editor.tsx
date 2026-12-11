@@ -468,7 +468,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           </table>
         </div>
         <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">
-          Para el KPI «Registros conformes»: <b className="font-semibold text-ink">BPM {c.porPlan.BPM.C} de {c.porPlan.BPM.C + c.porPlan.BPM.NC}</b> conformes ·{' '}
+          Al indicador «Registros conformes» van: <b className="font-semibold text-ink">BPM {c.porPlan.BPM.C} de {c.porPlan.BPM.C + c.porPlan.BPM.NC}</b> conformes ·{' '}
           <b className="font-semibold text-ink">PHS {c.porPlan.PHS.C} de {c.porPlan.PHS.C + c.porPlan.PHS.NC}</b> conformes
           {c.total.NV > 0 && <> · {c.total.NV} sin verificar</>}
         </p>

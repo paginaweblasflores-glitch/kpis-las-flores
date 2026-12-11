@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, ClipboardList, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
 
 export interface Seccion {
   /** Ruta dentro del área: «» es la vista de indicadores (/areas/<area>) */
@@ -19,7 +19,6 @@ const MODULOS: Record<string, Seccion[]> = {
     { slug: "capacitaciones", nombre: "Capacitaciones", icono: GraduationCap },
     { slug: "cronograma", nombre: "Cronograma", icono: CalendarDays },
     { slug: "uniformes", nombre: "Uniformes", icono: Shirt },
-    { slug: "kpi", nombre: "Para el KPI", icono: ClipboardList },
   ],
 };
 
