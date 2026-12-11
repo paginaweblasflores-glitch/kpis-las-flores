@@ -15,6 +15,7 @@ import { BotonPdf } from "@/components/rango-fechas";
 import { Card, EmpresaChip, PageHeader, Vacio, btn, btnSm, cx } from "@/components/ui";
 import type { Empresa, Indicador, Movimiento } from "@/lib/types";
 import { COLOR_UNICO } from "@/lib/paleta";
+import { FormRenovacion } from "@/app/(app)/areas/[slug]/formularios-inocuidad";
 
 const fecha = (f: string) => {
   const { anio, mes, dia } = partesFecha(f);
@@ -58,6 +59,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
   const sel = await empresaSeleccionada();
   const elegida = cat.empresas.find((e) => e.slug === sel);
   const empresas = elegida ? [elegida] : cat.empresas;
+  const indVenc = cat.indicadores.find((i) => i.area_id === area.id && i.captura?.items?.modo === "vencimientos");
 
   return (
     <div className="mx-auto max-w-[1400px]">
@@ -79,17 +81,31 @@ export default async function CronogramaPage({ params, searchParams }: { params:
         <span className="no-print inline-flex flex-wrap gap-2">
           <BotonPdf className={btn.secondary} icono={<Download className="h-4 w-4" />} />
           {puedeRegistrar(u, area.id) && (
-            <Link href={slug === "sistemas" ? "/registrar#proyectos" : "/registrar"} className={btn.primary}>
+            <Link href={slug === "sistemas" ? "/registrar#proyectos" : `/cronograma/${slug}?anio=${anio}&registrar=1#registrar`} className={btn.primary}>
               <ClipboardPen className="h-4 w-4" /> Registrar
             </Link>
           )}
         </span>
       </PageHeader>
 
+      {slug === "inocuidad" && param(sp, "registrar") && puedeRegistrar(u, area.id) && indVenc?.captura?.items && (
+        <div id="registrar" className="mb-6 scroll-mt-20 rounded-[6px] border border-line bg-card shadow-card">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+            <p className="text-[14px] font-semibold">Registrar renovación{elegida ? ` · ${elegida.nombre}` : ""}</p>
+            <Link href={`/cronograma/${slug}?anio=${anio}`} className="text-[12.5px] font-medium text-muted hover:text-ink">
+              Cerrar
+            </Link>
+          </div>
+          <div className="max-w-xl">
+            <FormRenovacion areaId={area.id} hoy={hoy} opciones={(paraEmpresa(indVenc, elegida?.id ?? cat.empresas[0].id).captura?.items?.opciones ?? []).map((o) => ({ id: o.id, nombre: o.nombre }))} />
+          </div>
+        </div>
+      )}
+
       {slug === "sistemas" ? (
         <Proyectos hoy={hoy} empresaId={elegida?.id} />
       ) : (
-        <Vencimientos anio={anio} hoy={hoy} empresas={empresas} ind={cat.indicadores.find((i) => i.area_id === area.id && i.captura?.items?.modo === "vencimientos")} />
+        <Vencimientos anio={anio} hoy={hoy} empresas={empresas} ind={indVenc} />
       )}
     </div>
   );

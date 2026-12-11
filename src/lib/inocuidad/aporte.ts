@@ -66,3 +66,16 @@ export function aporteDeHoja(hoja: Inspeccion, puntos: Punto[], completa: boolea
   return { inspecciones, registros, hallazgos };
 }
 
+
+/** Texto de un hallazgo registrado fuera de la inspección, para el indicador «Hallazgos». */
+export function textoHallazgoRegistro(h: { fecha: string; zona_texto: string | null; hallazgo: string; accion: string | null; responsable: string | null; plazo: string | null; estado: string; cerrado_en: string | null }) {
+  const estado = ESTADOS_HALLAZGO.find((e) => e.valor === h.estado)?.texto ?? h.estado;
+  return [
+    `${h.zona_texto || "Hallazgo"} (${fechaTexto(h.fecha)}): ${h.hallazgo}.`,
+    h.accion ? `Acción: ${h.accion}${h.responsable ? ` — responsable ${h.responsable}` : ""}${h.plazo ? `, plazo ${h.plazo}` : ""}.` : "",
+    `Estado: ${estado}${h.cerrado_en ? ` el ${fechaTexto(h.cerrado_en)}` : ""}.`,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\.\./g, ".");
+}

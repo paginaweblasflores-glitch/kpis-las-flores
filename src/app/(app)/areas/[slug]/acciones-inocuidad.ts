@@ -3,10 +3,11 @@
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/supabase";
-import { contextoInocuidad } from "@/lib/inocuidad/servidor";
+import { contextoInocuidad, sincronizarIndicadores } from "@/lib/inocuidad/servidor";
+import { textoHallazgoRegistro } from "@/lib/inocuidad/aporte";
 import { MESES_UNIFORME } from "@/lib/inocuidad/uniformes";
 import { claveOpcion } from "@/lib/diario";
-import { MAX_EVIDENCIAS, esEvidenciaValida, unirEvidencias } from "@/lib/evidencia";
+import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
 import { fecha as fechaTexto, hoyISO, sumarMesesFecha } from "@/lib/gc";
 import type { EstadoForm } from "@/components/gc/form-accion";
 import type { ItemLinea } from "@/lib/types";
@@ -181,70 +182,103 @@ export async function darDeBaja(fd: FormData) {
   refrescar();
 }
 
-// ---------------------------------------------------------------------------- Cronograma
-const actividadSchema = z
-  .object({
-    nombre: z.string().trim().min(3, "Escribe el nombre de la actividad.").max(160),
-    descripcion: z.string().trim().max(1000).default(""),
-    categoria: z.enum(["inspeccion", "reunion", "capacitacion", "otro"]),
-    frecuencia: z.enum(["unica", "semanal", "mensual"]),
-    dias_semana: z.array(z.coerce.number().int().min(1).max(7)).default([]),
-    dia_mes: z.union([z.coerce.number().int().min(1).max(31), z.literal("")]).default(""),
-    fecha_inicio: FECHA,
-    fecha_fin: z.union([FECHA, z.literal("")]).default(""),
-    hora: z.union([z.string().regex(/^\d{2}:\d{2}$/), z.literal("")]).default(""),
-    dias_aviso: z.coerce.number().int().min(0).max(60),
-  })
-  .refine((d) => d.frecuencia !== "semanal" || d.dias_semana.length > 0, { message: "Elige al menos un día de la semana." })
-  .refine((d) => d.frecuencia !== "mensual" || d.dia_mes !== "", { message: "Indica el día del mes." })
-  .refine((d) => !d.fecha_fin || d.fecha_fin >= d.fecha_inicio, { message: "La fecha final no puede ser antes del inicio." });
+// ---------------------------------------------------------------------------- Hallazgos → indicador «Hallazgos»
+const ESTADO = z.enum(["pendiente", "en_atencion", "solucionado"]);
+const hallazgoSchema = z.object({
+  fecha: FECHA,
+  zona_texto: z.string().trim().max(120).default(""),
+  hallazgo: z.string().trim().min(3, "Describe el hallazgo.").max(1000),
+  accion: z.string().trim().max(1000).default(""),
+  responsable: z.string().trim().max(120).default(""),
+  plazo: z.string().trim().max(60).default(""),
+  evidencia: z.array(z.string()).max(MAX_EVIDENCIAS).default([]),
+});
 
-/** Programa una actividad del área (única o repetida). La campanita avisa los días de aviso antes. */
-export async function crearActividad(_prev: EstadoForm, fd: FormData): Promise<EstadoForm> {
+type FilaRegistro = { id: string; empresa_id: number; fecha: string; zona_texto: string | null; hallazgo: string; accion: string | null; responsable: string | null; plazo: string | null; estado: string; cerrado_en: string | null; evidencia: string | null; movimiento_id: string | null };
+
+/** Crea o actualiza el registro del hallazgo en el indicador «Hallazgos» (1 hallazgo, con su texto y estado). */
+async function enviarAlIndicador(fila: FilaRegistro, usuarioId: string) {
+  const ctx = await contextoInocuidad();
+  const ind = ctx.indicadores.hallazgos;
+  if (!ind) throw new Error("No se encontró el indicador «Hallazgos».");
+  const evidencia = partirEvidencias(fila.evidencia);
+  const mov = {
+    empresa_id: fila.empresa_id,
+    area_id: ind.area_id,
+    indicador_id: ind.id,
+    fecha: fila.fecha,
+    tipo: "registro",
+    valores: { valor: 1 },
+    lineas: [{ titulo: textoHallazgoRegistro(fila), evidencia }],
+    evidencia: fila.evidencia,
+  };
+  const s = db();
+  if (fila.movimiento_id) {
+    const { data } = await s.from("movimientos").update({ ...mov, actualizado_en: new Date().toISOString() }).eq("id", fila.movimiento_id).eq("indicador_id", ind.id).select("id").maybeSingle();
+    if (data) return;
+  }
+  const { data, error } = await s.from("movimientos").insert({ ...mov, creado_por: usuarioId }).select("id").single();
+  if (error) throw new Error("No se pudo enviar al indicador: " + error.message);
+  await s.from("inocuidad_hallazgo_registro").update({ movimiento_id: data.id }).eq("id", fila.id);
+}
+
+/** Registra un hallazgo encontrado fuera de la inspección semanal: suma 1 al indicador «Hallazgos». */
+export async function registrarHallazgo(datos: unknown): Promise<{ ok?: string; error?: string }> {
   try {
     const ctx = await escritor();
-    const d = actividadSchema.parse({ ...Object.fromEntries(fd), dias_semana: fd.getAll("dias_semana") });
-    const { error } = await db()
-      .from("inocuidad_actividad")
+    const d = hallazgoSchema.parse(datos);
+    if (d.fecha > ctx.hoy) return { error: "La fecha no puede ser futura." };
+    const areaId = ctx.indicadores.hallazgos?.area_id ?? ctx.area.id;
+    if (d.evidencia.some((x) => !esEvidenciaValida(x, areaId))) return { error: "La evidencia debe ser un archivo cargado o un enlace https://." };
+    const { data, error } = await db()
+      .from("inocuidad_hallazgo_registro")
       .insert({
         empresa_id: ctx.empresa.id,
-        nombre: d.nombre,
-        descripcion: d.descripcion || null,
-        categoria: d.categoria,
-        frecuencia: d.frecuencia,
-        dias_semana: d.frecuencia === "semanal" ? d.dias_semana : [],
-        dia_mes: d.frecuencia === "mensual" ? d.dia_mes : null,
-        fecha_inicio: d.fecha_inicio,
-        fecha_fin: d.frecuencia === "unica" ? null : d.fecha_fin || null,
-        hora: d.hora || null,
-        dias_aviso: d.dias_aviso,
+        fecha: d.fecha,
+        zona_texto: d.zona_texto || null,
+        hallazgo: d.hallazgo,
+        accion: d.accion || null,
+        responsable: d.responsable || null,
+        plazo: d.plazo || null,
+        evidencia: d.evidencia.length ? unirEvidencias(d.evidencia) : null,
         creado_por: ctx.u.id,
-      });
-    if (error) return { error: /inocuidad_actividad/.test(error.message) ? "Falta ejecutar database/23_inocuidad_cronograma.sql en Supabase." : "No se pudo programar: " + error.message };
+      })
+      .select("*")
+      .single();
+    if (error) return { error: /inocuidad_hallazgo_registro/.test(error.message) ? "Falta ejecutar database/25_inocuidad_hallazgos.sql en Supabase." : "No se pudo registrar: " + error.message };
+    await enviarAlIndicador(data as FilaRegistro, ctx.u.id);
     refrescar();
-    return { ok: `«${d.nombre}» quedó programada.` };
+    return { ok: `Hallazgo registrado el ${fechaTexto(d.fecha)}. Ya cuenta en el indicador «Hallazgos».` };
   } catch (e) {
     return { error: errorTexto(e) };
   }
 }
 
-/** Marca lo que pasó con una actividad en una fecha (cumplida, no cumplida, anulada) o la vuelve a pendiente. */
-export async function marcarActividad(fd: FormData) {
+/** Cambia el estado de un hallazgo (de la inspección o registrado aparte) y actualiza su texto en el indicador. */
+export async function cambiarEstadoHallazgo(fd: FormData) {
   const ctx = await escritor();
-  const actividad = z.uuid().parse(fd.get("id"));
-  const fecha = FECHA.parse(fd.get("fecha"));
-  const valor = z.enum(["cumplida", "no_cumplida", "anulada", "pendiente"]).parse(fd.get("valor"));
+  const id = z.uuid().parse(fd.get("id"));
+  const origen = z.enum(["inspeccion", "registro"]).parse(fd.get("origen"));
+  const estado = ESTADO.parse(fd.get("valor"));
   const s = db();
-  const { data: a } = await s.from("inocuidad_actividad").select("id").eq("id", actividad).eq("empresa_id", ctx.empresa.id).maybeSingle();
-  if (!a) return;
-  if (valor === "pendiente") await s.from("inocuidad_actividad_registro").delete().eq("actividad_id", actividad).eq("fecha", fecha);
-  else await s.from("inocuidad_actividad_registro").upsert({ actividad_id: actividad, fecha, estado: valor, creado_por: ctx.u.id }, { onConflict: "actividad_id,fecha" });
+  const tabla = origen === "inspeccion" ? "inocuidad_hallazgo" : "inocuidad_hallazgo_registro";
+  const { data: antes } = await s.from(tabla).select("estado, cerrado_en").eq("id", id).eq("empresa_id", ctx.empresa.id).maybeSingle();
+  if (!antes) return;
+  const cerrado_en = estado === "solucionado" ? (antes.estado === "solucionado" ? antes.cerrado_en : ctx.hoy) : null;
+  const { data } = await s.from(tabla).update({ estado, cerrado_en, actualizado_en: new Date().toISOString() }).eq("id", id).select("*").single();
+  if (origen === "inspeccion") await sincronizarIndicadores(data.inspeccion_id, ctx.u.id);
+  else await enviarAlIndicador(data as FilaRegistro, ctx.u.id);
   refrescar();
 }
 
-/** Deja de programar una actividad (lo ya registrado queda). */
-export async function quitarActividad(fd: FormData) {
+/** Borra un hallazgo registrado por error (y su registro en el indicador). */
+export async function eliminarHallazgo(fd: FormData) {
   const ctx = await escritor();
-  await db().from("inocuidad_actividad").update({ activo: false }).eq("id", z.uuid().parse(fd.get("id"))).eq("empresa_id", ctx.empresa.id);
+  const id = z.uuid().parse(fd.get("id"));
+  const s = db();
+  const { data } = await s.from("inocuidad_hallazgo_registro").select("movimiento_id").eq("id", id).eq("empresa_id", ctx.empresa.id).maybeSingle();
+  if (!data) return;
+  await s.from("inocuidad_hallazgo_registro").delete().eq("id", id);
+  if (data.movimiento_id && ctx.indicadores.hallazgos) await s.from("movimientos").delete().eq("id", data.movimiento_id).eq("indicador_id", ctx.indicadores.hallazgos.id);
   refrescar();
 }

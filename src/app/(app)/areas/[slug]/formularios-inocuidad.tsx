@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { GraduationCap, LoaderCircle, Plus, RefreshCw } from "lucide-react";
 import { EvidenciaEditor } from "@/components/evidencia-editor";
 import { cn } from "@/lib/gc";
-import { registrarCapacitacion, registrarRenovacion } from "./acciones-inocuidad";
+import { registrarCapacitacion, registrarHallazgo, registrarRenovacion } from "./acciones-inocuidad";
 import { guardarOpciones } from "@/app/(app)/registrar/diario-actions";
 
 type Opcion = { id: string; nombre: string; detalle?: string };
@@ -212,6 +212,89 @@ export function FormPlan({ indicadorId, opciones }: { indicadorId: number; opcio
         </button>
       </div>
       <Mensaje r={r} />
+    </form>
+  );
+}
+
+/** Registrar un hallazgo fuera de la inspección semanal: suma al indicador «Hallazgos». */
+export function FormHallazgo({ areaId, hoy }: { areaId: number; hoy: string }) {
+  const router = useRouter();
+  const vacio = { fecha: hoy, zona_texto: "", hallazgo: "", accion: "", responsable: "", plazo: "" };
+  const [d, setD] = useState(vacio);
+  const [evidencia, setEvidencia] = useState<string[]>([]);
+  const [subiendo, setSubiendo] = useState(false);
+  const [r, setR] = useState<Resultado>(null);
+  const [pendiente, iniciar] = useTransition();
+  const campo = (k: keyof typeof vacio) => ({ value: d[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value }) });
+
+  return (
+    <form
+      className="space-y-4 p-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setR(null);
+        iniciar(async () => {
+          const res = await registrarHallazgo({ ...d, evidencia });
+          setR(res);
+          if (res.ok) {
+            setD(vacio);
+            setEvidencia([]);
+            router.refresh();
+          }
+        });
+      }}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label" htmlFor="hal-fecha">
+            Fecha
+          </label>
+          <input id="hal-fecha" type="date" required max={hoy} className="field" {...campo("fecha")} />
+        </div>
+        <div>
+          <label className="label" htmlFor="hal-zona">
+            Lugar
+          </label>
+          <input id="hal-zona" maxLength={120} className="field" placeholder="Ej.: Cocina" {...campo("zona_texto")} />
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="hal-texto">
+          Hallazgo
+        </label>
+        <textarea id="hal-texto" required minLength={3} maxLength={1000} rows={3} className="field h-auto py-2" placeholder="Qué se encontró" {...campo("hallazgo")} />
+      </div>
+      <div>
+        <label className="label" htmlFor="hal-accion">
+          Acción correctiva <span className="font-normal text-subtle">(opcional)</span>
+        </label>
+        <textarea id="hal-accion" maxLength={1000} rows={2} className="field h-auto py-2" {...campo("accion")} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label" htmlFor="hal-resp">
+            Responsable
+          </label>
+          <input id="hal-resp" maxLength={120} className="field" {...campo("responsable")} />
+        </div>
+        <div>
+          <label className="label" htmlFor="hal-plazo">
+            Plazo
+          </label>
+          <input id="hal-plazo" maxLength={60} className="field" placeholder="Ej.: 2 días" {...campo("plazo")} />
+        </div>
+      </div>
+      <div>
+        <span className="label">
+          Foto o evidencia <span className="font-normal text-subtle">(opcional)</span>
+        </span>
+        <EvidenciaEditor id="hal-evidencia" areaId={areaId} valor={evidencia} onChange={(f) => setEvidencia(f)} obligatoria={false} onSubiendo={setSubiendo} />
+      </div>
+      <Mensaje r={r} />
+      <button type="submit" disabled={pendiente || subiendo} className="btn-primary w-full">
+        {pendiente ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+        Registrar hallazgo
+      </button>
     </form>
   );
 }

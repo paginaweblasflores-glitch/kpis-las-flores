@@ -3,7 +3,7 @@ import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { esDiaria } from "@/lib/diario";
 import { AREAS_CON_CRONOGRAMA } from "@/lib/cronograma";
-import { INDICADORES_DEL_MODULO, tieneModulo } from "@/lib/modulos";
+import { INDICADORES_DEL_MODULO, seccionesDeArea, tieneModulo } from "@/lib/modulos";
 import { ROL_LABEL, areasVisibles, puedeRegistrar, veTodo, veValidacion } from "@/lib/permisos";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -26,7 +26,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       empresaSel={empresaSel}
       areas={visibles}
       modulos={modulos}
-      conCronograma={visibles.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug))}
+      // Si el cronograma ya está dentro del módulo del área, no se repite en «Panel de gerencia»
+      conCronograma={visibles.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug) && !seccionesDeArea(a.slug).some((x) => x.href === `/cronograma/${a.slug}`))}
       areaUnica={u.rol === "area" && area && tieneModulo(area.slug) ? area : null}
       permisos={{
         panel: !gerencia,

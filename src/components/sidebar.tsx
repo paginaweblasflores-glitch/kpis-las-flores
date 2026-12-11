@@ -26,7 +26,7 @@ import { cerrarSesion } from "@/app/login/actions";
 import { AreaIcon } from "./iconos";
 import { AvisosCampana } from "./avisos-campana";
 import { iniciarCarga, terminarCarga } from "./barra-carga";
-import { seccionesDeArea } from "@/lib/modulos";
+import { rutaSeccion, seccionesDeArea } from "@/lib/modulos";
 import { cn } from "@/lib/gc";
 import type { Area, Empresa } from "@/lib/types";
 
@@ -218,7 +218,7 @@ function AreaUnica({ area, pathname }: { area: Area; pathname: string }) {
       </div>
       <div className="space-y-0.5">
         {seccionesDeArea(area.slug).map((s) => (
-          <ItemNav key={s.slug} href={s.slug ? `${base}/${s.slug}` : base} activo={activoEn(pathname, base, s.slug)} icono={s.icono}>
+          <ItemNav key={s.slug} href={rutaSeccion(area.slug, s)} activo={s.href ? pathname.startsWith(s.href) : activoEn(pathname, base, s.slug)} icono={s.icono}>
             {s.nombre}
           </ItemNav>
         ))}
@@ -230,7 +230,7 @@ function AreaUnica({ area, pathname }: { area: Area; pathname: string }) {
 /** Área con módulo: se despliega con sus secciones. */
 function GrupoArea({ area, pathname }: { area: Area; pathname: string }) {
   const base = `/areas/${area.slug}`;
-  const dentro = pathname === base || pathname.startsWith(`${base}/`);
+  const dentro = pathname === base || pathname.startsWith(`${base}/`) || seccionesDeArea(area.slug).some((x) => x.href && pathname.startsWith(x.href));
   const [manual, setManual] = useState<boolean | null>(null);
   const abierto = manual ?? dentro;
   return (
@@ -247,7 +247,7 @@ function GrupoArea({ area, pathname }: { area: Area; pathname: string }) {
       {abierto && (
         <div className="relative mt-0.5 mb-1.5 ml-[17px] space-y-0.5 pl-2.5 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line">
           {seccionesDeArea(area.slug).map((s) => (
-            <ItemNav key={s.slug} sub href={s.slug ? `${base}/${s.slug}` : base} activo={activoEn(pathname, base, s.slug)} icono={s.icono}>
+            <ItemNav key={s.slug} sub href={rutaSeccion(area.slug, s)} activo={s.href ? pathname.startsWith(s.href) : activoEn(pathname, base, s.slug)} icono={s.icono}>
               {s.nombre}
             </ItemNav>
           ))}
@@ -441,7 +441,7 @@ function Topbar(p: ShellProps & { pathname: string; abrir: () => void }) {
   const todas = [...p.areas, ...p.modulos];
   const area = (seg1 === "areas" || seg1 === "cronograma") && seg2 ? todas.find((a) => a.slug === seg2) : undefined;
   const seccion = area && seg1 === "areas" ? seccionesDeArea(area.slug).find((s) => s.slug === (seg3 ?? "")) : undefined;
-  const titulo = seg1 === "cronograma" ? "Cronograma anual" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
+  const titulo = seg1 === "cronograma" ? (area && seccionesDeArea(area.slug).find((x) => x.href === `/cronograma/${area.slug}`)?.nombre) ?? "Cronograma anual" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
 
   return (
     <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
