@@ -5,7 +5,7 @@ import { Check, ChevronDown, Search, UserPlus, X } from 'lucide-react'
 import { cn } from '@/lib/gc'
 import { normalizar } from '@/lib/inocuidad/uniformes'
 
-export type Persona = { id: string; nombre: string; grupo?: string | null; detalle?: string | null }
+export type Persona = { id: string; nombre: string; detalle?: string | null }
 
 /**
  * Lista desplegable con buscador: se escribe parte del nombre (sin importar tildes ni el orden de las palabras)
@@ -111,7 +111,6 @@ export function BuscarPersona({ id, name, nameNuevo, opciones, inicial = '', pla
                 <span className="block truncate">{o.nombre}</span>
                 {o.detalle && <span className="block truncate text-[12px] text-subtle">{o.detalle}</span>}
               </span>
-              {o.grupo && <span className="shrink-0 rounded bg-card-2 px-1.5 py-0.5 text-[11px] text-muted">{o.grupo}</span>}
             </li>
           ))}
           {puedeNuevo && (

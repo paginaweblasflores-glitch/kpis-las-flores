@@ -86,7 +86,7 @@ export default async function Uniformes({ params, searchParams }: {
   const opciones = mozos.map((m) => {
     const u = ultima.get(m.id)
     return {
-      id: m.id, nombre: m.nombre, grupo: m.grupo,
+      id: m.id, nombre: m.nombre,
       detalle: u ? `Última entrega ${fechaCorta(u.fecha)} · vence ${fechaCorta(u.vence)}`
                  : `Sin entregas registradas`,
     }
