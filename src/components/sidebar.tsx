@@ -105,7 +105,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a")) p.cerrar();
         }}
-        className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-color:#57514c_transparent] [scrollbar-width:thin]"
+        className="flex-1 scroll-fino overflow-y-auto px-3 pb-4"
         aria-label="Navegación principal"
       >
         {/* El Panel principal va siempre primero */}
