@@ -150,6 +150,8 @@ export interface Captura {
 export interface LineaDetalle {
   titulo: string;
   montos: Record<string, number>;
+  /** Días que se publicó en cada red (opcional) */
+  dias?: Record<string, number>;
 }
 
 export interface Movimiento {

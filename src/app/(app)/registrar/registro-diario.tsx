@@ -25,12 +25,6 @@ const aNumero = (s: string): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-const ETIQUETAS_DIAS_PUBLICIDAD: Record<string, string> = {
-  dias_facebook: "Días de publicidad",
-  dias_instagram: "Días de publicidad",
-  dias_tiktok: "Días de publicidad",
-};
-
 const fechaCorta = (f: string) => {
   const [y, m, d] = f.split("-").map(Number);
   return new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
@@ -95,6 +89,8 @@ export function RegistroDiario(props: {
 interface Pub {
   titulo: string;
   montos: Record<string, string>;
+  /** Días de publicidad por red (opcional) */
+  dias: Record<string, string>;
 }
 
 interface Form {
@@ -112,7 +108,8 @@ interface Form {
 }
 
 const esDetallada = (cap: Captura) => Boolean(cap.lineas?.redes?.length || cap.lineas?.titulo);
-const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, ""])) });
+const porRed = (cap: Captura, de: Record<string, number> = {}) => Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, de[r.key] == null ? "" : String(de[r.key])]));
+const pubVacia = (cap: Captura): Pub => ({ titulo: "", montos: porRed(cap), dias: porRed(cap) });
 
 function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: string): Form {
   const cap = ind.captura!;
@@ -130,7 +127,8 @@ function formDe(ind: Indicador, areaId: number, m: Movimiento | null, fecha: str
       : guardadas.length
         ? guardadas.map((x) => ({
             titulo: x.titulo,
-            montos: Object.fromEntries((cap.lineas?.redes ?? []).map((r) => [r.key, x.montos[r.key] == null ? "" : String(x.montos[r.key])])),
+            montos: porRed(cap, x.montos),
+            dias: porRed(cap, x.dias),
           }))
         : [pubVacia(cap)],
     valores: Object.fromEntries((cap.campos ?? []).map((c) => [c.key, m?.valores[c.key] == null ? "" : String(m.valores[c.key])])),
@@ -157,8 +155,8 @@ const huella = (f: Form, cap: Captura) =>
   JSON.stringify({
     l: f.lineas.map(aNumero).filter((x) => x !== null),
     p: f.pubs
-      .map((p) => ({ t: p.titulo.trim(), m: Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)]) }))
-      .filter((p) => p.t || p.m.some(([, v]) => v !== null)),
+      .map((p) => ({ t: p.titulo.trim(), m: Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)]), n: Object.entries(p.dias).map(([k, v]) => [k, aNumero(v)]) }))
+      .filter((p) => p.t || [...p.m, ...p.n].some(([, v]) => v !== null)),
     v: Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)]),
     d: f.detalle.trim(),
     e: f.evidencias.map((x) => x.trim()).filter(Boolean),
@@ -249,7 +247,7 @@ function TarjetaIndicador({
         fechaHasta: porRango ? f.hasta : undefined,
         tipo: "registro",
         lineas: detallada
-          ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])) }))
+          ? f.pubs.map((p) => ({ titulo: p.titulo, montos: Object.fromEntries(Object.entries(p.montos).map(([k, v]) => [k, aNumero(v)])), dias: Object.fromEntries(Object.entries(p.dias).map(([k, v]) => [k, aNumero(v)])) }))
           : f.lineas.map(aNumero).filter((x): x is number => x !== null),
         items: cap.items ? f.items.map((x) => ({ tipo: x.tipo || undefined, evidencia: x.evidencias, opcion: x.opcion || undefined, titulo: x.titulo, ok: x.ok, numero: aNumero(x.numero), cantidad: aNumero(x.cantidad), registrado: x.registrado, textos: x.textos, tabla: cap.items?.tabla ? tablaDe(x) : undefined })) : undefined,
         valores: Object.fromEntries(Object.entries(f.valores).map(([k, v]) => [k, aNumero(v)])),
@@ -431,15 +429,25 @@ function TarjetaIndicador({
                       )}
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         {(cap.lineas!.redes ?? []).map((r) => (
-                          <CampoNumero
-                            key={r.key}
-                            id={`${ind.id}-p${k}-${r.key}`}
-                            label={r.label}
-                            unidad="soles"
-                            valor={p.montos[r.key] ?? ""}
-                            bloqueado={bloqueado}
-                            onChange={(v) => setPub({ montos: { ...p.montos, [r.key]: v } })}
-                          />
+                          <div key={r.key} className="space-y-3">
+                            <CampoNumero
+                              id={`${ind.id}-p${k}-${r.key}`}
+                              label={r.label}
+                              unidad="soles"
+                              valor={p.montos[r.key] ?? ""}
+                              bloqueado={bloqueado}
+                              onChange={(v) => setPub({ montos: { ...p.montos, [r.key]: v } })}
+                            />
+                            <CampoNumero
+                              id={`${ind.id}-p${k}-${r.key}-dias`}
+                              label="Días de publicidad"
+                              unidad="numero"
+                              opcional
+                              valor={p.dias[r.key] ?? ""}
+                              bloqueado={bloqueado}
+                              onChange={(v) => setPub({ dias: { ...p.dias, [r.key]: v } })}
+                            />
+                          </div>
                         ))}
                       </div>
                     </div>
@@ -565,7 +573,7 @@ function TarjetaIndicador({
               className={cx(
                 // items-end: si un título ocupa dos líneas (p. ej. con la semana), los campos siguen alineados
                 "grid grid-cols-1 items-end gap-4",
-                cap.campos.length === 6 ? "sm:grid-cols-3" : cap.campos.length > 1 && "sm:grid-cols-2",
+                cap.campos.length > 1 && "sm:grid-cols-2",
                 // Tres campos cortos (Facebook, Instagram, TikTok) van en una fila; si no, el primero ocupa todo el ancho
                 cap.campos.length === 3 && cap.campos.every((c) => c.label.length <= 12)
                   ? "sm:grid-cols-3"
@@ -576,7 +584,7 @@ function TarjetaIndicador({
                 <CampoNumero
                   key={c.key}
                   id={`${ind.id}-${c.key}`}
-                  label={ETIQUETAS_DIAS_PUBLICIDAD[c.key] ?? c.label}
+                  label={c.label}
                   // Semanal: el rango exacto de la semana junto al título del campo
                   nota={semanal && /semana/i.test(c.label) ? textoSemana(existente?.fecha ?? fecha) : undefined}
                   unidad={c.unidad}

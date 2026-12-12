@@ -480,7 +480,7 @@ function DetalleIndicador({
                                       {" · "}
                                       {(cap.lineas!.redes ?? [])
                                         .filter((r) => x.montos[r.key] != null)
-                                        .map((r) => `${r.label} ${fmtNumero(x.montos[r.key], "soles")}`)
+                                        .map((r) => `${r.label} ${fmtNumero(x.montos[r.key], "soles")}${x.dias?.[r.key] ? ` (${x.dias[r.key]} ${x.dias[r.key] === 1 ? "día" : "días"})` : ""}`)
                                         .join(" · ")}
                                     </span>
                                   </li>

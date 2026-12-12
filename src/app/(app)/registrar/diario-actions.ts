@@ -19,7 +19,7 @@ export interface EntradaMovimiento {
   fechaHasta?: string;
   tipo: "registro" | "presupuesto";
   /** Montos sueltos (ventas) o publicidades con título y monto por red */
-  lineas?: (number | { titulo: string; montos: Record<string, number | null> })[];
+  lineas?: (number | { titulo: string; montos: Record<string, number | null>; dias?: Record<string, number | null> })[];
   /** Registros cualitativos: texto u opción de la lista, con su Sí/No y su cantidad */
   items?: { tipo?: string; evidencia?: string[]; opcion?: string; titulo?: string; ok?: boolean | null; numero?: number | null; cantidad?: number | null; registrado?: string; textos?: Record<string, string>; tabla?: { id: string; kardex: number | null; stock: number | null }[] }[];
   valores?: Valores;
@@ -91,16 +91,25 @@ export async function guardarMovimiento(e: EntradaMovimiento): Promise<Respuesta
           if (typeof x === "number") continue;
           const titulo = (x.titulo ?? "").trim().slice(0, 120);
           const montos: Record<string, number> = {};
+          const dias: Record<string, number> = {};
           for (const red of redes) {
+            const n = x.dias?.[red.key];
+            if (n !== null && n !== undefined && n !== 0) {
+              if (!isNum(n) || !Number.isInteger(n) || n < 1 || n > 366) return { ok: false, error: `${cap.lineas.label} ${i + 1}: los días de ${red.label} deben ser un número entero (máximo 366).` };
+              dias[red.key] = n;
+            }
             const v = x.montos?.[red.key];
             if (v === null || v === undefined) continue;
             if (!isNum(v) || v < 0) return { ok: false, error: `${cap.lineas.label} ${i + 1}: el monto de ${red.label} no es válido.` };
             if (v > 0) montos[red.key] = r2(v);
           }
-          if (!titulo && Object.keys(montos).length === 0) continue; // fila vacía
+          const conDias = Object.keys(dias).length > 0;
+          if (!titulo && !conDias && Object.keys(montos).length === 0) continue; // fila vacía
           if (cap.lineas.titulo && !titulo) return { ok: false, error: `${cap.lineas.label} ${i + 1}: falta ${cap.lineas.titulo.label.toLowerCase()}.` };
           if (Object.keys(montos).length === 0) return { ok: false, error: `${cap.lineas.label} ${i + 1}: escribe el monto de al menos una red.` };
-          l.push({ titulo, montos });
+          const sinMonto = redes.find((r) => dias[r.key] && !montos[r.key]);
+          if (sinMonto) return { ok: false, error: `${cap.lineas.label} ${i + 1}: pusiste días en ${sinMonto.label}; escribe también su monto.` };
+          l.push({ titulo, montos, ...(conDias ? { dias } : {}) });
         }
         if (l.length === 0) return { ok: false, error: `Registra al menos una ${nombre}.` };
         if (l.length > 30) return { ok: false, error: `Máximo 30 ${nombre}s por registro.` };

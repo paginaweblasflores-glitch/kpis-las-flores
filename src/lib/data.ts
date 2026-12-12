@@ -20,6 +20,13 @@ async function todo<T>(consulta: (desde: number, hasta: number) => PromiseLike<{
   return out;
 }
 
+/** Los días de publicidad se registran en cada publicidad pagada, no en los seguidores (script 20). */
+function sinDiasDePublicidad(i: Indicador): Indicador {
+  if (i.codigo !== "seguidores_redes") return i;
+  const queda = (c: { key: string }) => !c.key.startsWith("dias_");
+  return { ...i, campos: i.campos.filter(queda), captura: i.captura && { ...i.captura, campos: i.captura.campos?.filter(queda) } };
+}
+
 async function cargarCatalogo(): Promise<Catalogo> {
   const s = db();
   const [empresas, areas, indicadores, metas] = await Promise.all([
@@ -32,12 +39,12 @@ async function cargarCatalogo(): Promise<Catalogo> {
   return {
     empresas: empresas.data!,
     areas: areas.data!,
-    indicadores: indicadores.data!,
+    indicadores: (indicadores.data as Indicador[]).map(sinDiasDePublicidad),
     metas: (metas.data ?? []).map((m) => ({ ...m, meta: Number(m.meta), tolerancia: Number(m.tolerancia) })),
   };
 }
 
-const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v6"], { revalidate: 300, tags: ["catalogo-kpis"] });
+const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v7"], { revalidate: 300, tags: ["catalogo-kpis"] });
 export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
 
 export interface Dataset {
