@@ -40,14 +40,15 @@ async function vistosDe(usuarioId: string) {
  */
 export async function obtenerAvisos(): Promise<Avisos> {
   const u = await requerirUsuario();
-  const [cat, ds, dsPropio, vistos] = await Promise.all([
-    obtenerCatalogo(),
+  const catalogo = obtenerCatalogo();
+  const [cat, ds, dsPropio, vistos, modulo] = await Promise.all([
+    catalogo,
     obtenerDataset(),
     u.rol !== "gerencia" && u.area_id ? obtenerDataset(true, u.area_id) : Promise.resolve(null),
     vistosDe(u.id),
+    // Recordatorios del módulo de Inocuidad (actividades, inspección, vencimientos, uniformes)
+    catalogo.then((c) => recordatoriosInocuidad(u, c, hoyLima())).catch(() => []),
   ]);
-  // Recordatorios del módulo de Inocuidad (actividades, inspección, vencimientos, uniformes)
-  const modulo = await recordatoriosInocuidad(u, cat, hoyLima()).catch(() => []);
   const { anio, mes } = periodoPorDefecto();
   const { empresas, areas } = alcance(u, cat, "global");
 

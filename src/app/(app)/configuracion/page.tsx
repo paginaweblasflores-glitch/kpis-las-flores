@@ -1,15 +1,18 @@
 import Link from "next/link";
-import { History, Target, UserCheck, Users } from "lucide-react";
+import { CircleUser, History, Target, UserCheck, Users } from "lucide-react";
 import { requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { param, type SearchParams } from "@/lib/periodo";
 import { fmtFecha, periodoLabel } from "@/lib/format";
-import { gestionaMetas, gestionaUsuarios, puedeRegistrar, veHistorial, veTodo } from "@/lib/permisos";
+import { ROL_LABEL, gestionaMetas, gestionaUsuarios, puedeRegistrar, veHistorial, veTodo } from "@/lib/permisos";
 import { Card, PageHeader, cx } from "@/components/ui";
 import { UsuariosAdmin } from "./usuarios-admin";
 import { MetasAdmin } from "./metas-admin";
 import { ResponsableForm } from "./responsable-form";
+import { ClaveForm } from "./clave-form";
+import { InstalarApp } from "./instalar-app";
+import { Panel } from "@/components/gc/ui";
 import type { Usuario } from "@/lib/types";
 
 export const metadata = { title: "Configuración" };
@@ -20,6 +23,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   const cat = await obtenerCatalogo();
 
   const tabs = [
+    { key: "cuenta", label: "Cuenta", icon: CircleUser, ver: true },
     { key: "responsable", label: "Responsable del área", icon: UserCheck, ver: puedeRegistrar(u) },
     { key: "usuarios", label: "Usuarios", icon: Users, ver: u.rol !== "area" },
     { key: "metas", label: "Metas y semáforos", icon: Target, ver: true },
@@ -90,6 +94,40 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
         ))}
       </div>
 
+
+      {tab === "cuenta" && (
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <Panel titulo="Mi cuenta">
+            <div className="flex items-center gap-3.5 px-5 py-5">
+              <span className="grid size-12 shrink-0 place-items-center rounded-md bg-brand-500 text-[16px] font-bold text-white" aria-hidden>
+                {u.nombre.slice(0, 2).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[16px] font-semibold">{u.nombre}</p>
+                <p className="text-[13px] text-muted">{u.cargo ?? ROL_LABEL[u.rol]}</p>
+              </div>
+            </div>
+            <dl className="divide-y divide-line border-t border-line text-[13.5px]">
+              {[
+                ["Usuario", u.usuario],
+                ["Rol", ROL_LABEL[u.rol]],
+                ["Área", cat.areas.find((a) => a.id === u.area_id)?.nombre ?? "Todas"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4 px-5 py-2.5">
+                  <dt className="text-muted">{k}</dt>
+                  <dd className="min-w-0 truncate font-medium">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="border-t border-line px-5 py-4">
+              <InstalarApp />
+            </div>
+          </Panel>
+          <Panel titulo="Cambiar contraseña">
+            <ClaveForm />
+          </Panel>
+        </div>
+      )}
 
       {tab === "responsable" && (
         <ResponsableForm inicial={responsable} area={cat.areas.find((a) => a.id === u.area_id)?.nombre ?? ""} />

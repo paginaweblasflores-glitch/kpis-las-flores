@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import { connection } from "next/server";
 import { db, supabaseConfigurado } from "@/lib/supabase";
 import { LoginForm } from "./login-form";
@@ -9,11 +10,21 @@ export const metadata: Metadata = { title: "Ingresar" };
 /** Orden de la lista: por importancia, con Sistemas al final. */
 const ORDEN = ["gerencia", "administracion", "ventas", "marketing", "logistica", "inocuidad", "contabilidad", "produccion", "chef", "sistemas"];
 
+/** La lista casi no cambia: 5 minutos en caché; al crear o editar un usuario se actualiza al instante. */
+const filasUsuarios = unstable_cache(
+  async () => {
+    const { data, error } = await db().from("usuarios").select("id, usuario, rol, areas(slug)").eq("activo", true).order("usuario");
+    if (error) throw new Error(error.message);
+    return data as unknown as { id: string; usuario: string; rol: string; areas: { slug: string } | null }[];
+  },
+  ["usuarios-login-v1"],
+  { revalidate: 300, tags: ["usuarios-login"] },
+);
+
 async function usuarios() {
   if (!supabaseConfigurado()) return { lista: [], error: "Configura las credenciales de Supabase en el archivo .env para continuar." };
-  const { data, error } = await db().from("usuarios").select("id, usuario, rol, areas(slug)").eq("activo", true).order("usuario");
-  if (error) return { lista: [], error: "No se pudo conectar con la base de datos. Verifica que ejecutaste los scripts de la carpeta database." };
-  const filas = data as unknown as { id: string; usuario: string; rol: string; areas: { slug: string } | null }[];
+  const filas = await filasUsuarios().catch(() => null);
+  if (!filas) return { lista: [], error: "No se pudo conectar con la base de datos. Verifica que ejecutaste los scripts de la carpeta database." };
   const lugar = (f: (typeof filas)[number]) => {
     const i = ORDEN.indexOf(f.rol === "area" ? (f.areas?.slug ?? "") : f.rol);
     return i < 0 ? ORDEN.length - 1.5 : i; // un área nueva queda antes de Sistemas
@@ -22,7 +33,7 @@ async function usuarios() {
 }
 
 export default async function LoginPage() {
-  await connection(); // la lista de usuarios se lee en cada solicitud
+  await connection(); // se arma en cada solicitud: así el servidor ya está despierto al iniciar sesión
   const { lista, error } = await usuarios();
   const anio = new Date().getFullYear();
 

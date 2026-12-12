@@ -9,6 +9,7 @@ import {
   BarChart3,
   CalendarRange,
   Check,
+  ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   ClipboardPen,
@@ -26,7 +27,7 @@ import { cerrarSesion } from "@/app/login/actions";
 import { AreaIcon } from "./iconos";
 import { AvisosCampana } from "./avisos-campana";
 import { iniciarCarga, terminarCarga } from "./barra-carga";
-import { rutaSeccion, seccionesDeArea } from "@/lib/modulos";
+import { rutaSeccion, seccionesDeArea, type Seccion } from "@/lib/modulos";
 import { cn } from "@/lib/gc";
 import type { Area, Empresa } from "@/lib/types";
 
@@ -107,11 +108,19 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-color:#57514c_transparent] [scrollbar-width:thin]"
         aria-label="Navegación principal"
       >
+        {/* El Panel principal va siempre primero */}
+        {p.areaUnica && permisos.panel && (
+          <div className="mb-0.5">
+            <ItemNav href="/" activo={pathname === "/"} icono={LayoutDashboard}>
+              Panel principal
+            </ItemNav>
+          </div>
+        )}
         {p.areaUnica && <AreaUnica area={p.areaUnica} pathname={pathname} />}
 
-        <p className={cn("mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle", p.areaUnica ? "mt-5" : "mt-1")}>Panel de gerencia</p>
+        {!p.areaUnica && <p className="mt-1 mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle">Panel de gerencia</p>}
         <div className="space-y-0.5">
-          {permisos.panel && (
+          {permisos.panel && !p.areaUnica && (
             <ItemNav href="/" activo={pathname === "/"} icono={LayoutDashboard}>
               Panel principal
             </ItemNav>
@@ -133,7 +142,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
               Validación
             </ItemNav>
           )}
-          {permisos.reportes && (
+          {permisos.reportes && !p.areaUnica && (
             <ItemNav href="/reportes" activo={pathname.startsWith("/reportes")} icono={FileSpreadsheet}>
               Reportes
             </ItemNav>
@@ -145,16 +154,26 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
             <p className="mt-5 mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle">Áreas</p>
             <div className="space-y-0.5">
               {p.modulos.map((a) => (
-                <GrupoArea key={a.id} area={a} pathname={pathname} />
+                <div key={a.id} className="space-y-0.5">
+                  <GrupoArea area={a} pathname={pathname} />
+                  <SeccionesAparte area={a} pathname={pathname} />
+                </div>
               ))}
             </div>
           </>
         )}
 
-        <p className="mt-5 mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle">Sistema</p>
-        <ItemNav href="/configuracion" activo={pathname.startsWith("/configuracion")} icono={Settings}>
-          Configuración
-        </ItemNav>
+        <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4")}>
+          {/* Para un área, Reportes queda aquí, después de su trabajo diario */}
+          {permisos.reportes && p.areaUnica && (
+            <ItemNav href="/reportes" activo={pathname.startsWith("/reportes")} icono={FileSpreadsheet}>
+              Reportes
+            </ItemNav>
+          )}
+          <ItemNav href="/configuracion" activo={pathname.startsWith("/configuracion")} icono={Settings}>
+            Configuración
+          </ItemNav>
+        </div>
       </nav>
 
       <div className="border-t border-line p-3">
@@ -162,8 +181,8 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
           <Link
             href="/configuracion"
             onClick={p.cerrar}
-            title="Mi perfil y configuración"
-            className={cn("flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1.5 transition-colors hover:bg-card", pathname.startsWith("/configuracion") && "bg-card")}
+            title="Configuración"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-1.5 py-1.5 transition-colors hover:bg-card"
           >
             <span className="grid size-8 shrink-0 place-items-center rounded-md bg-brand-500 text-[12px] font-bold text-white" aria-hidden>
               {p.usuario.nombre.slice(0, 2).toUpperCase()}
@@ -188,6 +207,7 @@ function ItemNav({ href, activo, icono: Icono, children, sub }: { href: string; 
   return (
     <Link
       href={href}
+      prefetch // la página completa se prepara antes del clic
       aria-current={activo ? "page" : undefined}
       className={cn(
         "group flex items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150",
@@ -205,53 +225,74 @@ function activoEn(pathname: string, base: string, slug: string) {
   return slug ? pathname.startsWith(`${base}/${slug}`) : pathname === base;
 }
 
-/** Usuario de una sola área con módulo: sus secciones directamente, sin anidar. */
+/** Usuario de una sola área con módulo: sus indicadores y, en un desplegable, sus tareas. */
 function AreaUnica({ area, pathname }: { area: Area; pathname: string }) {
   const base = `/areas/${area.slug}`;
+  const todas = seccionesDeArea(area.slug);
   return (
-    <>
-      <div className="mb-2 flex items-center gap-2.5 px-2.5 pt-1">
-        <span className="grid size-6 place-items-center rounded-md bg-brand-400/25 text-brand-texto">
-          <AreaIcon icono={area.icono} className="size-3.5" />
-        </span>
-        <span className="truncate text-[13px] font-semibold">{area.nombre}</span>
-      </div>
-      <div className="space-y-0.5">
-        {seccionesDeArea(area.slug).map((s) => (
-          <ItemNav key={s.slug} href={rutaSeccion(area.slug, s)} activo={s.href ? pathname.startsWith(s.href) : activoEn(pathname, base, s.slug)} icono={s.icono}>
+    <div className="space-y-0.5">
+      {todas
+        .filter((s) => !s.slug)
+        .map((s) => (
+          <ItemNav key={s.slug} href={base} activo={pathname === base} icono={s.icono}>
             {s.nombre}
           </ItemNav>
         ))}
-      </div>
-    </>
+      <GrupoArea area={area} secciones={todas.filter((s) => s.slug && !s.aparte)} pathname={pathname} />
+      <SeccionesAparte area={area} pathname={pathname} />
+    </div>
   );
 }
 
-/** Área con módulo: se despliega con sus secciones. */
-function GrupoArea({ area, pathname }: { area: Area; pathname: string }) {
+/** Módulos del área que no son tareas (el Cronograma mensual): van debajo del desplegable, no dentro. */
+function SeccionesAparte({ area, pathname }: { area: Area; pathname: string }) {
+  return seccionesDeArea(area.slug)
+    .filter((s) => s.aparte)
+    .map((s) => (
+      <ItemNav key={s.slug} href={rutaSeccion(area.slug, s)} activo={activoEn(pathname, `/areas/${area.slug}`, s.slug)} icono={s.icono}>
+        {s.nombre}
+      </ItemNav>
+    ));
+}
+
+/** Área con módulo: se despliega con sus secciones, colgadas de una línea vertical. */
+function GrupoArea({ area, secciones = seccionesDeArea(area.slug).filter((s) => !s.aparte), pathname }: { area: Area; secciones?: Seccion[]; pathname: string }) {
   const base = `/areas/${area.slug}`;
-  const dentro = pathname === base || pathname.startsWith(`${base}/`) || seccionesDeArea(area.slug).some((x) => x.href && pathname.startsWith(x.href));
-  const [manual, setManual] = useState<boolean | null>(null);
-  const abierto = manual ?? dentro;
+  const activa = (s: Seccion) => (s.href ? pathname.startsWith(s.href) : activoEn(pathname, base, s.slug));
+  const dentro = secciones.some(activa);
+  // Abierto si estás en una de sus tareas; cerrado en el resto del sistema. El clic manda
+  // mientras sigas en la misma página: al cambiar de página vuelve a aplicarse la regla.
+  const [manual, setManual] = useState<{ en: string; abierto: boolean } | null>(null);
+  const abierto = manual?.en === pathname ? manual.abierto : dentro;
   return (
     <div>
       <button
-        onClick={() => setManual(!abierto)}
+        onClick={() => setManual({ en: pathname, abierto: !abierto })}
         aria-expanded={abierto}
-        className={cn("group flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150", dentro ? "text-ink" : "text-muted hover:bg-card hover:text-ink")}
+        className={cn("group flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150", dentro ? "font-medium text-ink" : "text-muted hover:bg-card hover:text-ink")}
       >
         <AreaIcon icono={area.icono} className={cn("size-4 shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
         <span className="flex-1 truncate text-left">{area.nombre}</span>
-        <ChevronRight className={cn("size-3.5 text-subtle transition-transform duration-150", abierto && "rotate-90")} />
+        <ChevronDown className={cn("size-3.5 text-subtle transition-transform duration-150", abierto && "rotate-180")} />
       </button>
       {abierto && (
-        <div className="relative mt-0.5 mb-1.5 ml-[17px] space-y-0.5 pl-2.5 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line">
-          {seccionesDeArea(area.slug).map((s) => (
-            <ItemNav key={s.slug} sub href={rutaSeccion(area.slug, s)} activo={s.href ? pathname.startsWith(s.href) : activoEn(pathname, base, s.slug)} icono={s.icono}>
-              {s.nombre}
-            </ItemNav>
-          ))}
-        </div>
+        <ul className="mt-0.5 mb-1.5 ml-[17px] border-l border-line">
+          {secciones.map((s) => {
+            const on = activa(s);
+            return (
+              <li key={s.slug}>
+                <Link
+                  href={rutaSeccion(area.slug, s)}
+                  prefetch
+                  aria-current={on ? "page" : undefined}
+                  className={cn("-ml-px flex min-h-8 items-center border-l py-1 pl-[17px] text-[13px] transition-colors duration-150", on ? "border-brand-texto font-medium text-ink" : "border-transparent text-muted hover:text-ink")}
+                >
+                  {s.nombre}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
@@ -308,6 +349,7 @@ function GrupoLista({
               <Link
                 key={a.id}
                 href={href}
+                prefetch
                 aria-current={esActivo(href) ? "page" : undefined}
                 className={cn(
                   "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150",

@@ -100,12 +100,12 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
                         </td>
                         <td className="td">
                           {f.completa ? (
-                            <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-ok/10 px-2 text-[12px] font-medium text-ok">
+                            <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md bg-ok/10 px-2 text-[12px] font-medium text-ok">
                               <span className="size-1.5 rounded-full bg-current" />
                               Completa · en indicadores
                             </span>
                           ) : (
-                            <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-warn/10 px-2 text-[12px] font-medium text-warn">
+                            <span className="inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md bg-warn/10 px-2 text-[12px] font-medium text-warn">
                               <span className="size-1.5 rounded-full bg-current" />
                               {c.marcadas} de {c.celdas}
                             </span>

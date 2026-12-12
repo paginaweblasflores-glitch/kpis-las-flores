@@ -554,7 +554,7 @@ function ResumenGlobal({
             return (
               <tr key={e.id} className="border-b border-line-2 last:border-0">
                 <td className="px-5 py-2.5">
-                  <Link href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(destino)}`} className="hover:underline">
+                  <Link prefetch={false} href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(destino)}`} className="hover:underline">
                     <EmpresaChip empresa={e} />
                   </Link>
                 </td>

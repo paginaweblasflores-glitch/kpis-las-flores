@@ -17,6 +17,7 @@ import { Card, CardHeader, EmpresaChip, EstadoBadge, PageHeader, SectionTitle, S
 import type { Empresa } from "@/lib/types";
 import { esDiaria, hoyLima, partesFecha } from "@/lib/diario";
 import { db } from "@/lib/supabase";
+import { INDICADORES_DEL_MODULO, rutaSeccion, seccionesDeArea } from "@/lib/modulos";
 
 export const metadata = { title: "Panel principal" };
 
@@ -28,7 +29,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   const u = await requerirUsuario();
   // Gerencia no usa el panel: entra directo a los indicadores de las áreas
   if (u.rol === "gerencia") redirect("/areas/ventas");
-  const [cat, empresaSel, ds] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset()]);
+  const [cat, empresaSel, ds, dsPropio] = await Promise.all([obtenerCatalogo(), empresaSeleccionada(), obtenerDataset(), obtenerDataset(true)]);
   // Ventas y Marketing registran a diario: por defecto ven el mes en curso (el resto, el mes cerrado)
   const areaDiaria = !veTodo(u) && esDiaria(cat.areas.find((a) => a.id === u.area_id));
   // Si todas las áreas registran por día, Gerencia y Administración también ven el mes en curso
@@ -46,7 +47,6 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   // «Ver detalle» abre el área con las mismas fechas del periodo elegido
   const rangoVista = vistaSel ? rangoDeParte(vistaSel.anio, vistaSel.vista, vistaSel.n, hoy) : null;
   const qsDetalle = (anioP: number, mesP: number) => (rangoVista ? `desde=${rangoVista.desde}&hasta=${rangoVista.hasta}` : `anio=${anioP}&mes=${mesP}`);
-  const dsPropio = await obtenerDataset(true);
   const { empresas, areas } = alcance(u, cat, empresaSel);
   const global = empresaSel === "global";
   const qs = `anio=${anio}&mes=${mes}`;
@@ -58,6 +58,10 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   // Estado de reportes del mes (solo áreas con reporte mensual)
   const miArea = areas.find((a) => a.id === u.area_id) ?? null;
   const diaria = !veTodo(u) && esDiaria(miArea);
+  // Si todos sus indicadores los llena el módulo del área, los accesos van al módulo y no a «Registrar datos»
+  const conModulo = miArea && seccionesDeArea(miArea.slug).length > 0 && cat.indicadores.filter((i) => i.area_id === miArea.id).every((i) => INDICADORES_DEL_MODULO.includes(i.codigo));
+  const tarea = conModulo ? seccionesDeArea(miArea.slug).find((s) => s.slug === "inspeccion") : undefined;
+  const rutaTarea = tarea && miArea ? rutaSeccion(miArea.slug, tarea) : null;
   const celdasDeMes = (mesVista: number) => empresas.flatMap((e) =>
     areas.filter((a) => !esDiaria(a)).map((a) => {
       const reg = registroDe(a.id === u.area_id && dsPropio ? dsPropio : ds, e.id, a.id, anio, mesVista);
@@ -112,8 +116,8 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
         )}
         {puedeRegistrar(u) && (
-          <Link href={`/registrar?${qs}`} className={btn.primary}>
-            <ClipboardPen className="h-4 w-4" /> {diaria ? "Registrar hoy" : `Registrar ${periodoLabel(anio, mes)}`}
+          <Link href={rutaTarea ?? `/registrar?${qs}`} className={btn.primary}>
+            <ClipboardPen className="h-4 w-4" /> {tarea ? tarea.nombre : diaria ? "Registrar hoy" : `Registrar ${periodoLabel(anio, mes)}`}
           </Link>
         )}
       </PageHeader>
@@ -190,10 +194,11 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                     {n ? `${n} ${n === 1 ? "registro" : "registros"}` : "Sin registros"}
                   </span>
                   <Link
-                    href={`/ir?empresa=${e.slug}&to=${encodeURIComponent("/registrar")}`}
+                    prefetch={false} // /ir cambia el negocio: solo con un clic
+                    href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(rutaTarea ?? "/registrar")}`}
                     className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
                   >
-                    Registrar <ArrowRight className="h-3.5 w-3.5" />
+                    {tarea ? tarea.nombre : "Registrar"} <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
               );
@@ -215,6 +220,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                     <span className="min-w-0 flex-1 basis-full text-[13px] text-bad sm:basis-auto">Observación: {c.observacion}</span>
                   )}
                   <Link
+                    prefetch={false} // /ir cambia el negocio: solo con un clic
                     href={`/ir?empresa=${c.e.slug}&to=${encodeURIComponent(`/registrar?${qs}`)}`}
                     className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
                   >

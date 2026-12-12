@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
+import { errorClave } from "@/lib/clave";
 import { db } from "@/lib/supabase";
 import { gestionaMetas, gestionaUsuarios } from "@/lib/permisos";
 import type { Rol } from "@/lib/types";
@@ -12,12 +13,25 @@ export interface Respuesta {
   mensaje?: string;
 }
 
-const PASS_MIN = 8;
+/** Cada usuario cambia su propia contraseña. Solo la suya: el usuario sale de la sesión. */
+export async function cambiarMiClave(d: { actual: string; nueva: string; repetir: string }): Promise<Respuesta> {
+  const u = await requerirUsuario();
+  const actual = String(d?.actual ?? "");
+  const nueva = String(d?.nueva ?? "");
+  if (!actual) return { ok: false, error: "Escribe tu contraseña actual." };
+  const err = errorClave(nueva);
+  if (err) return { ok: false, error: err };
+  if (nueva !== d.repetir) return { ok: false, error: "Las contraseñas nuevas no coinciden." };
+  if (nueva === actual) return { ok: false, error: "La contraseña nueva debe ser distinta de la actual." };
 
-function validarPassword(p: string) {
-  if (p.length < PASS_MIN) return `La contraseña debe tener al menos ${PASS_MIN} caracteres.`;
-  if (!/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) return "La contraseña debe combinar letras y números.";
-  return null;
+  const s = db();
+  const { data: correcta, error: e1 } = await s.rpc("fn_verificar_password", { p_usuario_id: u.id, p_password: actual });
+  if (e1) return { ok: false, error: "No se pudo conectar con la base de datos." };
+  if (correcta !== true) return { ok: false, error: "La contraseña actual no es correcta." };
+  const { error: e2 } = await s.rpc("fn_cambiar_password", { p_usuario_id: u.id, p_password: nueva });
+  if (e2) return { ok: false, error: "No se pudo cambiar la contraseña." };
+  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: "cambió su contraseña", usuario: u.usuario } });
+  return { ok: true };
 }
 
 export interface DatosUsuario {
@@ -55,12 +69,12 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
     const { error } = await s.from("usuarios").update(base).eq("id", d.id);
     if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo guardar." };
     if (d.password) {
-      const err = validarPassword(d.password);
+      const err = errorClave(d.password);
       if (err) return { ok: false, error: err };
       await s.rpc("fn_cambiar_password", { p_usuario_id: d.id, p_password: d.password });
     }
   } else {
-    const err = validarPassword(d.password ?? "");
+    const err = errorClave(d.password ?? "");
     if (err) return { ok: false, error: err };
     const { data: hash } = await s.rpc("fn_hash_password", { p_password: d.password });
     const { error } = await s.from("usuarios").insert({ ...base, password_hash: hash });
@@ -72,6 +86,7 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
     accion: "usuario",
     detalle: { evento: d.id ? "usuario actualizado" : "usuario creado", usuario, password_restablecida: Boolean(d.id && d.password) },
   });
+  updateTag("usuarios-login"); // lista del inicio de sesión
   revalidatePath("/configuracion");
   return { ok: true, mensaje: d.id ? "Usuario actualizado." : "Usuario creado." };
 }

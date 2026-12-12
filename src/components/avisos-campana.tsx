@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { iniciarCarga } from "./barra-carga";
 import { Bell, BellOff, ChevronRight, X } from "lucide-react";
-import { abrirAviso, marcarAvisosVistos, obtenerAvisos, type Avisos, type AvisoItem } from "@/app/(app)/avisos/actions";
+import { abrirAviso, marcarAvisosVistos, type Avisos, type AvisoItem } from "@/app/(app)/avisos/actions";
 
 const EVENTO_ABRIR = "kpis:abrir-avisos";
 const REFRESCO_MS = 3 * 60 * 1000;
+/** Al volver a la pestaña se actualiza solo si pasó al menos este tiempo */
+const MINIMO_MS = 60 * 1000;
 
 /** Botón que abre el modal de avisos desde cualquier parte (por ejemplo, el Panel). */
 export function BotonVerAvisos({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -41,16 +43,20 @@ export function AvisosCampana({ claseItem = "", enBarra = false }: { claseItem?:
 
   useEffect(() => {
     let vivo = true;
-    const cargar = () =>
-      obtenerAvisos()
+    let ultima = 0;
+    const cargar = () => {
+      ultima = Date.now();
+      fetch("/avisos/datos")
+        .then((r) => (r.ok && !r.redirected ? (r.json() as Promise<Avisos>) : Promise.reject(new Error("sin avisos"))))
         .then((d) => vivo && setDatos(d))
         .catch(() => {
           /* si falla la consulta no se muestran avisos: no bloquea el sistema */
         });
+    };
     cargar();
     const t = setInterval(cargar, REFRESCO_MS);
     const alVolver = () => {
-      if (document.visibilityState === "visible") cargar();
+      if (document.visibilityState === "visible" && Date.now() - ultima > MINIMO_MS) cargar();
     };
     document.addEventListener("visibilitychange", alVolver);
     return () => {

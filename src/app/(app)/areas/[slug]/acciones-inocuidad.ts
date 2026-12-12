@@ -8,7 +8,8 @@ import { textoHallazgoRegistro } from "@/lib/inocuidad/aporte";
 import { MESES_UNIFORME } from "@/lib/inocuidad/uniformes";
 import { claveOpcion } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias, unirEvidencias } from "@/lib/evidencia";
-import { fecha as fechaTexto, hoyISO, sumarMesesFecha } from "@/lib/gc";
+import { fecha as fechaTexto, hoyISO, sumarDias, sumarMesesFecha } from "@/lib/gc";
+import { fechasDe, type Actividad } from "@/lib/inocuidad/cronograma";
 import type { EstadoForm } from "@/components/gc/form-accion";
 import type { ItemLinea } from "@/lib/types";
 
@@ -280,5 +281,103 @@ export async function eliminarHallazgo(fd: FormData) {
   if (!data) return;
   await s.from("inocuidad_hallazgo_registro").delete().eq("id", id);
   if (data.movimiento_id && ctx.indicadores.hallazgos) await s.from("movimientos").delete().eq("id", data.movimiento_id).eq("indicador_id", ctx.indicadores.hallazgos.id);
+  refrescar();
+}
+
+// ---------------------------------------------------------------------------- Cronograma
+const actividadSchema = z
+  .object({
+    nombre: z.string().trim().min(3, "Escribe el nombre de la actividad.").max(160),
+    descripcion: z.string().trim().max(1000).default(""),
+    categoria: z.enum(["inspeccion", "reunion", "capacitacion", "otro"]),
+    frecuencia: z.enum(["unica", "diaria", "semanal", "mensual"]),
+    dias_semana: z.array(z.coerce.number().int().min(1).max(7)).default([]),
+    dia_mes: z.union([z.coerce.number().int().min(1).max(31), z.literal("")]).default(""),
+    fecha_inicio: FECHA,
+    fecha_fin: z.union([FECHA, z.literal("")]).default(""),
+    hora: z.union([z.string().regex(/^\d{2}:\d{2}$/), z.literal("")]).default(""),
+    dias_aviso: z.coerce.number().int().min(0).max(60),
+  })
+  .refine((d) => d.frecuencia !== "semanal" || d.dias_semana.length > 0, { message: "Elige al menos un día de la semana." })
+  .refine((d) => d.frecuencia !== "mensual" || d.dia_mes !== "", { message: "Indica el día del mes." })
+  .refine((d) => !d.fecha_fin || d.fecha_fin >= d.fecha_inicio, { message: "La fecha final no puede ser antes del inicio." });
+
+/** Programa una actividad del área (única o repetida). La campanita avisa los días de aviso antes. */
+export async function crearActividad(_prev: EstadoForm, fd: FormData): Promise<EstadoForm> {
+  try {
+    const ctx = await escritor();
+    const d = actividadSchema.parse({ ...Object.fromEntries(fd), dias_semana: fd.getAll("dias_semana") });
+    const { error } = await db()
+      .from("inocuidad_actividad")
+      .insert({
+        empresa_id: ctx.empresa.id,
+        nombre: d.nombre,
+        descripcion: d.descripcion || null,
+        categoria: d.categoria,
+        // «Todos los días» se guarda como semanal con los siete días
+        frecuencia: d.frecuencia === "diaria" ? "semanal" : d.frecuencia,
+        dias_semana: d.frecuencia === "diaria" ? [1, 2, 3, 4, 5, 6, 7] : d.frecuencia === "semanal" ? d.dias_semana : [],
+        dia_mes: d.frecuencia === "mensual" ? d.dia_mes : null,
+        fecha_inicio: d.fecha_inicio,
+        fecha_fin: d.frecuencia === "unica" ? null : d.fecha_fin || null,
+        hora: d.hora || null,
+        dias_aviso: d.dias_aviso,
+        creado_por: ctx.u.id,
+      });
+    if (error) return { error: /inocuidad_actividad/.test(error.message) ? "Falta ejecutar database/23_inocuidad_cronograma.sql en Supabase." : "No se pudo programar: " + error.message };
+    refrescar();
+    return { ok: `«${d.nombre}» quedó programada.` };
+  } catch (e) {
+    return { error: errorTexto(e) };
+  }
+}
+
+async function actividadPropia(id: unknown, empresaId: number) {
+  const { data } = await db()
+    .from("inocuidad_actividad")
+    .select("id, nombre, descripcion, categoria, frecuencia, dias_semana, dia_mes, fecha_inicio, fecha_fin, hora, dias_aviso")
+    .eq("id", z.uuid().parse(id))
+    .eq("empresa_id", empresaId)
+    .maybeSingle();
+  return data as Actividad | null;
+}
+
+/** Marca lo que pasó con una actividad en una fecha (cumplida o no cumplida) o la vuelve a pendiente. */
+export async function marcarActividad(fd: FormData) {
+  const ctx = await escritor();
+  const fecha = FECHA.parse(fd.get("fecha"));
+  const valor = z.enum(["cumplida", "no_cumplida", "pendiente"]).parse(fd.get("valor"));
+  const a = await actividadPropia(fd.get("id"), ctx.empresa.id);
+  // Solo en una fecha que de verdad le toca y que ya llegó
+  if (!a || fecha > ctx.hoy || !fechasDe(a, fecha, fecha).length) return;
+  const t = db().from("inocuidad_actividad_registro");
+  const { error } =
+    valor === "pendiente"
+      ? await t.delete().eq("actividad_id", a.id).eq("fecha", fecha)
+      : await t.upsert({ actividad_id: a.id, fecha, estado: valor, creado_por: ctx.u.id }, { onConflict: "actividad_id,fecha" });
+  if (error) throw new Error("No se pudo marcar la actividad: " + error.message);
+  refrescar();
+}
+
+/** Cambia cuántos días antes avisa la campanita. */
+export async function cambiarAvisoActividad(fd: FormData) {
+  const ctx = await escritor();
+  const dias_aviso = z.coerce.number().int().min(0).max(60).parse(fd.get("valor"));
+  const { error } = await db().from("inocuidad_actividad").update({ dias_aviso }).eq("id", z.uuid().parse(fd.get("id"))).eq("empresa_id", ctx.empresa.id);
+  if (error) throw new Error("No se pudo cambiar el aviso: " + error.message);
+  refrescar();
+}
+
+/** Deja de programar una actividad desde hoy. Si ya venía de antes, lo pasado queda en el calendario. */
+export async function quitarActividad(fd: FormData) {
+  const ctx = await escritor();
+  const a = await actividadPropia(fd.get("id"), ctx.empresa.id);
+  if (!a) return;
+  const conPasado = a.frecuencia !== "unica" && a.fecha_inicio < ctx.hoy;
+  const { error } = await db()
+    .from("inocuidad_actividad")
+    .update(conPasado ? { fecha_fin: sumarDias(ctx.hoy, -1) } : { activo: false })
+    .eq("id", a.id);
+  if (error) throw new Error("No se pudo quitar la actividad: " + error.message);
   refrescar();
 }

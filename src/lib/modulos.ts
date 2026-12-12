@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, ClipboardCheck, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarClock, CalendarDays, ClipboardCheck, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
 
 export interface Seccion {
   /** Ruta dentro del área: «» es la vista de indicadores (/areas/<area>) */
@@ -7,6 +7,8 @@ export interface Seccion {
   icono: LucideIcon;
   /** Si la sección vive en otra ruta (p. ej. el cronograma anual) */
   href?: string;
+  /** Módulo propio: va en el menú debajo del área, no dentro de su desplegable de tareas */
+  aparte?: boolean;
 }
 
 /**
@@ -20,8 +22,9 @@ const MODULOS: Record<string, Seccion[]> = {
     { slug: "inspeccion", nombre: "Inspección semanal", icono: ClipboardCheck },
     { slug: "hallazgos", nombre: "Hallazgos", icono: AlertTriangle },
     { slug: "capacitaciones", nombre: "Capacitaciones", icono: GraduationCap },
-    { slug: "vencimientos", nombre: "Cronograma de vencimientos", icono: CalendarClock, href: "/cronograma/inocuidad" },
     { slug: "uniformes", nombre: "Uniformes", icono: Shirt },
+    { slug: "vencimientos", nombre: "Cronograma de vencimientos", icono: CalendarClock, href: "/cronograma/inocuidad" },
+    { slug: "cronograma", nombre: "Cronograma mensual", icono: CalendarDays, aparte: true },
   ],
 };
 

@@ -66,6 +66,12 @@ async function cargarDataset(
   areaId?: number,
 ): Promise<{ registros: Registro[]; valores: RegistroValor[]; movimientos: MovMes[] }> {
   const s = db();
+  // Registros diarios: se piden a la vez que los reportes. Si la tabla aún no existe, se ignora.
+  const pedidoMovimientos = todo<MovMes>((d, h) => {
+    let q = s.from("movimientos").select("empresa_id, indicador_id, fecha, tipo, valores, creado_en").order("fecha").order("creado_en").range(d, h);
+    if (areaId !== undefined) q = q.eq("area_id", areaId);
+    return q;
+  }).catch(() => [] as MovMes[]);
   const registros = await todo<Registro>((d, h) => {
     let q = s.from("registros").select("*").order("anio").order("mes").range(d, h);
     if (!incluirBorradores) q = q.neq("estado", "borrador");
@@ -87,18 +93,7 @@ async function cargarDataset(
     );
     valores.push(...filas);
   }
-  // Registros diarios (Ventas, Marketing). Si la tabla aún no existe, se ignora.
-  let movimientos: MovMes[] = [];
-  try {
-    movimientos = await todo<MovMes>((d, h) => {
-      let q = s.from("movimientos").select("empresa_id, indicador_id, fecha, tipo, valores, creado_en").order("fecha").order("creado_en").range(d, h);
-      if (areaId !== undefined) q = q.eq("area_id", areaId);
-      return q;
-    });
-  } catch {
-    movimientos = [];
-  }
-  return { registros, valores, movimientos };
+  return { registros, valores, movimientos: await pedidoMovimientos };
 }
 
 /**
