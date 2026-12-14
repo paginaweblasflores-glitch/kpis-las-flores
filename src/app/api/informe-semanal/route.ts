@@ -5,8 +5,8 @@ import { generarPendientes } from "@/lib/inocuidad/informe";
 export const maxDuration = 60;
 
 /**
- * Tarea automática (vercel.json): domingo 00:15 en Perú, apenas termina el sábado, guarda el PDF de la semana
- * de cada negocio. Solo crea lo que falta y no devuelve datos; repetirla no cambia nada.
+ * Tarea automática (vercel.json): domingo 00:15 en Perú, apenas termina el sábado, guarda el resumen en PDF
+ * de las inspecciones de esa semana. Solo crea lo que falta y no devuelve datos; repetirla no cambia nada.
  */
 export async function GET(req: Request) {
   await connection();

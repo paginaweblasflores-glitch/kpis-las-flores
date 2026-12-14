@@ -60,7 +60,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
   const eventos: Evento[] = [];
   for (const a of actividades)
     for (const f of fechasDe(a, desde, hastaGrilla))
-      eventos.push({ clave: `${a.id}|${f}`, fecha: f, nombre: a.nombre, detalle: a.id === idInforme ? "Descarga el informe semanal en Reportes" : CATEGORIAS[a.categoria], hora: a.hora?.slice(0, 5) ?? null, estado: estadoDe.get(`${a.id}|${f}`) ?? "pendiente", actividad: a.id, href: a.id === idInforme ? "/reportes#informe" : undefined });
+      eventos.push({ clave: `${a.id}|${f}`, fecha: f, nombre: a.nombre, detalle: a.id === idInforme ? "Descarga el resumen semanal en Reportes" : CATEGORIAS[a.categoria], hora: a.hora?.slice(0, 5) ?? null, estado: estadoDe.get(`${a.id}|${f}`) ?? "pendiente", actividad: a.id, href: a.id === idInforme ? "/reportes#informe" : undefined });
 
   // Inspección semanal: el día en que se hizo o, si falta, el domingo en que cierra la semana.
   // Las semanas anteriores a la primera hoja no cuentan: aún no se llevaba aquí.
