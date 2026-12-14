@@ -474,10 +474,6 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           </div>
         </div>
         <div className="space-y-4">
-          <p className="flex items-start gap-2 rounded-md border border-brand-500/25 bg-brand-500/[0.05] px-3 py-2.5 text-[13px] text-ink">
-            <CloudCheck className="mt-0.5 size-4 shrink-0 text-brand-texto" />
-            <span>Al completar la hoja, los indicadores <b className="font-semibold">Inspecciones</b>, <b className="font-semibold">Registros conformes</b> y <b className="font-semibold">Hallazgos</b> se actualizan solos. No hace falta registrarlos en otro lado.</span>
-          </p>
           <div>
             <label className="label" htmlFor="observaciones">Observaciones y requerimientos a Administración</label>
             <textarea id="observaciones" rows={3} className="field field-sizing-content min-h-20 resize-none" maxLength={3000} disabled={soloLectura}
