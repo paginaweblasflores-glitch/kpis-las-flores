@@ -8,7 +8,7 @@ import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
 import type { Indicador } from "@/lib/types";
 import { hoyISO } from "@/lib/gc";
-import type { Inspeccion, Punto } from "./core";
+import { zonaTextoAlDia, type Inspeccion, type Punto } from "./core";
 
 export const SLUG = "inocuidad";
 export const TAG_INOCUIDAD = "inocuidad";
@@ -67,7 +67,7 @@ export async function inspeccionPorId(id: string): Promise<Inspeccion | null> {
     ...i,
     inspector: i.inspector ?? "",
     observaciones: i.observaciones ?? "",
-    hallazgos: (h ?? []).map((x) => ({ ...x, zona_texto: x.zona_texto ?? "", accion: x.accion ?? "", responsable: x.responsable ?? "", plazo: x.plazo ?? "" })),
+    hallazgos: (h ?? []).map((x) => ({ ...x, zona_texto: zonaTextoAlDia(x.zona_texto ?? "", x.zonas, x.punto_numero), accion: x.accion ?? "", responsable: x.responsable ?? "", plazo: x.plazo ?? "" })),
   } as Inspeccion;
 }
 

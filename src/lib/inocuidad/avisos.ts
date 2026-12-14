@@ -20,12 +20,11 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
   const ind = cat.indicadores.find((i) => i.area_id === area.id && i.codigo === "vencimientos");
   const s = db();
   const lunes = lunesDe(hoy);
-  const [acts, regs, hojas, abiertos, sueltos, movs, entregas] = await Promise.all([
+  const [acts, regs, hojas, abiertos, movs, entregas] = await Promise.all([
     s.from("inocuidad_actividad").select("id, empresa_id, nombre, descripcion, categoria, frecuencia, dias_semana, dia_mes, fecha_inicio, fecha_fin, hora, dias_aviso").eq("activo", true),
     s.from("inocuidad_actividad_registro").select("actividad_id, fecha").gte("fecha", sumarDias(hoy, -7)),
     s.from("inocuidad_inspeccion").select("empresa_id, completa").eq("semana_inicio", lunes),
-    s.from("inocuidad_hallazgo").select("empresa_id").neq("estado", "solucionado"),
-    s.from("inocuidad_hallazgo_registro").select("empresa_id").neq("estado", "solucionado"),
+    s.from("inocuidad_hallazgo").select("empresa_id, inspeccion_id").neq("estado", "solucionado").order("creado_en"),
     ind ? s.from("movimientos").select("empresa_id, fecha, tipo, valores").eq("indicador_id", ind.id) : Promise.resolve({ data: [] }),
     s.from("inocuidad_uniforme_entrega").select("mozo_id, empresa_id, vence, mozo:inocuidad_mozo!inner(activo)").eq("mozo.activo", true),
   ]);
@@ -69,16 +68,17 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
       });
     }
 
-    // Hallazgos sin solucionar (de la inspección y registrados aparte)
-    const n = [...(abiertos.data ?? []), ...(sueltos.data ?? [])].filter((x) => x.empresa_id === e.id).length;
+    // Hallazgos sin solucionar: lleva a la hoja del más antiguo, donde se marca su cierre
+    const pendientes = (abiertos.data ?? []).filter((x) => x.empresa_id === e.id);
+    const n = pendientes.length;
     if (n)
       out.push({
         clave: `ino-hall:${e.id}:${hoy}:${n}`,
         severidad: "media",
         titulo: `${n} ${n === 1 ? "hallazgo sin solucionar" : "hallazgos sin solucionar"}`,
-        detalle: "Revisa su acción y márcalos cuando se solucionen.",
+        detalle: "Márcalos en su hoja de inspección cuando se solucionen.",
         empresa: e.nombre,
-        href: `${base}/hallazgos`,
+        href: `${base}/inspeccion/${pendientes[0].inspeccion_id}`,
       });
 
     // Vencimientos: los vencidos y los que vencen en 30 días

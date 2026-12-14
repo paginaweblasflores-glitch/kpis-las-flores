@@ -133,6 +133,13 @@ export function zonaTexto(zonas: Zona[], punto: number | null) {
   return [suyas.map((z) => z.nombre.split(' ')[0]).join(', '), punto ? `ítem ${numerosEn(punto, suyas.map((z) => z.clave))}` : ''].filter(Boolean).join(' · ')
 }
 
+/** Un texto automático guardado con la numeración anterior («Cocina · ítem 26») pasa a la de su área. Lo escrito a mano no se toca. */
+export function zonaTextoAlDia(texto: string, zonas: Zona[], punto: number | null) {
+  if (!punto) return texto
+  const nuevo = zonaTexto(zonas, punto)
+  return texto === nuevo.replace(/ítem [\d/]+$/, `ítem ${punto}`) ? nuevo : texto
+}
+
 // ---------------------------------------------------------------------------- Vencimientos (Anexo C)
 /** Estado de un control según su próxima fecha y sus días de aviso. */
 export function estadoVencimiento(hoy: string, proxima: string | null, diasAviso: number) {

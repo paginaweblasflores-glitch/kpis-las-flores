@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, CalendarDays, ClipboardCheck, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
+import { CalendarClock, CalendarDays, ClipboardCheck, Gauge, GraduationCap, Shirt, type LucideIcon } from "lucide-react";
 
 export interface Seccion {
   /** Ruta dentro del área: «» es la vista de indicadores (/areas/<area>) */
@@ -16,11 +16,10 @@ export interface Seccion {
  * no los vuelve a registrar en «Registrar datos». Las áreas sin módulo solo tienen sus indicadores.
  */
 const MODULOS: Record<string, Seccion[]> = {
-  // De lo más usado a lo menos; cada módulo llena su indicador
+  // De lo más usado a lo menos. La inspección semanal llena tres indicadores: Inspecciones, Registros conformes y Hallazgos
   inocuidad: [
     { slug: "", nombre: "Indicadores", icono: Gauge },
     { slug: "inspeccion", nombre: "Inspección semanal", icono: ClipboardCheck },
-    { slug: "hallazgos", nombre: "Hallazgos", icono: AlertTriangle },
     { slug: "capacitaciones", nombre: "Capacitaciones", icono: GraduationCap },
     { slug: "uniformes", nombre: "Uniformes", icono: Shirt },
     { slug: "vencimientos", nombre: "Cronograma de vencimientos", icono: CalendarClock, href: "/cronograma/inocuidad" },
