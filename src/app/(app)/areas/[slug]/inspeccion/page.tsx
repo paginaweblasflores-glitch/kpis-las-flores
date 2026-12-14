@@ -3,24 +3,21 @@ import { notFound } from "next/navigation";
 import { ClipboardCheck, Download, PencilLine, Plus } from "lucide-react";
 import { db } from "@/lib/supabase";
 import { SLUG, contextoInocuidad, puntosChecklist } from "@/lib/inocuidad/servidor";
-import { consolidar, cumplimiento, domingoDe, lunesDe, type Hallazgo, type Respuestas } from "@/lib/inocuidad/core";
+import { consolidar, cumplimiento, lunesDe, periodoTexto, type Hallazgo, type Respuestas } from "@/lib/inocuidad/core";
 import { PageHeader, Panel, Vacio } from "@/components/gc/ui";
-import { fecha } from "@/lib/gc";
 
 export const metadata = { title: "Inspección semanal" };
 
 type Fila = {
   id: string;
   semana_inicio: string;
+  desde: string | null;
   fecha_inspeccion: string;
   inspector: string | null;
   completa: boolean;
   respuestas: Respuestas;
   hallazgos: Pick<Hallazgo, "estado" | "zonas">[];
 };
-
-/** «30/11 al 06/12/2026» */
-const semanaTexto = (lunes: string) => `${fecha(lunes).slice(0, 5)} al ${fecha(domingoDe(lunes))}`;
 
 export default async function Inspecciones({ params }: { params: Promise<{ slug: string }> }) {
   if ((await params).slug !== SLUG) notFound();
@@ -30,7 +27,7 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
   const [{ data, error }, puntos] = await Promise.all([
     db()
       .from("inocuidad_inspeccion")
-      .select("id, semana_inicio, fecha_inspeccion, inspector, completa, respuestas, hallazgos:inocuidad_hallazgo(estado, zonas)")
+      .select("id, semana_inicio, desde, fecha_inspeccion, inspector, completa, respuestas, hallazgos:inocuidad_hallazgo(estado, zonas)")
       .eq("empresa_id", ctx.empresa.id)
       .order("semana_inicio", { ascending: false })
       .limit(60),
@@ -68,8 +65,7 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
               <table className="tabla min-w-[820px]">
                 <thead>
                   <tr>
-                    <th className="th">Semana</th>
-                    <th className="th">Inspección</th>
+                    <th className="th">Semana de inspección</th>
                     <th className="th">Inspector</th>
                     <th className="th text-right">Cumplimiento</th>
                     <th className="th text-right">NC</th>
@@ -87,11 +83,10 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
                       <tr key={f.id}>
                         <td className="td tabular font-medium whitespace-nowrap">
                           <Link href={`${base}/${f.id}`} className="hover:text-brand-texto">
-                            {semanaTexto(f.semana_inicio)}
+                            {periodoTexto(f.desde ?? f.semana_inicio, f.fecha_inspeccion)}
                           </Link>
                           {f.semana_inicio === lunes && <span className="ml-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-texto">Esta semana</span>}
                         </td>
-                        <td className="td tabular whitespace-nowrap text-muted">{fecha(f.fecha_inspeccion)}</td>
                         <td className="td whitespace-nowrap text-muted">{f.inspector || "—"}</td>
                         <td className="td tabular text-right font-medium">{cumplimiento(c.total)}</td>
                         <td className={`td tabular text-right ${c.total.NC ? "font-medium text-bad" : "text-muted"}`}>{c.total.NC}</td>

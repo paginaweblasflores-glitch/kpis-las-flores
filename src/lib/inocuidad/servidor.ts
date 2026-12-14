@@ -53,7 +53,7 @@ export const puntosChecklist = unstable_cache(
   { revalidate: 300, tags: [TAG_INOCUIDAD] },
 );
 
-const CAMPOS = "id, empresa_id, semana_inicio, fecha_inspeccion, inspector, respuestas, responsables, control_mof, observaciones";
+const CAMPOS = "id, empresa_id, semana_inicio, desde, fecha_inspeccion, inspector, respuestas, responsables, control_mof, observaciones";
 
 /** Una hoja con sus hallazgos, o null si no existe. */
 export async function inspeccionPorId(id: string): Promise<Inspeccion | null> {
@@ -65,6 +65,7 @@ export async function inspeccionPorId(id: string): Promise<Inspeccion | null> {
   if (!i) return null;
   return {
     ...i,
+    desde: i.desde ?? i.semana_inicio, // hojas anteriores al script 26
     inspector: i.inspector ?? "",
     observaciones: i.observaciones ?? "",
     hallazgos: (h ?? []).map((x) => ({ ...x, zona_texto: zonaTextoAlDia(x.zona_texto ?? "", x.zonas, x.punto_numero), accion: x.accion ?? "", responsable: x.responsable ?? "", plazo: x.plazo ?? "" })),

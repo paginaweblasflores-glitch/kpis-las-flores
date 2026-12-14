@@ -5,6 +5,7 @@ import { db } from "@/lib/supabase";
 import { vencimientosA } from "@/lib/diario";
 import { SLUG, contextoInocuidad } from "@/lib/inocuidad/servidor";
 import { AVISOS, CATEGORIAS, DIAS, diaSemana, fechasDe, terminada, textoFrecuencia, type Actividad, type EstadoActividad } from "@/lib/inocuidad/cronograma";
+import { periodoTexto } from "@/lib/inocuidad/core";
 import { PageHeader, Panel, Vacio } from "@/components/gc/ui";
 import { BotonFila, FormAccion } from "@/components/gc/form-accion";
 import { SelectAuto } from "@/components/gc/select-auto";
@@ -47,7 +48,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
   const [acts, regs, hojas, primera, movs, entregas] = await Promise.all([
     s.from("inocuidad_actividad").select("id, nombre, descripcion, categoria, frecuencia, dias_semana, dia_mes, fecha_inicio, fecha_fin, hora, dias_aviso").eq("empresa_id", ctx.empresa.id).eq("activo", true).order("nombre"),
     s.from("inocuidad_actividad_registro").select("actividad_id, fecha, estado, actividad:inocuidad_actividad!inner(empresa_id)").eq("actividad.empresa_id", ctx.empresa.id).gte("fecha", desde).lte("fecha", hastaGrilla),
-    s.from("inocuidad_inspeccion").select("id, semana_inicio, fecha_inspeccion, completa").eq("empresa_id", ctx.empresa.id).gte("semana_inicio", lunesDe(desde)).lte("semana_inicio", hastaGrilla),
+    s.from("inocuidad_inspeccion").select("id, semana_inicio, desde, fecha_inspeccion, completa").eq("empresa_id", ctx.empresa.id).gte("semana_inicio", lunesDe(desde)).lte("semana_inicio", hastaGrilla),
     s.from("inocuidad_inspeccion").select("semana_inicio").eq("empresa_id", ctx.empresa.id).order("semana_inicio").limit(1).maybeSingle(),
     iv ? s.from("movimientos").select("fecha, tipo, valores").eq("indicador_id", iv.id).eq("empresa_id", ctx.empresa.id) : Promise.resolve({ data: [] }),
     s.from("inocuidad_uniforme_entrega").select("mozo_id, vence, mozo:inocuidad_mozo!inner(activo)").eq("empresa_id", ctx.empresa.id).eq("mozo.activo", true),
@@ -72,7 +73,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
       clave: `inspeccion|${l}`,
       fecha: h?.completa ? h.fecha_inspeccion : cierre,
       nombre: "Inspección semanal",
-      detalle: `Semana del ${fecha(l).slice(0, 5)} al ${fecha(cierre).slice(0, 5)}`,
+      detalle: h ? `Del ${periodoTexto(h.desde ?? l, h.fecha_inspeccion)}` : `Semana del ${periodoTexto(l, cierre)}`,
       hora: null,
       estado: h?.completa ? "cumplida" : cierre < hoy ? "no_cumplida" : "pendiente",
       href: h ? `/areas/${SLUG}/inspeccion/${h.id}` : escribir && l <= hoy ? `/areas/${SLUG}/inspeccion/nueva?semana=${l}` : `/areas/${SLUG}/inspeccion`,

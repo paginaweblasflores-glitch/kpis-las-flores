@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Check, CheckCheck, CloudCheck, CloudOff, Download, History, LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
-import { cn, fecha } from '@/lib/gc'
+import { cn } from '@/lib/gc'
 import { NegocioFijo } from '@/components/gc/campo-negocio'
 import { borrarBorrador, cuandoFue, guardarBorrador, leerBorrador } from '@/lib/borrador'
 import {
   CONTROLES_MOF, ESTADOS_CONTROL, ESTADOS_HALLAZGO, MARCAS, MARCA_TEXTO, ZONAS,
-  aplicaEn, consolidar, cumplimiento, domingoDe, lunesDe, numeroEn, obsDe, obsTexto, puntosDe, zonaTexto,
+  aplicaEn, consolidar, cumplimiento, errorPeriodo, lunesDe, numeroEn, obsDe, obsTexto, periodoTexto, puntosDe, zonaTexto,
   type Hallazgo, type Inspeccion, type Marca, type Punto, type Respuestas, type Zona,
 } from '@/lib/inocuidad/core'
 import { guardarInspeccion } from './actions'
@@ -83,6 +83,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   useEffect(() => { actual.current = hoja }, [hoja])
 
   const sucio = huella(hoja) !== guardado
+  const malPeriodo = errorPeriodo(hoja.desde, hoja.fecha_inspeccion, hoy)
   const c = useMemo(() => consolidar(puntos, hoja.respuestas, hoja.hallazgos), [puntos, hoja.respuestas, hoja.hallazgos])
 
   // Al abrir: si en este equipo quedó un avance que no llegó a guardarse, se retoma desde ahí
@@ -94,7 +95,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
     if (!b || huella(b.datos) === huella(inicial)) return
     for (const h of b.datos.hallazgos) editados.current.add(`${h.id}:hallazgo`).add(`${h.id}:zona_texto`)
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage solo existe en el navegador
-    setHoja({ ...b.datos, id: inicial.id ?? b.datos.id })
+    setHoja({ ...b.datos, desde: b.datos.desde ?? inicial.desde, id: inicial.id ?? b.datos.id })
     setRecuperado(b.t)
   }, [inicial, soloLectura])
 
@@ -135,10 +136,10 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
 
   // Guardado automático: unos segundos después del último cambio
   useEffect(() => {
-    if (soloLectura || !sucio || pendiente) return
+    if (soloLectura || !sucio || pendiente || malPeriodo) return   // con el periodo a medias se espera
     const t = setTimeout(() => { void guardar(true) }, estado?.tipo === 'error' ? AUTOGUARDADO_MS * 4 : AUTOGUARDADO_MS)
     return () => clearTimeout(t)
-  }, [hoja, sucio, soloLectura, pendiente, guardar, estado?.tipo])
+  }, [hoja, sucio, soloLectura, pendiente, guardar, estado?.tipo, malPeriodo])
 
   // Al cambiar de pestaña o de aplicación (celular), se guarda de inmediato
   useEffect(() => {
@@ -248,7 +249,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           </Link>
           <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">Inspección semanal consolidada</h1>
           <p className="mt-1 text-[13.5px] text-muted">
-            Semana del {fecha(hoja.semana_inicio)} al {fecha(domingoDe(hoja.semana_inicio))} · {negocio}
+            {malPeriodo ? 'Elige el periodo de la inspección' : `Inspección del ${periodoTexto(hoja.desde, hoja.fecha_inspeccion)}`} · {negocio}
           </p>
         </div>
       </div>
@@ -269,14 +270,20 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           <NegocioFijo id="local" nombre={negocio} nota={hoja.id ? 'Una hoja guardada no cambia de negocio' : undefined} />
         </div>
         <div>
-          <label className="label" htmlFor="semana">Semana <span className="font-normal text-subtle">(elige cualquier día)</span></label>
-          <input id="semana" type="date" className="field" value={hoja.semana_inicio} disabled={soloLectura}
-                 onChange={(e) => e.target.value && set('semana_inicio', lunesDe(e.target.value))} />
+          <label className="label" htmlFor="desde">Desde</label>
+          <input id="desde" type="date" className="field" value={hoja.desde} max={hoy} disabled={soloLectura}
+                 aria-invalid={!!malPeriodo} aria-describedby={malPeriodo ? 'mal-periodo' : undefined}
+                 onChange={(e) => set('desde', e.target.value)} />
+          {malPeriodo && <p id="mal-periodo" role="alert" className="mt-1.5 text-[12.5px] text-bad">{malPeriodo}</p>}
         </div>
         <div>
-          <label className="label" htmlFor="fecha_inspeccion">Fecha de inspección</label>
-          <input id="fecha_inspeccion" type="date" className="field" value={hoja.fecha_inspeccion} max={hoy} disabled={soloLectura}
-                 onChange={(e) => set('fecha_inspeccion', e.target.value)} />
+          <label className="label" htmlFor="hasta">Hasta</label>
+          <input id="hasta" type="date" className="field" value={hoja.fecha_inspeccion} min={hoja.desde || undefined} max={hoy} disabled={soloLectura}
+                 aria-invalid={!!malPeriodo} aria-describedby={malPeriodo ? 'mal-periodo' : undefined}
+                 onChange={(e) => {
+                   const hasta = e.target.value
+                   setHoja((h) => ({ ...h, fecha_inspeccion: hasta, semana_inicio: errorPeriodo(h.desde, hasta, hoy) ? h.semana_inicio : lunesDe(hasta) }))
+                 }} />
         </div>
         <div>
           <label className="label" htmlFor="inspector">Inspector</label>

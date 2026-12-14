@@ -4,7 +4,7 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/supabase";
 import { contextoInocuidad, puntosChecklist, sincronizarIndicadores } from "@/lib/inocuidad/servidor";
-import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, lunesDe } from "@/lib/inocuidad/core";
+import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, errorPeriodo, lunesDe } from "@/lib/inocuidad/core";
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no válida.");
 const texto = (max: number) => z.string().trim().max(max).default("");
@@ -13,7 +13,7 @@ const marca = z.enum(MARCAS).optional();
 
 const schema = z.object({
   id: z.uuid().nullable(),
-  semana_inicio: fecha,
+  desde: fecha,
   fecha_inspeccion: fecha,
   inspector: texto(120),
   respuestas: z.record(
@@ -57,6 +57,8 @@ export async function guardarInspeccion(datos: unknown): Promise<ResultadoGuarda
     const ctx = await contextoInocuidad();
     if (!ctx.escribir) return { error: "Solo el área de Inocuidad llena las inspecciones." };
     const d = schema.parse(datos);
+    const periodo = errorPeriodo(d.desde, d.fecha_inspeccion, ctx.hoy);
+    if (periodo) return { error: periodo };
     const s = db();
 
     const puntos = await puntosChecklist();
@@ -64,7 +66,8 @@ export async function guardarInspeccion(datos: unknown): Promise<ResultadoGuarda
     const ahora = new Date().toISOString();
 
     const fila = {
-      semana_inicio: lunesDe(d.semana_inicio),
+      semana_inicio: lunesDe(d.fecha_inspeccion), // una hoja por semana: la de su último día
+      desde: d.desde,
       fecha_inspeccion: d.fecha_inspeccion,
       inspector: d.inspector || null,
       respuestas: d.respuestas,
@@ -80,7 +83,8 @@ export async function guardarInspeccion(datos: unknown): Promise<ResultadoGuarda
       ? await s.from("inocuidad_inspeccion").update(fila).eq("id", d.id).select("id, empresa_id").single()
       : await s.from("inocuidad_inspeccion").insert({ ...fila, empresa_id: ctx.empresa.id, creado_por: ctx.u.id }).select("id, empresa_id").single();
     if (r.error) {
-      if (r.error.code === "23505") return { error: `Ya hay una hoja de ${ctx.empresa.nombre} para esa semana. Ábrela desde la lista.` };
+      if (r.error.code === "23505") return { error: `Ya hay otra hoja de ${ctx.empresa.nombre} que termina en esa semana. Ábrela desde la lista o cambia «Hasta».` };
+      if (/desde/.test(r.error.message)) return { error: "Falta ejecutar database/26_inocuidad_inspeccion_periodo.sql en Supabase." };
       if (/inocuidad_inspeccion/.test(r.error.message)) return { error: "Falta ejecutar database/22_inocuidad_inspeccion.sql en Supabase." };
       return { error: "No se pudo guardar la inspección: " + r.error.message };
     }

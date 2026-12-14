@@ -71,7 +71,11 @@ export const ESTADOS_CONTROL = ['Al día', 'Por atender', 'Vencido'] as const
 export type Inspeccion = {
   id: string | null
   empresa_id: number
+  /** Lunes de la semana en que termina: hay una hoja por semana */
   semana_inicio: string
+  /** Periodo de la inspección: desde… */
+  desde: string
+  /** …hasta. Con esta fecha cuenta en los indicadores */
   fecha_inspeccion: string
   inspector: string
   respuestas: Respuestas
@@ -81,8 +85,21 @@ export type Inspeccion = {
   hallazgos: Hallazgo[]
 }
 
-import { diasEntre } from '@/lib/gc'
+import { diasEntre, fecha } from '@/lib/gc'
 export { domingoDe, lunesDe, sumarDias } from '@/lib/gc'
+
+/** «06/12 al 13/12/2026» (con los dos años si son distintos) */
+export const periodoTexto = (desde: string, hasta: string) =>
+  `${desde.slice(0, 4) === hasta.slice(0, 4) ? fecha(desde).slice(0, 5) : fecha(desde)} al ${fecha(hasta)}`
+
+/** Qué le falta al periodo de la inspección, o null si está bien. */
+export function errorPeriodo(desde: string, hasta: string, hoy: string) {
+  if (!desde || !hasta) return 'Elige desde qué día hasta qué día fue la inspección.'
+  if (hasta < desde) return '«Hasta» no puede ser antes de «Desde».'
+  if (hasta > hoy) return '«Hasta» no puede ser una fecha futura.'
+  if (diasEntre(desde, hasta) > 31) return 'El periodo no puede pasar de un mes.'
+  return null
+}
 
 // ---------------------------------------------------------------------------- Consolidado
 export type Conteo = { C: number; NC: number; NA: number; NV: number; cerrados: number; exigibles: number }

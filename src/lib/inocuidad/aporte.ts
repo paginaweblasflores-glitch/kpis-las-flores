@@ -1,15 +1,15 @@
 import type { ItemLinea } from "@/lib/types";
 import { fecha as fechaTexto } from "@/lib/gc";
-import { ESTADOS_HALLAZGO, ZONAS, aplicaEn, consolidar, cumplimiento, domingoDe, numerosEn, obsTexto, type Hallazgo, type Inspeccion, type Punto } from "./core";
+import { ESTADOS_HALLAZGO, ZONAS, aplicaEn, consolidar, cumplimiento, numerosEn, obsTexto, periodoTexto, type Hallazgo, type Inspeccion, type Punto } from "./core";
 
 /** Lo que una hoja de inspección envía a los indicadores de Inocuidad (sin acceso a la base). */
 type Mov = { valores: Record<string, number>; lineas: ItemLinea[] } | null;
 
 /** Texto de un hallazgo para el indicador «Hallazgos» (como lo escribía Inocuidad a mano). */
-export function comentarioHallazgo(h: Hallazgo & { cerrado_en?: string | null }, semana: string) {
+export function comentarioHallazgo(h: Hallazgo & { cerrado_en?: string | null }, periodo: string) {
   const estado = ESTADOS_HALLAZGO.find((e) => e.valor === h.estado)?.texto ?? h.estado;
   return [
-    `${h.zona_texto || "Hallazgo"} (semana del ${fechaTexto(semana)}): ${h.hallazgo}.`,
+    `${h.zona_texto || "Hallazgo"} (inspección del ${periodo}): ${h.hallazgo}.`,
     h.accion ? `Acción: ${h.accion}${h.responsable ? ` — responsable ${h.responsable}` : ""}${h.plazo ? `, plazo ${h.plazo}` : ""}.` : "",
     `Estado: ${estado}${h.cerrado_en ? ` el ${fechaTexto(h.cerrado_en)}` : ""}.`,
   ]
@@ -28,7 +28,7 @@ export function comentarioHallazgo(h: Hallazgo & { cerrado_en?: string | null },
 export function aporteDeHoja(hoja: Inspeccion, puntos: Punto[], completa: boolean): { inspecciones: Mov; registros: Mov; hallazgos: Mov } {
   if (!completa) return { inspecciones: null, registros: null, hallazgos: null };
   const c = consolidar(puntos, hoja.respuestas, hoja.hallazgos);
-  const semana = `${fechaTexto(hoja.semana_inicio).slice(0, 5)} al ${fechaTexto(domingoDe(hoja.semana_inicio))}`;
+  const semana = periodoTexto(hoja.desde, hoja.fecha_inspeccion);
 
   const inspecciones: Mov = {
     valores: { realizadas: 1 },
@@ -60,7 +60,7 @@ export function aporteDeHoja(hoja: Inspeccion, puntos: Punto[], completa: boolea
   const registros: Mov = v.revisados ? { valores: v, lineas } : null;
 
   const hallazgos: Mov = hoja.hallazgos.length
-    ? { valores: { valor: hoja.hallazgos.length }, lineas: hoja.hallazgos.map((h) => ({ titulo: comentarioHallazgo(h, hoja.semana_inicio), evidencia: [] })) }
+    ? { valores: { valor: hoja.hallazgos.length }, lineas: hoja.hallazgos.map((h) => ({ titulo: comentarioHallazgo(h, semana), evidencia: [] })) }
     : null;
 
   return { inspecciones, registros, hallazgos };

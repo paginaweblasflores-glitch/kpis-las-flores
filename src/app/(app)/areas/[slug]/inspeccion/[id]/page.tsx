@@ -50,6 +50,7 @@ export default async function HojaInspeccion({ params, searchParams }: { params:
       id: null,
       empresa_id: ctx.empresa.id,
       semana_inicio: semana,
+      desde: semana,
       fecha_inspeccion: hoy >= semana && hoy <= domingoDe(semana) ? hoy : domingoDe(semana),
       inspector: ultimo?.inspector ?? "",
       respuestas: {},
