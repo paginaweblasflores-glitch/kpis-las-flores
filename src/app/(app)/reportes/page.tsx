@@ -5,6 +5,8 @@ import { param, etiquetaVista, leerVista, type SearchParams } from "@/lib/period
 import { fmtFecha, fmtNumero, fmtPct, fmtVariacion, periodoLabel } from "@/lib/format";
 import { calcular, metaPara } from "@/lib/kpi";
 import { veTodo } from "@/lib/permisos";
+import { SLUG as INOCUIDAD } from "@/lib/inocuidad/servidor";
+import { InformeSemanal } from "./informe-semanal";
 import { SelectorUrl } from "@/components/selector-url";
 import { SelectorVista } from "@/components/selector-vista";
 import { textoPrincipal } from "@/components/kpi-card";
@@ -129,6 +131,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
     filas.sort((x, y) => (ordenE.get(x.empresa) ?? 0) - (ordenE.get(y.empresa) ?? 0) || x.mes - y.mes);
   }
 
+  const empresaInforme = cat.empresas.find((e) => e.slug === fEmpresa);
   const titulo = [
     "Reporte de KPIs",
     fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Todas las empresas",
@@ -144,6 +147,9 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
         title="Reportes"
         subtitle={<span className="font-semibold text-ink">{fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Toda la corporación"}</span>}
       />
+
+      {/* Inocuidad: informe semanal para Administración (Administración y Gerencia lo ven con todas las áreas o con Inocuidad) */}
+      {empresaInforme && (!fArea || fArea === INOCUIDAD) && areasPermitidas.some((a) => a.slug === INOCUIDAD) && <InformeSemanal empresa={empresaInforme} />}
 
       <div className="no-print mb-4">
         <SelectorVista anio={vista.anio} vista={vista.vista} n={vista.n} hoy={hoy} modo="periodo" />

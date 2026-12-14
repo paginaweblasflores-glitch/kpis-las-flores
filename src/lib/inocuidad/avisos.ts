@@ -5,7 +5,7 @@ import { domingoDe, fechaCorta, lunesDe, sumarDias } from "@/lib/gc";
 import type { Catalogo } from "@/lib/types";
 import type { UsuarioSesion } from "@/lib/permisos";
 import { puedeRegistrar } from "@/lib/permisos";
-import { fechasDe, type Actividad } from "./cronograma";
+import { conInformeSemanal, fechasDe, type Actividad } from "./cronograma";
 
 export type RecordatorioInocuidad = { clave: string; severidad: "alta" | "media"; titulo: string; detalle: string; empresa: string; href: string };
 
@@ -39,7 +39,8 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
   const hechas = new Set((regs.data ?? []).map((r) => `${r.actividad_id}|${r.fecha}`));
   for (const e of cat.empresas) {
     // Cronograma mensual: una línea por actividad, la próxima que toca avisar o la última sin marcar
-    for (const a of (acts.data ?? []).filter((x) => x.empresa_id === e.id) as Actividad[]) {
+    const propias = (acts.data ?? []).filter((x) => x.empresa_id === e.id) as Actividad[];
+    for (const a of usadas.has(e.id) || e.slug === "las-flores" ? conInformeSemanal(propias, e.id) : propias) {
       const fechas = fechasDe(a, sumarDias(hoy, -7), sumarDias(hoy, a.dias_aviso)).filter((f) => !hechas.has(`${a.id}|${f}`));
       const f = fechas.find((x) => x >= hoy) ?? fechas.at(-1);
       if (!f) continue;

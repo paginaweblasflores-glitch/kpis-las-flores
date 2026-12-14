@@ -15,7 +15,7 @@ export type Evento = {
   estado: EstadoActividad;
   /** Actividad programada: se marca aquí */
   actividad?: string;
-  /** Inspección, vencimientos y uniformes: se hacen en su módulo */
+  /** Dónde se hace: inspección, vencimientos, uniformes o el informe semanal */
   href?: string;
   vence?: boolean;
 };

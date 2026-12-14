@@ -8,7 +8,7 @@ import { MESES_UNIFORME } from "@/lib/inocuidad/uniformes";
 import { claveOpcion } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, unirEvidencias } from "@/lib/evidencia";
 import { fecha as fechaTexto, hoyISO, sumarDias, sumarMesesFecha } from "@/lib/gc";
-import { fechasDe, type Actividad } from "@/lib/inocuidad/cronograma";
+import { actividadInforme, fechasDe, idInformeSemanal, type Actividad } from "@/lib/inocuidad/cronograma";
 import type { EstadoForm } from "@/components/gc/form-accion";
 import type { ItemLinea } from "@/lib/types";
 
@@ -230,6 +230,13 @@ export async function crearActividad(_prev: EstadoForm, fd: FormData): Promise<E
   }
 }
 
+/** La actividad fija de los sábados no está en la base hasta que se marca o se cambia su aviso. */
+async function asegurarInforme(id: unknown, empresaId: number, usuarioId: string) {
+  if (id !== idInformeSemanal(empresaId)) return;
+  const { error } = await db().from("inocuidad_actividad").upsert({ ...actividadInforme(empresaId), empresa_id: empresaId, creado_por: usuarioId }, { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw new Error("No se pudo guardar la actividad: " + error.message);
+}
+
 async function actividadPropia(id: unknown, empresaId: number) {
   const { data } = await db()
     .from("inocuidad_actividad")
@@ -245,6 +252,7 @@ export async function marcarActividad(fd: FormData) {
   const ctx = await escritor();
   const fecha = FECHA.parse(fd.get("fecha"));
   const valor = z.enum(["cumplida", "no_cumplida", "pendiente"]).parse(fd.get("valor"));
+  await asegurarInforme(fd.get("id"), ctx.empresa.id, ctx.u.id);
   const a = await actividadPropia(fd.get("id"), ctx.empresa.id);
   // Solo en una fecha que de verdad le toca y que ya llegó
   if (!a || fecha > ctx.hoy || !fechasDe(a, fecha, fecha).length) return;
@@ -261,6 +269,7 @@ export async function marcarActividad(fd: FormData) {
 export async function cambiarAvisoActividad(fd: FormData) {
   const ctx = await escritor();
   const dias_aviso = z.coerce.number().int().min(0).max(60).parse(fd.get("valor"));
+  await asegurarInforme(fd.get("id"), ctx.empresa.id, ctx.u.id);
   const { error } = await db().from("inocuidad_actividad").update({ dias_aviso }).eq("id", z.uuid().parse(fd.get("id"))).eq("empresa_id", ctx.empresa.id);
   if (error) throw new Error("No se pudo cambiar el aviso: " + error.message);
   refrescar();
@@ -270,7 +279,7 @@ export async function cambiarAvisoActividad(fd: FormData) {
 export async function quitarActividad(fd: FormData) {
   const ctx = await escritor();
   const a = await actividadPropia(fd.get("id"), ctx.empresa.id);
-  if (!a) return;
+  if (!a || a.id === idInformeSemanal(ctx.empresa.id)) return; // la del informe es fija
   const conPasado = a.frecuencia !== "unica" && a.fecha_inicio < ctx.hoy;
   const { error } = await db()
     .from("inocuidad_actividad")

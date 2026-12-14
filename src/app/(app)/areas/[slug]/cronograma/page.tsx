@@ -4,7 +4,7 @@ import { Bell, CalendarCheck, CalendarPlus, ChevronLeft, ChevronRight, Flag, Rep
 import { db } from "@/lib/supabase";
 import { vencimientosA } from "@/lib/diario";
 import { SLUG, contextoInocuidad } from "@/lib/inocuidad/servidor";
-import { AVISOS, CATEGORIAS, DIAS, diaSemana, fechasDe, terminada, textoFrecuencia, type Actividad, type EstadoActividad } from "@/lib/inocuidad/cronograma";
+import { AVISOS, CATEGORIAS, DIAS, conInformeSemanal, diaSemana, fechasDe, idInformeSemanal, terminada, textoFrecuencia, type Actividad, type EstadoActividad } from "@/lib/inocuidad/cronograma";
 import { periodoTexto } from "@/lib/inocuidad/core";
 import { PageHeader, Panel, Vacio } from "@/components/gc/ui";
 import { BotonFila, FormAccion } from "@/components/gc/form-accion";
@@ -53,13 +53,14 @@ export default async function CronogramaMensual({ params, searchParams }: { para
     iv ? s.from("movimientos").select("fecha, tipo, valores").eq("indicador_id", iv.id).eq("empresa_id", ctx.empresa.id) : Promise.resolve({ data: [] }),
     s.from("inocuidad_uniforme_entrega").select("mozo_id, vence, mozo:inocuidad_mozo!inner(activo)").eq("empresa_id", ctx.empresa.id).eq("mozo.activo", true),
   ]);
-  const actividades = (acts.data ?? []) as Actividad[];
+  const actividades = conInformeSemanal((acts.data ?? []) as Actividad[], ctx.empresa.id);
+  const idInforme = idInformeSemanal(ctx.empresa.id);
   const estadoDe = new Map((regs.data ?? []).map((r) => [`${r.actividad_id}|${r.fecha}`, r.estado as EstadoActividad]));
 
   const eventos: Evento[] = [];
   for (const a of actividades)
     for (const f of fechasDe(a, desde, hastaGrilla))
-      eventos.push({ clave: `${a.id}|${f}`, fecha: f, nombre: a.nombre, detalle: CATEGORIAS[a.categoria], hora: a.hora?.slice(0, 5) ?? null, estado: estadoDe.get(`${a.id}|${f}`) ?? "pendiente", actividad: a.id });
+      eventos.push({ clave: `${a.id}|${f}`, fecha: f, nombre: a.nombre, detalle: a.id === idInforme ? "Descarga el informe semanal en Reportes" : CATEGORIAS[a.categoria], hora: a.hora?.slice(0, 5) ?? null, estado: estadoDe.get(`${a.id}|${f}`) ?? "pendiente", actividad: a.id, href: a.id === idInforme ? "/reportes#informe" : undefined });
 
   // Inspección semanal: el día en que se hizo o, si falta, el domingo en que cierra la semana.
   // Las semanas anteriores a la primera hoja no cuentan: aún no se llevaba aquí.
@@ -254,7 +255,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
                     <div className="min-w-[180px] flex-1">
                       <p className="text-[13.5px] font-medium">{a.nombre}</p>
                       <p className="text-[12px] text-subtle">
-                        {CATEGORIAS[a.categoria]} · {textoFrecuencia(a)}
+                        {a.id === idInforme ? "Siempre" : CATEGORIAS[a.categoria]} · {textoFrecuencia(a)}
                         {a.frecuencia === "unica" ? `, ${fecha(a.fecha_inicio)}` : a.fecha_fin ? ` hasta el ${fecha(a.fecha_fin)}` : ""}
                         {a.hora ? ` · ${a.hora.slice(0, 5)}` : ""}
                       </p>
@@ -267,7 +268,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
                         AVISOS.find((o) => o.valor === String(a.dias_aviso))?.texto
                       )}
                     </span>
-                    {escribir && (
+                    {escribir && a.id !== idInforme && (
                       <BotonFila action={quitarActividad} campos={{ id: a.id }} title={`Dejar de programar «${a.nombre}»`} className="w-7 justify-center px-0 text-subtle hover:bg-bad/5 hover:text-bad">
                         <Trash2 className="size-3.5" />
                       </BotonFila>

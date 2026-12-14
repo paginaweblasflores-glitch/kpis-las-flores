@@ -40,6 +40,31 @@ export const terminada = (a: Actividad, hoy: string) => (a.frecuencia === "unica
 
 export const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
+/**
+ * Actividad que siempre está en el cronograma de cada negocio, sin programarla: todos los sábados se entrega
+ * el informe a Administración. Solo se guarda en la base cuando se marca o se cambia su aviso.
+ */
+export const idInformeSemanal = (empresaId: number) => `00000000-0000-4000-8000-${String(empresaId).padStart(12, "0")}`;
+export const actividadInforme = (empresaId: number): Actividad => ({
+  id: idInformeSemanal(empresaId),
+  nombre: "Entregar informes de avance a Administración",
+  descripcion: null,
+  categoria: "otro",
+  frecuencia: "semanal",
+  dias_semana: [6],
+  dia_mes: null,
+  fecha_inicio: "2026-12-19",
+  fecha_fin: null,
+  hora: null,
+  dias_aviso: 1,
+});
+/** Las actividades programadas de un negocio más la fija (con el aviso que se le haya puesto). */
+export function conInformeSemanal(actividades: Actividad[], empresaId: number): Actividad[] {
+  const fija = actividadInforme(empresaId);
+  const guardada = actividades.find((a) => a.id === fija.id);
+  return [{ ...fija, dias_aviso: guardada?.dias_aviso ?? fija.dias_aviso }, ...actividades.filter((a) => a.id !== fija.id)];
+}
+
 /** Día de la semana ISO (1 = lunes … 7 = domingo) de una fecha AAAA-MM-DD. */
 export const diaSemana = (f: string) => ((new Date(`${f}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 
