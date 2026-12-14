@@ -8,7 +8,7 @@ import { NegocioFijo } from '@/components/gc/campo-negocio'
 import { borrarBorrador, cuandoFue, guardarBorrador, leerBorrador } from '@/lib/borrador'
 import {
   CONTROLES_MOF, ESTADOS_CONTROL, ESTADOS_HALLAZGO, MARCAS, MARCA_TEXTO, ZONAS,
-  consolidar, cumplimiento, domingoDe, lunesDe, obsDe, obsTexto, zonaTexto,
+  aplicaEn, consolidar, cumplimiento, domingoDe, lunesDe, numeroEn, obsDe, obsTexto, puntosDe, zonaTexto,
   type Hallazgo, type Inspeccion, type Marca, type Punto, type Respuestas, type Zona,
 } from '@/lib/inocuidad/core'
 import { guardarInspeccion } from './actions'
@@ -46,7 +46,7 @@ function sincronizar(puntos: Punto[], respuestas: Respuestas, hallazgos: Hallazg
   let lista = hallazgos.map((h) => ({ ...h }))
   for (const p of puntos) {
     const r = respuestas[p.numero] ?? {}
-    const zonas = ZONAS.filter((z) => r[z.clave] === 'NC').map((z) => z.clave)
+    const zonas = ZONAS.filter((z) => r[z.clave] === 'NC' && aplicaEn(p.numero, z.clave)).map((z) => z.clave)
     const fila = lista.find((h) => h.punto_numero === p.numero)
     if (zonas.length) {
       const texto = obsTexto(r, zonas) || r.obs?.trim() || p.texto
@@ -186,9 +186,9 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   const zonaActual = ZONAS.find((z) => z.clave === zona)!
   const siguiente = ZONAS[ZONAS.findIndex((z) => z.clave === zona) + 1]
   const avance = Object.fromEntries(ZONAS.map((z) => [z.clave, {
-    total: puntos.length,
-    hechas: puntos.filter((p) => hoja.respuestas[p.numero]?.[z.clave]).length,
-    nc: puntos.filter((p) => hoja.respuestas[p.numero]?.[z.clave] === 'NC').length,
+    total: puntosDe(puntos, z.clave).length,
+    hechas: puntosDe(puntos, z.clave).filter((p) => hoja.respuestas[p.numero]?.[z.clave]).length,
+    nc: puntosDe(puntos, z.clave).filter((p) => hoja.respuestas[p.numero]?.[z.clave] === 'NC').length,
   }])) as Record<Zona, { total: number; hechas: number; nc: number }>
   function irA(z: Zona) {
     setZona(z)
@@ -197,7 +197,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   /** Marca C en las casillas vacías de un área (lo más común); las ya marcadas no se tocan. */
   function todoConforme(z: Zona) {
     const nuevas = { ...hoja.respuestas }
-    for (const p of puntos) if (!nuevas[p.numero]?.[z]) nuevas[p.numero] = { ...(nuevas[p.numero] ?? {}), [z]: 'C' }
+    for (const p of puntosDe(puntos, z)) if (!nuevas[p.numero]?.[z]) nuevas[p.numero] = { ...(nuevas[p.numero] ?? {}), [z]: 'C' }
     cambiarRespuestas(nuevas)
   }
   function editarHallazgo(id: string, campo: keyof Hallazgo, valor: string) {
@@ -234,8 +234,8 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   }
 
   const secciones = [
-    { titulo: 'Puntos de verificación', lista: puntos.filter((p) => p.seccion === 'general') },
-    { titulo: 'Controles específicos y revisión documental', lista: puntos.filter((p) => p.seccion === 'especifico') },
+    { titulo: 'Puntos de verificación', lista: puntosDe(puntos, zona).filter((p) => p.seccion === 'general') },
+    { titulo: 'Controles específicos y revisión documental', lista: puntosDe(puntos, zona).filter((p) => p.seccion === 'especifico') },
   ]
 
   return (
@@ -338,13 +338,13 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
                 return (
                   <li key={p.numero} className={cn('grid gap-3 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:items-center',
                                                    marca === 'NC' && 'bg-bad/[0.03]')}>
-                    <span className="tabular hidden text-[13px] font-semibold text-muted md:block">{p.numero}</span>
+                    <span className="tabular hidden text-[13px] font-semibold text-muted md:block">{numeroEn(p.numero, zona)}</span>
                     <p className="text-[13.5px] leading-snug">
-                      <span className="tabular mr-1.5 font-semibold text-muted md:hidden">{p.numero}.</span>
+                      <span className="tabular mr-1.5 font-semibold text-muted md:hidden">{numeroEn(p.numero, zona)}.</span>
                       {p.texto}
                       <span className="ml-1.5 rounded-[3px] bg-card-2 px-1 py-px align-[1px] text-[10.5px] font-semibold text-subtle" title="Cuenta en Registros conformes del KPI">{p.plan}</span>
                     </p>
-                    <div role="radiogroup" aria-label={`Punto ${p.numero}, ${zonaActual.nombre}`} className="flex gap-1 md:justify-center">
+                    <div role="radiogroup" aria-label={`Punto ${numeroEn(p.numero, zona)}, ${zonaActual.nombre}`} className="flex gap-1 md:justify-center">
                       {MARCAS.map((m) => {
                         const sel = marca === m
                         return (
@@ -357,7 +357,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
                         )
                       })}
                     </div>
-                    <textarea aria-label={`Observación del punto ${p.numero} en ${zonaActual.nombre}`} rows={1} value={obsDe(r, zona)} maxLength={600} disabled={soloLectura}
+                    <textarea aria-label={`Observación del punto ${numeroEn(p.numero, zona)} en ${zonaActual.nombre}`} rows={1} value={obsDe(r, zona)} maxLength={600} disabled={soloLectura}
                               placeholder={marca === 'NC' ? 'Qué se encontró (pasa a hallazgos)' : 'Observación / evidencia'}
                               onChange={(e) => observar(p.numero, zona, e.target.value)}
                               className="field field-sizing-content min-h-9 resize-none py-1.5 text-[13px]" />

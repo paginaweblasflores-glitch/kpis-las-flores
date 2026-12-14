@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { contextoInocuidad, inspeccionPorId, puntosChecklist } from '@/lib/inocuidad/servidor'
-import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, cumplimiento, obsDe, domingoDe, type Punto, type Zona } from '@/lib/inocuidad/core'
+import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, cumplimiento, numeroEn, obsDe, domingoDe, puntosDe, type Punto, type Zona } from '@/lib/inocuidad/core'
 import { fecha } from '@/lib/gc'
 import { BarraImpresion } from './barra'
 
@@ -51,11 +51,11 @@ export default async function ImprimirInspeccion({ params }: Props) {
         </tr>
       </thead>
       <tbody>
-        {lista.map((p) => {
+        {puntosDe(lista, zona).map((p) => {
           const r = hoja.respuestas[p.numero] ?? {}
           return (
             <tr key={p.numero}>
-              <td className="text-center">{p.numero}</td>
+              <td className="text-center">{numeroEn(p.numero, zona)}</td>
               <td>{p.texto}</td>
               <td className={`text-center text-[11pt] font-semibold ${r[zona] === 'NC' ? 'text-[#b3261e]' : ''}`}>{r[zona] ?? ''}</td>
               <td className="text-[8.5pt]">{obsDe(r, zona)}{zona === 'cocina' && r.obs ? ` ${r.obs}` : ''}</td>

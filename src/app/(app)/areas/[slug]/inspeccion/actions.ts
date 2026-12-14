@@ -4,7 +4,7 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/supabase";
 import { contextoInocuidad, puntosChecklist, sincronizarIndicadores } from "@/lib/inocuidad/servidor";
-import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, lunesDe } from "@/lib/inocuidad/core";
+import { CONTROLES_MOF, ESTADOS_HALLAZGO, MARCAS, ZONAS, consolidar, lunesDe } from "@/lib/inocuidad/core";
 
 const fecha = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no válida.");
 const texto = (max: number) => z.string().trim().max(max).default("");
@@ -60,8 +60,7 @@ export async function guardarInspeccion(datos: unknown): Promise<ResultadoGuarda
     const s = db();
 
     const puntos = await puntosChecklist();
-    const celdas = puntos.length * ZONAS.length;
-    const marcadas = Object.values(d.respuestas).reduce((n, r) => n + ZONAS.filter((z) => r[z.clave as "cocina"]).length, 0);
+    const { celdas, marcadas } = consolidar(puntos, d.respuestas, []);
     const ahora = new Date().toISOString();
 
     const fila = {

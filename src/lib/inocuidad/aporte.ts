@@ -1,6 +1,6 @@
 import type { ItemLinea } from "@/lib/types";
 import { fecha as fechaTexto } from "@/lib/gc";
-import { ESTADOS_HALLAZGO, ZONAS, consolidar, cumplimiento, domingoDe, obsTexto, type Hallazgo, type Inspeccion, type Punto } from "./core";
+import { ESTADOS_HALLAZGO, ZONAS, aplicaEn, consolidar, cumplimiento, domingoDe, numerosEn, obsTexto, type Hallazgo, type Inspeccion, type Punto } from "./core";
 
 /** Lo que una hoja de inspección envía a los indicadores de Inocuidad (sin acceso a la base). */
 type Mov = { valores: Record<string, number>; lineas: ItemLinea[] } | null;
@@ -40,7 +40,7 @@ export function aporteDeHoja(hoja: Inspeccion, puntos: Punto[], completa: boolea
   for (const p of puntos) {
     if (p.plan === "SEG") continue;
     const r = hoja.respuestas[p.numero] ?? {};
-    const marcadas = ZONAS.filter((z) => r[z.clave] === "C" || r[z.clave] === "NC");
+    const marcadas = ZONAS.filter((z) => aplicaEn(p.numero, z.clave) && (r[z.clave] === "C" || r[z.clave] === "NC"));
     if (!marcadas.length) continue;
     const t = p.plan.toLowerCase() as "bpm" | "phs";
     let nc = 0;
@@ -55,7 +55,7 @@ export function aporteDeHoja(hoja: Inspeccion, puntos: Punto[], completa: boolea
     }
     const detalle = marcadas.map((z) => `${z.nombre.split(" ")[0]} ${r[z.clave]}`).join(" · ");
     const obs = obsTexto(r, marcadas.filter((z) => r[z.clave] === "NC").map((z) => z.clave));
-    lineas.push({ tipo: t, ok: nc === 0, titulo: `Ítem ${p.numero}: ${p.texto} (${detalle})${obs ? ` — ${obs}` : ""} · semana del ${semana}`, evidencia: [] });
+    lineas.push({ tipo: t, ok: nc === 0, titulo: `Ítem ${numerosEn(p.numero, marcadas.map((z) => z.clave))}: ${p.texto} (${detalle})${obs ? ` — ${obs}` : ""} · semana del ${semana}`, evidencia: [] });
   }
   const registros: Mov = v.revisados ? { valores: v, lineas } : null;
 

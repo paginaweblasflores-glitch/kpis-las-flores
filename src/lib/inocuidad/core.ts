@@ -12,6 +12,16 @@ export type Marca = (typeof MARCAS)[number]
 export const MARCA_TEXTO: Record<Marca, string> = { C: 'Conforme', NC: 'No conforme', NA: 'No aplica', NV: 'No verificado' }
 
 export type Punto = { numero: number; seccion: 'general' | 'especifico'; texto: string; plan: 'BPM' | 'PHS' | 'SEG' }
+
+/** Puntos que no se evalúan en cada área, según lo definió Inocuidad. El 20 ya no va en ninguna. */
+const NO_VAN: Partial<Record<Zona, readonly number[]>> = { cocina: [18, 19, 20, 21, 22], azafate: [20, 21, 22], karaoke: [18, 19, 20] }
+export const aplicaEn = (numero: number, z: Zona) => !NO_VAN[z]?.includes(numero)
+export const puntosDe = (puntos: Punto[], z: Zona) => puntos.filter((p) => aplicaEn(p.numero, z))
+/** Número que se ve en el área: corrido, sin huecos por los puntos que no van. */
+export const numeroEn = (numero: number, z: Zona) => numero - (NO_VAN[z]?.filter((n) => n < numero).length ?? 0)
+/** «23», o «18/23» si el mismo punto tiene distinto número en las áreas. */
+export const numerosEn = (numero: number, zonas: Zona[]) => [...new Set(zonas.map((z) => numeroEn(numero, z)))].join('/') || String(numero)
+
 /** Marca de cada área y su observación propia (obs_zona). «obs» es la observación única de las primeras hojas. */
 export type Respuesta = Partial<Record<Zona, Marca>> & { obs_zona?: Partial<Record<Zona, string>>; obs?: string }
 export type Respuestas = Record<string, Respuesta>
@@ -90,7 +100,7 @@ export function consolidar(puntos: Punto[], respuestas: Respuestas, hallazgos: H
     if (!r) continue
     for (const z of ZONAS) {
       const m = r[z.clave]
-      if (!m) continue
+      if (!m || !aplicaEn(p.numero, z.clave)) continue
       porZona[z.clave][m]++
       if (m === 'C' || m === 'NC') porPlan[p.plan][m]++
     }
@@ -106,7 +116,7 @@ export function consolidar(puntos: Punto[], respuestas: Respuestas, hallazgos: H
   // los hallazgos de varias zonas se cuentan una sola vez en el total
   total.exigibles = hallazgos.length
   total.cerrados = hallazgos.filter((h) => h.estado === 'solucionado').length
-  const celdas = puntos.length * ZONAS.length
+  const celdas = ZONAS.reduce((n, z) => n + puntosDe(puntos, z.clave).length, 0)
   const marcadas = total.C + total.NC + total.NA + total.NV
   return { porZona, total, porPlan, celdas, marcadas }
 }
@@ -119,8 +129,8 @@ export function cumplimiento(c: { C: number; NC: number }) {
 
 /** Texto de la columna «Área / ítem» de un hallazgo. */
 export function zonaTexto(zonas: Zona[], punto: number | null) {
-  const nombres = ZONAS.filter((z) => zonas.includes(z.clave)).map((z) => z.nombre.split(' ')[0])
-  return [nombres.join(', '), punto ? `ítem ${punto}` : ''].filter(Boolean).join(' · ')
+  const suyas = ZONAS.filter((z) => zonas.includes(z.clave))
+  return [suyas.map((z) => z.nombre.split(' ')[0]).join(', '), punto ? `ítem ${numerosEn(punto, suyas.map((z) => z.clave))}` : ''].filter(Boolean).join(' · ')
 }
 
 // ---------------------------------------------------------------------------- Vencimientos (Anexo C)
