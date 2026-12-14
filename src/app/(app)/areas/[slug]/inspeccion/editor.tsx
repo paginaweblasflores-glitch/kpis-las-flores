@@ -8,9 +8,10 @@ import { NegocioFijo } from '@/components/gc/campo-negocio'
 import { borrarBorrador, cuandoFue, guardarBorrador, leerBorrador } from '@/lib/borrador'
 import {
   CONTROLES_MOF, ESTADOS_CONTROL, ESTADOS_HALLAZGO, MARCAS, MARCA_TEXTO, ZONAS,
-  aplicaEn, consolidar, cumplimiento, errorPeriodo, lunesDe, numeroEn, obsDe, obsTexto, periodoTexto, puntosDe, zonaTexto,
+  consolidar, cumplimiento, errorPeriodo, lunesDe, numeroEn, obsDe, periodoTexto, puntosDe, zonaTexto,
   type Hallazgo, type Inspeccion, type Marca, type Punto, type Respuestas, type Zona,
 } from '@/lib/inocuidad/core'
+import { editadosDe, separarPorArea, sincronizarHallazgos, type Editados } from '@/lib/inocuidad/hallazgos'
 import { guardarInspeccion } from './actions'
 
 const PLAZOS = ['Inmediato', '1 semana', '2 semanas', '1 mes']
@@ -35,36 +36,6 @@ const huella = (h: Inspeccion) => JSON.stringify(paraGuardar(h))
 
 type Estado = { tipo: 'guardando' } | { tipo: 'guardado'; t: number } | { tipo: 'error'; texto: string } | null
 
-/** Campos de un hallazgo que la persona ya escribió a mano (no se reemplazan al cambiar las marcas). */
-type Editados = Set<string>
-
-/**
- * Mantiene la tabla de hallazgos al día con las marcas: cada punto con algún NC tiene su fila,
- * con las áreas marcadas NC y la observación como texto del hallazgo (hasta que se edite a mano).
- */
-function sincronizar(puntos: Punto[], respuestas: Respuestas, hallazgos: Hallazgo[], editados: Editados): Hallazgo[] {
-  let lista = hallazgos.map((h) => ({ ...h }))
-  for (const p of puntos) {
-    const r = respuestas[p.numero] ?? {}
-    const zonas = ZONAS.filter((z) => r[z.clave] === 'NC' && aplicaEn(p.numero, z.clave)).map((z) => z.clave)
-    const fila = lista.find((h) => h.punto_numero === p.numero)
-    if (zonas.length) {
-      const texto = obsTexto(r, zonas) || r.obs?.trim() || p.texto
-      if (!fila) {
-        lista.push({ id: crypto.randomUUID(), punto_numero: p.numero, zonas, zona_texto: zonaTexto(zonas, p.numero),
-                     hallazgo: texto, accion: '', responsable: '', plazo: '', estado: 'pendiente' })
-      } else {
-        fila.zonas = zonas
-        if (!editados.has(`${fila.id}:zona_texto`)) fila.zona_texto = zonaTexto(zonas, p.numero)
-        if (!editados.has(`${fila.id}:hallazgo`)) fila.hallazgo = texto
-      }
-    } else if (fila && !fila.accion && !fila.responsable && !fila.plazo && !editados.has(`${fila.id}:hallazgo`)) {
-      lista = lista.filter((h) => h !== fila)   // se quitó el NC y la fila no tenía nada propio
-    }
-  }
-  return lista
-}
-
 export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   base: string; inicial: Inspeccion; puntos: Punto[]; hoy: string
   /** La hoja es del negocio elegido en la barra lateral */
@@ -76,8 +47,8 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   const [estado, setEstado] = useState<Estado>(null)
   const [recuperado, setRecuperado] = useState<number | null>(null)
   const [pendiente, iniciar] = useTransition()
-  // lo que vino de la base ya fue escrito por la persona
-  const editados = useRef<Editados>(new Set(inicial.hallazgos.flatMap((h) => [`${h.id}:hallazgo`, `${h.id}:zona_texto`])))
+  // lo escrito a mano en la tabla de hallazgos no se reemplaza con las observaciones
+  const editados = useRef<Editados>(new Set(editadosDe(puntos, inicial.respuestas, inicial.hallazgos)))
   const actual = useRef(hoja)
   const enCurso = useRef(false)
   useEffect(() => { actual.current = hoja }, [hoja])
@@ -92,12 +63,16 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
     if (soloLectura || revisado.current) return
     revisado.current = true
     const b = leerBorrador<Inspeccion>(claveBorrador(inicial))
-    if (!b || huella(b.datos) === huella(inicial)) return
-    for (const h of b.datos.hallazgos) editados.current.add(`${h.id}:hallazgo`).add(`${h.id}:zona_texto`)
+    const retoma = !!b && huella(b.datos) !== huella(inicial)
+    const hoja = retoma ? { ...b.datos, desde: b.datos.desde ?? inicial.desde, id: inicial.id ?? b.datos.id } : inicial
+    // Hojas anteriores: un punto con NC en dos áreas compartía una fila; se separa y se guarda sola
+    const hallazgos = separarPorArea(puntos, hoja.respuestas, hoja.hallazgos)
+    if (!retoma && hallazgos.length === hoja.hallazgos.length) return
+    editados.current = new Set(editadosDe(puntos, hoja.respuestas, hallazgos))
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage solo existe en el navegador
-    setHoja({ ...b.datos, desde: b.datos.desde ?? inicial.desde, id: inicial.id ?? b.datos.id })
-    setRecuperado(b.t)
-  }, [inicial, soloLectura])
+    setHoja({ ...hoja, hallazgos })
+    if (retoma) setRecuperado(b.t)
+  }, [inicial, soloLectura, puntos])
 
   // Cada cambio queda en el equipo al instante (sirve sin internet o si se cierra la pestaña)
   const claveAnterior = useRef(claveBorrador(inicial))
@@ -170,7 +145,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
   const set = <K extends keyof Inspeccion>(k: K, v: Inspeccion[K]) => setHoja((h) => ({ ...h, [k]: v }))
 
   function cambiarRespuestas(nuevas: Respuestas) {
-    setHoja((h) => ({ ...h, respuestas: nuevas, hallazgos: sincronizar(puntos, nuevas, h.hallazgos, editados.current) }))
+    setHoja((h) => ({ ...h, respuestas: nuevas, hallazgos: sincronizarHallazgos(puntos, nuevas, h.hallazgos, editados.current) }))
   }
   function marcar(n: number, z: Zona, m: Marca) {
     const actual = hoja.respuestas[n] ?? {}
@@ -389,7 +364,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
         <div className="flex min-h-[46px] flex-wrap items-center justify-between gap-3 border-b border-line bg-card-2/40 px-5 py-2">
           <div>
             <h2 className="text-[14px] font-semibold">Hallazgos, acuerdos e indicadores</h2>
-            <p className="text-[12.5px] text-muted">Cada NC entra solo. Indica la acción, el responsable y el plazo.</p>
+            <p className="text-[12.5px] text-muted">Cada NC entra solo, uno por área. Indica la acción, el responsable y el plazo.</p>
           </div>
           {!soloLectura && (
             <button type="button" onClick={agregarHallazgo} className="btn-ghost h-8 text-[13px]"><Plus className="size-4" />Agregar hallazgo</button>
