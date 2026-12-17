@@ -5,7 +5,7 @@ import { agregar, clavePrecio, claveRed, nombreUnidad, unidadPrecio, claveTipo, 
 import { TablaConteo } from "@/components/tabla-conteo";
 import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { fmtFecha, fmtNumero } from "@/lib/format";
-import { param, type SearchParams } from "@/lib/periodo";
+import { param, parteDeRango, type SearchParams } from "@/lib/periodo";
 import { GraficoDiario, type Serie } from "@/components/charts";
 import { COLOR_UNICO, colorSerie } from "@/lib/paleta";
 import { EvidenciaEnlaces, firmarEvidencias } from "@/components/evidencia";
@@ -64,6 +64,7 @@ export async function AreaDiaria({
   let hasta = fechaValida(param(sp, "hasta")) ?? hoy;
   if (hasta > hoy) hasta = hoy;
   if (desde > hasta) [desde, hasta] = [hasta, desde];
+  const mesSeleccionado = param(sp, "vista") === "mes" && parteDeRango(desde, hasta, hoy, "mes")?.vista === "mes";
 
   const inds = indicadores.filter((i) => i.captura);
   const { data } = await db()
@@ -158,7 +159,7 @@ export async function AreaDiaria({
               {global ? (
                 <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
               ) : (
-                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} firmadas={firmadas} color={COLOR_UNICO} />
+                <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} mesSeleccionado={mesSeleccionado} firmadas={firmadas} color={COLOR_UNICO} />
               )}
             </Card>
           );
@@ -321,6 +322,7 @@ function DetalleIndicador({
   hist,
   periodo,
   previo,
+  mesSeleccionado,
   firmadas,
   color,
 }: {
@@ -329,6 +331,7 @@ function DetalleIndicador({
   hist: Movimiento[] | null;
   periodo: Periodo;
   previo: Movimiento | null;
+  mesSeleccionado: boolean;
   firmadas: Map<string, string>;
   color: string;
 }) {
@@ -337,7 +340,7 @@ function DetalleIndicador({
   // Una barra por mes solo si los registros abarcan más de 2 meses; si no, por día (se ve el detalle)
   const fechasRegs = registrosDe(movs).map((m) => Date.parse(m.fecha));
   const porMes = fechasRegs.length > 1 && Math.max(...fechasRegs) - Math.min(...fechasRegs) > 62 * 864e5;
-  const g = seriePorDia(ind, movs, previo, porMes, color);
+  const g = seriePorDia(ind, movs, mesSeleccionado ? null : previo, porMes, color);
   const regs = registrosDe(movs);
   const stock = camposStock(ind);
   const conGrafico = cap.grafico !== false;
