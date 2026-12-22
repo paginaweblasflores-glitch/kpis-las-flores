@@ -146,6 +146,7 @@ export async function AreaDiaria({
 
       <div className="space-y-6">
         {arriba}
+        {!inds.length && !arriba && <Card className="px-5 py-10 text-center text-[13.5px] text-muted">Esta área aún no tiene indicadores.</Card>}
         {inds.map((base) => {
           const ind = global ? base : paraEmpresa(base, empresas[0].id);
           const delInd = movs.filter((m) => m.indicador_id === ind.id);

@@ -8,7 +8,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Ingresar" };
 
 /** Orden de la lista: por importancia, con Sistemas al final. */
-const ORDEN = ["gerencia", "administracion", "ventas", "marketing", "logistica", "inocuidad", "contabilidad", "produccion", "chef", "sistemas"];
+const ORDEN = ["gerencia", "administracion", "ventas", "marketing", "logistica", "inocuidad", "contabilidad", "produccion", "chef", "maitre", "sistemas"];
 
 /** La lista casi no cambia: 5 minutos en caché; al crear o editar un usuario se actualiza al instante. */
 const filasUsuarios = unstable_cache(

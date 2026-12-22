@@ -7,6 +7,8 @@ export interface UsuarioSesion {
   cargo: string | null;
   rol: Rol;
   area_id: number | null;
+  /** Negocios que lleva (id); null = todos */
+  negocios: number[] | null;
 }
 
 export const ROL_LABEL: Record<Rol, string> = {

@@ -115,7 +115,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
         ) : (
           <PeriodoSelector anio={anio} mes={mes} anios={aniosDisponibles()} />
         )}
-        {puedeRegistrar(u) && (
+        {puedeRegistrar(u) && cat.indicadores.some((i) => i.area_id === u.area_id) && (
           <Link href={rutaTarea ?? `/registrar?${qs}`} className={btn.primary}>
             <ClipboardPen className="h-4 w-4" /> {tarea ? tarea.nombre : diaria ? "Registrar hoy" : `Registrar ${periodoLabel(anio, mes)}`}
           </Link>

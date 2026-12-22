@@ -22,6 +22,8 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
   if (!veTodo(u)) redirect("/");
   const [cat, ds] = await Promise.all([obtenerCatalogo(), obtenerDataset()]);
 
+  if (cat.empresas.length < 2) redirect("/"); // con un solo negocio no hay qué comparar
+
   const codigo = param(sp, "indicador") ?? "ventas_generadas";
   const ind = cat.indicadores.find((i) => i.codigo === codigo) ?? cat.indicadores[0];
   const meses = ultimosMeses(anio, mes, 12);

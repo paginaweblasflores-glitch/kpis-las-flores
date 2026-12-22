@@ -2,6 +2,7 @@ import {
   Briefcase,
   Calculator,
   ChefHat,
+  ConciergeBell,
   CookingPot,
   Cpu,
   Megaphone,
@@ -22,6 +23,7 @@ const MAPA: Record<string, LucideIcon> = {
   briefcase: Briefcase,
   truck: Truck,
   "chef-hat": ChefHat,
+  "concierge-bell": ConciergeBell,
 };
 
 export function AreaIcon({ icono, className }: { icono: string | null; className?: string }) {

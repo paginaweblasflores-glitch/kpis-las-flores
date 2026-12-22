@@ -1,5 +1,7 @@
 import { cache } from "react";
 import { db } from "./supabase";
+import { usuarioActual } from "./auth";
+import { catalogoCompleto } from "./catalogo";
 import { calcular, metaPara, serie, type Lector, type Resultado } from "./kpi";
 import { ultimosMeses } from "./format";
 import type { Catalogo, Empresa, Indicador, Registro, RegistroValor, Valores } from "./types";
@@ -20,32 +22,21 @@ async function todo<T>(consulta: (desde: number, hasta: number) => PromiseLike<{
   return out;
 }
 
-/** Los días de publicidad se registran en cada publicidad pagada, no en los seguidores (script 20). */
-function sinDiasDePublicidad(i: Indicador): Indicador {
-  if (i.codigo !== "seguidores_redes") return i;
-  const queda = (c: { key: string }) => !c.key.startsWith("dias_");
-  return { ...i, campos: i.campos.filter(queda), captura: i.captura && { ...i.captura, campos: i.captura.campos?.filter(queda) } };
-}
-
-async function cargarCatalogo(): Promise<Catalogo> {
-  const s = db();
-  const [empresas, areas, indicadores, metas] = await Promise.all([
-    s.from("empresas").select("*").eq("activo", true).order("orden"),
-    s.from("areas").select("*").order("orden"),
-    s.from("indicadores").select("*").eq("activo", true).order("area_id").order("orden"),
-    s.from("metas").select("*"),
-  ]);
-  for (const r of [empresas, areas, indicadores, metas]) if (r.error) throw r.error;
+/**
+ * Catálogo de quien usa el sistema: solo sus negocios y las áreas que existen en ellos. Como todo (páginas,
+ * acciones, avisos y descargas) busca aquí el negocio, nadie ve ni registra en uno que no es suyo.
+ * Sin sesión (tarea automática) es el completo.
+ */
+export const obtenerCatalogo = cache(async (): Promise<Catalogo> => {
+  const [cat, u] = await Promise.all([catalogoCompleto(), usuarioActual()]);
+  const suyos = u?.negocios;
+  if (!suyos) return cat;
   return {
-    empresas: empresas.data!,
-    areas: areas.data!,
-    indicadores: (indicadores.data as Indicador[]).map(sinDiasDePublicidad),
-    metas: (metas.data ?? []).map((m) => ({ ...m, meta: Number(m.meta), tolerancia: Number(m.tolerancia) })),
+    ...cat,
+    empresas: cat.empresas.filter((e) => suyos.includes(e.id)),
+    areas: cat.areas.filter((a) => a.id === u.area_id || !a.negocios || a.negocios.some((n) => suyos.includes(n))),
   };
-}
-
-const catalogoCacheado = unstable_cache(cargarCatalogo, ["catalogo-kpis-v7"], { revalidate: 300, tags: ["catalogo-kpis"] });
-export const obtenerCatalogo = cache(async (): Promise<Catalogo> => catalogoCacheado());
+});
 
 export interface Dataset {
   registros: Registro[];
@@ -165,14 +156,19 @@ export function resultadosEmpresa(
 /** Responsable designado de cada área (lo guarda el área en Configuración). */
 const responsablesCacheados = unstable_cache(
   async () => {
-    const { data, error } = await db().from("usuarios").select("area_id, responsable").eq("activo", true).not("responsable", "is", null);
-    if (error) return [] as [number, string][];
-    return (data ?? []).filter((u) => u.area_id && u.responsable).map((u) => [u.area_id as number, u.responsable as string] as [number, string]);
+    const leer = (campos: string) => db().from("usuarios").select(campos).eq("activo", true).not("responsable", "is", null).order("usuario");
+    let r = await leer("area_id, responsable, negocios");
+    if (r.error) r = await leer("area_id, responsable"); // antes de database/27_usuarios_negocios.sql
+    return ((r.data ?? []) as unknown as { area_id: number | null; responsable: string; negocios?: number[] | null }[]).filter((u) => u.area_id);
   },
-  ["responsables-area-v1"],
+  ["responsables-area-v2"],
   { revalidate: 300, tags: ["responsables"] },
 );
-export const responsableDeArea = cache(async (areaId: number) => (await responsablesCacheados()).find(([a]) => a === areaId)?.[1] ?? null);
+/** El del negocio pedido; si nadie lo tiene asignado, quien lleva el área en todos los negocios. */
+export const responsableDeArea = cache(async (areaId: number, empresaId: number) => {
+  const l = (await responsablesCacheados()).filter((x) => x.area_id === areaId);
+  return (l.find((x) => x.negocios?.includes(empresaId)) ?? l.find((x) => !x.negocios))?.responsable ?? null;
+});
 
 export const nombresUsuarios = cache(async () => {
   const { data } = await db().from("usuarios").select("id, nombre");

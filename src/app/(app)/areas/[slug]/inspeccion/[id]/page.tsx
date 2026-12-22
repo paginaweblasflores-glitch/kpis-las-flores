@@ -62,7 +62,7 @@ export default async function HojaInspeccion({ params, searchParams }: { params:
   } else {
     if (!z.uuid().safeParse(id).success) notFound();
     hoja = await inspeccionPorId(id);
-    if (!hoja) notFound();
+    if (!hoja || !ctx.cat.empresas.some((e) => e.id === hoja!.empresa_id)) notFound();
   }
 
   const puntos = await puntosChecklist();

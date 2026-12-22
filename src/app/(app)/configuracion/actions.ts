@@ -3,6 +3,7 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
 import { errorClave } from "@/lib/clave";
+import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { gestionaMetas, gestionaUsuarios } from "@/lib/permisos";
 import type { Rol } from "@/lib/types";
@@ -34,6 +35,8 @@ export async function cambiarMiClave(d: { actual: string; nueva: string; repetir
   return { ok: true };
 }
 
+const FALTA_SQL = "Falta ejecutar database/27_usuarios_negocios.sql en Supabase.";
+
 export interface DatosUsuario {
   id?: string;
   usuario: string;
@@ -41,6 +44,8 @@ export interface DatosUsuario {
   cargo: string;
   rol: Rol;
   area_id: number | null;
+  /** null = los tres negocios */
+  negocios: number[] | null;
   activo: boolean;
   password?: string;
 }
@@ -54,8 +59,15 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
   if (d.rol !== "gerencia" && !d.area_id) return { ok: false, error: "Asigna un área al usuario." };
   if (d.id === u.id && (!d.activo || d.rol !== "sistemas")) return { ok: false, error: "No puedes desactivarte ni quitarte el rol de Sistemas." };
 
+  // Gerencia y Sistemas siempre llevan todos los negocios
+  const cat = await obtenerCatalogo();
+  const elegidos = d.negocios && cat.empresas.map((e) => e.id).filter((id) => d.negocios!.includes(id));
+  if (elegidos && !elegidos.length) return { ok: false, error: "Elige al menos un negocio." };
+  const todos = !elegidos || elegidos.length === cat.empresas.length || d.rol === "gerencia" || d.rol === "sistemas";
+
   const s = db();
   const base = {
+    negocios: todos ? null : elegidos,
     usuario,
     nombre,
     cargo: d.cargo.trim() || null,
@@ -67,7 +79,7 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
 
   if (d.id) {
     const { error } = await s.from("usuarios").update(base).eq("id", d.id);
-    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo guardar." };
+    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : /negocios/.test(error.message) ? FALTA_SQL : "No se pudo guardar." };
     if (d.password) {
       const err = errorClave(d.password);
       if (err) return { ok: false, error: err };
@@ -78,7 +90,7 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
     if (err) return { ok: false, error: err };
     const { data: hash } = await s.rpc("fn_hash_password", { p_password: d.password });
     const { error } = await s.from("usuarios").insert({ ...base, password_hash: hash });
-    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : "No se pudo crear el usuario." };
+    if (error) return { ok: false, error: error.code === "23505" ? "Ese nombre de usuario ya existe." : /negocios/.test(error.message) ? FALTA_SQL : "No se pudo crear el usuario." };
   }
 
   await s.from("auditoria").insert({
@@ -87,6 +99,7 @@ export async function guardarUsuario(d: DatosUsuario): Promise<Respuesta> {
     detalle: { evento: d.id ? "usuario actualizado" : "usuario creado", usuario, password_restablecida: Boolean(d.id && d.password) },
   });
   updateTag("usuarios-login"); // lista del inicio de sesión
+  updateTag("responsables");
   revalidatePath("/configuracion");
   return { ok: true, mensaje: d.id ? "Usuario actualizado." : "Usuario creado." };
 }

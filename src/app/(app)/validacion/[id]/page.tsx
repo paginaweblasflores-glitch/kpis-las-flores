@@ -21,8 +21,9 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
   const reg = ds.registros.find((r) => r.id === id);
   if (!reg) notFound();
 
-  const area = cat.areas.find((a) => a.id === reg.area_id)!;
-  const empresa = cat.empresas.find((e) => e.id === reg.empresa_id)!;
+  const area = cat.areas.find((a) => a.id === reg.area_id);
+  const empresa = cat.empresas.find((e) => e.id === reg.empresa_id);
+  if (!area || !empresa) notFound(); // de otro negocio
   const inds = cat.indicadores.filter((i) => i.area_id === area.id);
   const resultados = resultadosEmpresa(cat, ds, empresa, inds, reg.anio, reg.mes, 1);
 

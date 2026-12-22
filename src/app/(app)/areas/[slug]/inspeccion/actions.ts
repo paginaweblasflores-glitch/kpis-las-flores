@@ -80,7 +80,7 @@ export async function guardarInspeccion(datos: unknown): Promise<ResultadoGuarda
 
     // Una hoja guardada no cambia de negocio: se edita la del negocio con que se creó
     const r = d.id
-      ? await s.from("inocuidad_inspeccion").update(fila).eq("id", d.id).select("id, empresa_id").single()
+      ? await s.from("inocuidad_inspeccion").update(fila).eq("id", d.id).in("empresa_id", ctx.cat.empresas.map((e) => e.id)).select("id, empresa_id").single()
       : await s.from("inocuidad_inspeccion").insert({ ...fila, empresa_id: ctx.empresa.id, creado_por: ctx.u.id }).select("id, empresa_id").single();
     if (r.error) {
       if (r.error.code === "23505") return { error: `Ya hay otra hoja de ${ctx.empresa.nombre} que termina en esa semana. Ábrela desde la lista o cambia «Hasta».` };

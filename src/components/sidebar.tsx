@@ -61,7 +61,7 @@ export function Shell(props: ShellProps) {
       {abierto && <div className="no-print fixed inset-0 z-40 bg-void/50 backdrop-blur-[2px] lg:hidden" onClick={cerrar} />}
       <Sidebar {...props} pathname={pathname} abierto={abierto} cerrar={cerrar} />
       <Suspense fallback={null}>
-        <SincronizarNegocio sel={props.empresaSel} />
+        <SincronizarNegocio sel={props.empresaSel} empresas={props.empresas} />
       </Suspense>
       <div className="flex min-w-0 flex-col">
         <Topbar {...props} pathname={pathname} abrir={() => setAbiertoEn(pathname)} />
@@ -74,6 +74,8 @@ export function Shell(props: ShellProps) {
 // ---------------------------------------------------------------------------- Barra lateral
 function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: () => void }) {
   const { pathname, permisos } = p;
+  // Quien lleva un solo negocio ve su logo y su nombre; no tiene qué elegir
+  const unico = p.empresas.length === 1 ? p.empresas[0] : null;
   return (
     <aside
       className={cn(
@@ -85,10 +87,10 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
       <div className="flex h-14 items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2.5 rounded-md focus-visible:outline-offset-4">
           <span className="grid size-8 place-items-center rounded-full bg-white">
-            <Image src="/logos/corporacion-circle.png" alt="" width={28} height={28} />
+            <Image src={unico?.icono ?? "/logos/corporacion-circle.png"} alt="" width={unico ? 21 : 28} height={unico ? 21 : 28} />
           </span>
           <span className="leading-tight">
-            <span className="block text-[14px] font-semibold tracking-tight">Las Flores</span>
+            <span className="block text-[14px] font-semibold tracking-tight">{unico?.nombre ?? "Las Flores"}</span>
             <span className="block text-[11.5px] text-subtle">Gestión corporativa</span>
           </span>
         </Link>
@@ -97,9 +99,11 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         </button>
       </div>
 
-      <div className="px-3 pt-1 pb-3">
-        <SelectorNegocio key={p.empresaSel} empresas={p.empresas} sel={p.empresaSel} />
-      </div>
+      {!unico && (
+        <div className="px-3 pt-1 pb-3">
+          <SelectorNegocio key={p.empresaSel} empresas={p.empresas} sel={p.empresaSel} />
+        </div>
+      )}
 
       <nav
         onClick={(e) => {
@@ -378,14 +382,18 @@ function negocioGuardado() {
  * cambia la página pero no vuelve a pedir el menú. Al cambiar de ruta se compara el negocio
  * guardado con el que muestra el menú y, si no coinciden, se recarga para que siempre digan lo mismo.
  */
-function SincronizarNegocio({ sel }: { sel: string }) {
+function SincronizarNegocio({ sel, empresas }: { sel: string; empresas: Empresa[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const ruta = `${pathname}?${sp.toString()}`;
   useEffect(() => {
-    if (negocioGuardado() !== sel) router.refresh();
-  }, [ruta, sel, router]);
+    const guardado = negocioGuardado();
+    if (guardado === sel) return;
+    // Quedó guardado un negocio que no es del usuario (p. ej. de otra cuenta en este equipo): se corrige
+    if (!empresas.some((e) => e.slug === guardado)) recordarEmpresa(sel);
+    else router.refresh();
+  }, [ruta, sel, router, empresas]);
   return null;
 }
 

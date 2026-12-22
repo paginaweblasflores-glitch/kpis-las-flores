@@ -396,10 +396,10 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
   const u = await requerirUsuario();
   const s = db();
   const { data: actual } = await s.from("movimientos").select(COLUMNAS).eq("id", id).maybeSingle();
-  if (!actual || !puedeRegistrar(u, actual.area_id)) return { ok: false, error: "El registro no existe." };
+  const cat = await obtenerCatalogo();
+  if (!actual || !puedeRegistrar(u, actual.area_id) || !cat.empresas.some((e) => e.id === actual.empresa_id)) return { ok: false, error: "El registro no existe." };
   const { error } = await s.from("movimientos").delete().eq("id", id);
   if (error) return { ok: false, error: "No se pudo borrar." };
-  const cat = await obtenerCatalogo();
   await s.from("auditoria").insert({
     usuario_id: u.id,
     accion: "registro borrado",

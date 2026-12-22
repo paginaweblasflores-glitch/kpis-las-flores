@@ -32,7 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       permisos={{
         panel: !gerencia,
         registrar: puedeRegistrar(u) && porRegistrar.length > 0,
-        comparativo: veTodo(u) && !gerencia,
+        comparativo: veTodo(u) && !gerencia && cat.empresas.length > 1,
         validacion: veValidacion(u) && !gerencia && cat.areas.some((a) => !esDiaria(a)),
         reportes: !gerencia,
         gerencia,

@@ -7,11 +7,11 @@ import { Card, CardHeader, btn, cx, inputCls } from "@/components/ui";
 import { ROL_LABEL } from "@/lib/permisos";
 import { Desplegable } from "@/components/desplegable";
 import { guardarUsuario, type DatosUsuario } from "./actions";
-import type { Area, Rol, Usuario } from "@/lib/types";
+import type { Area, Empresa, Rol, Usuario } from "@/lib/types";
 
-const VACIO: DatosUsuario = { usuario: "", nombre: "", cargo: "", rol: "area", area_id: null, activo: true, password: "" };
+const VACIO: DatosUsuario = { usuario: "", nombre: "", cargo: "", rol: "area", area_id: null, negocios: null, activo: true, password: "" };
 
-export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: Usuario[]; areas: Area[]; editable: boolean; miId: string }) {
+export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { usuarios: Usuario[]; areas: Area[]; empresas: Empresa[]; editable: boolean; miId: string }) {
   const [form, setForm] = useState<DatosUsuario | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [pendiente, start] = useTransition();
@@ -57,6 +57,7 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                 <th className="px-5 py-2.5 font-semibold">Usuario</th>
                 <th className="px-3 py-2.5 font-semibold">Rol</th>
                 <th className="px-3 py-2.5 font-semibold">Área</th>
+                <th className="px-3 py-2.5 font-semibold">Negocios</th>
                 <th className="px-3 py-2.5 font-semibold">Responsable</th>
                 <th className="px-3 py-2.5 font-semibold">Último acceso</th>
                 <th className="px-3 py-2.5 font-semibold">Estado</th>
@@ -72,6 +73,7 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                   </td>
                   <td className="px-3 py-2.5 text-ink-2">{ROL_LABEL[u.rol]}</td>
                   <td className="px-3 py-2.5 text-ink-2">{areas.find((a) => a.id === u.area_id)?.nombre ?? "Todas"}</td>
+                  <td className="px-3 py-2.5 text-ink-2">{u.negocios ? empresas.filter((e) => u.negocios!.includes(e.id)).map((e) => e.nombre).join(", ") : "Todos"}</td>
                   <td className="px-3 py-2.5 text-ink-2">{u.responsable ?? <span className="text-muted">—</span>}</td>
                   <td className="px-3 py-2.5 text-ink-2">{u.ultimo_acceso ?? "—"}</td>
                   <td className="px-3 py-2.5">
@@ -91,6 +93,7 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                             cargo: u.cargo ?? "",
                             rol: u.rol,
                             area_id: u.area_id,
+                            negocios: u.negocios ?? null,
                             activo: u.activo ?? true,
                             password: "",
                           });
@@ -147,6 +150,27 @@ export function UsuariosAdmin({ usuarios, areas, editable, miId }: { usuarios: U
                     opciones={areas.map((a) => ({ value: String(a.id), label: a.nombre }))}
                   />
                 </Campo>
+              )}
+              {(form.rol === "area" || form.rol === "administracion") && (
+                <fieldset>
+                  <legend className="mb-1 block text-[12.5px] font-semibold text-ink">Negocios que lleva</legend>
+                  <div className="space-y-1.5">
+                    {empresas.map((e) => {
+                      const suyos = form.negocios ?? empresas.map((x) => x.id);
+                      return (
+                        <label key={e.id} className="flex items-center gap-2 text-[13px] text-ink">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-[#2c5967]"
+                            checked={suyos.includes(e.id)}
+                            onChange={(ev) => setForm({ ...form, negocios: ev.target.checked ? [...suyos, e.id] : suyos.filter((x) => x !== e.id) })}
+                          />
+                          {e.nombre}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
               )}
               <Campo label={form.id ? "Nueva contraseña (dejar vacío para no cambiar)" : "Contraseña"}>
                 <input type="password" autoComplete="new-password" className={inputCls} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />

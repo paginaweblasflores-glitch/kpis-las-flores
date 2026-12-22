@@ -2,6 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { requerirUsuario } from "@/lib/auth";
+import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { puedeValidar } from "@/lib/permisos";
 
@@ -12,8 +13,8 @@ export async function decidirRegistro(registroId: string, decision: DecisionVali
   if (!puedeValidar(u)) return { ok: false, error: "Solo Administración puede validar cierres." };
 
   const s = db();
-  const { data: reg } = await s.from("registros").select("id, estado").eq("id", registroId).maybeSingle();
-  if (!reg) return { ok: false, error: "Registro no encontrado." };
+  const { data: reg } = await s.from("registros").select("id, estado, empresa_id").eq("id", registroId).maybeSingle();
+  if (!reg || !(await obtenerCatalogo()).empresas.some((e) => e.id === reg.empresa_id)) return { ok: false, error: "Registro no encontrado." };
 
   const texto = (motivo ?? "").trim().slice(0, 600);
   let cambios: Record<string, unknown>;

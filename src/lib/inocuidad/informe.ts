@@ -29,7 +29,7 @@ async function datosInforme(empresa: Empresa, fila: HojaInforme, hoy: string): P
   const [hoja, puntos, responsable, anteriores, movs, entregas, acts, regs] = await Promise.all([
     inspeccionPorId(fila.id),
     puntosChecklist(),
-    responsableDeArea(area.id),
+    responsableDeArea(area.id, empresa.id),
     s.from("inocuidad_hallazgo").select("id, inspeccion:inocuidad_inspeccion!inner(fecha_inspeccion)").eq("empresa_id", empresa.id).neq("estado", "solucionado").neq("inspeccion_id", fila.id).lt("inspeccion.fecha_inspeccion", hasta),
     s.from("movimientos").select("indicador_id, fecha, tipo, valores, lineas").eq("empresa_id", empresa.id).in("indicador_id", [iv?.id ?? 0, ic?.id ?? 0]).order("fecha"),
     s.from("inocuidad_uniforme_entrega").select("id").eq("empresa_id", empresa.id).gte("fecha", desde).lte("fecha", hasta),

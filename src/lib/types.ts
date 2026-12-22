@@ -26,6 +26,8 @@ export interface Area {
   orden: number;
   /** mensual: reporte del mes con validación; diario: registros sueltos por fecha */
   modo?: "mensual" | "diario";
+  /** Negocios donde existe el área (Maitre: solo Umaru); null = todos */
+  negocios?: number[] | null;
 }
 
 export interface Campo {
@@ -201,6 +203,8 @@ export interface Usuario {
   activo?: boolean;
   ultimo_acceso?: string | null;
   responsable?: string | null;
+  /** Negocios que lleva; null = los tres */
+  negocios?: number[] | null;
 }
 
 export interface Registro {

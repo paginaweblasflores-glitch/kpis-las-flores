@@ -34,12 +34,11 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const area = cat.areas.find((a) => a.slug === slug);
   if (!area) notFound();
   if (!puedeVerArea(u, area.id)) redirect("/");
-  const responsable = await responsableDeArea(area.id);
-
   // Ventas y Marketing: vista por fechas (de fecha a fecha) con tendencia diaria
   if (esDiaria(area)) {
     const sel = await empresaSeleccionada();
     const emps = sel === "global" ? cat.empresas : cat.empresas.filter((e) => e.slug === sel);
+    const responsable = await responsableDeArea(area.id, (emps[0] ?? cat.empresas[0]).id);
     return (
       <AreaDiaria
         area={area}
@@ -60,6 +59,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
 
   const global = empresaSel === "global";
   const empresas = global ? cat.empresas : cat.empresas.filter((e) => e.slug === empresaSel);
+  const responsable = await responsableDeArea(area.id, (empresas[0] ?? cat.empresas[0]).id);
   const inds = cat.indicadores.filter((i) => i.area_id === area.id);
   const meses = ultimosMeses(anio, mes, 12);
   const qs = `anio=${anio}&mes=${mes}`;

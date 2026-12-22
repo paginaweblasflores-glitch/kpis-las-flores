@@ -31,14 +31,17 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   ].filter((t) => t.ver);
   const tab = tabs.find((t) => t.key === param(sp, "tab"))?.key ?? tabs[0].key;
 
+  // Quien lleva solo algunos negocios no ve usuarios ni movimientos de los otros
+  const comparteNegocio = (x: { negocios?: number[] | null } | null) => !u.negocios || !x?.negocios || x.negocios.some((n) => u.negocios!.includes(n));
   let usuarios: Usuario[] = [];
   if (tab === "usuarios") {
     const campos = "id, usuario, nombre, cargo, rol, area_id, activo, ultimo_acceso";
     // "responsable" existe tras ejecutar database/05_responsable.sql
-    const conResp = await db().from("usuarios").select(`${campos}, responsable`).order("usuario");
+    const conNegocios = await db().from("usuarios").select(`${campos}, responsable, negocios`).order("usuario");
+    const conResp = conNegocios.error ? await db().from("usuarios").select(`${campos}, responsable`).order("usuario") : conNegocios;
     const res = conResp.error ? await db().from("usuarios").select(campos).order("usuario") : conResp;
     // La fecha se formatea en el servidor para que el navegador muestre exactamente el mismo texto
-    usuarios = ((res.data ?? []) as Usuario[]).map((x) => ({ ...x, ultimo_acceso: x.ultimo_acceso ? fmtFecha(x.ultimo_acceso, true) : null }));
+    usuarios = ((res.data ?? []) as Usuario[]).filter(comparteNegocio).map((x) => ({ ...x, ultimo_acceso: x.ultimo_acceso ? fmtFecha(x.ultimo_acceso, true) : null }));
   }
 
   let responsable = "";
@@ -51,11 +54,14 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   if (tab === "historial") {
     const { data } = await db()
       .from("auditoria")
-      .select("id, accion, creado_en, detalle, usuarios(nombre), registros(anio, mes, empresa_id, area_id)")
+      .select(`id, accion, creado_en, detalle, usuarios(nombre${u.negocios ? ", negocios" : ""}), registros(anio, mes, empresa_id, area_id)`)
       .order("creado_en", { ascending: false })
       .limit(200);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- filas con relaciones embebidas de PostgREST
-    historial = (data ?? []).map((h: Record<string, any>) => ({
+    const filas = (data ?? []) as unknown as Record<string, any>[];
+    const esSuyo = (h: (typeof filas)[number]) =>
+      !u.negocios || (h.registros ? cat.empresas.some((e) => e.id === h.registros.empresa_id) : typeof h.detalle?.empresa === "string" ? cat.empresas.some((e) => e.nombre === h.detalle.empresa) : comparteNegocio(h.usuarios));
+    historial = filas.filter(esSuyo).map((h) => ({
       id: h.id,
       accion: h.accion,
       creado_en: h.creado_en,
@@ -133,7 +139,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
         <ResponsableForm inicial={responsable} area={cat.areas.find((a) => a.id === u.area_id)?.nombre ?? ""} />
       )}
 
-      {tab === "usuarios" && <UsuariosAdmin usuarios={usuarios} areas={cat.areas} editable={gestionaUsuarios(u)} miId={u.id} />}
+      {tab === "usuarios" && <UsuariosAdmin usuarios={usuarios} areas={cat.areas} empresas={cat.empresas} editable={gestionaUsuarios(u)} miId={u.id} />}
 
       {tab === "metas" && (
         <MetasAdmin

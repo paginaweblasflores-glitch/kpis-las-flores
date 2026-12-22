@@ -13,7 +13,9 @@ async function cargar(id: string) {
   if (!z.uuid().safeParse(id).success) notFound()
   const [hoja, puntos] = await Promise.all([inspeccionPorId(id), puntosChecklist()])
   if (!hoja) notFound()
-  return { hoja, puntos, local: ctx.cat.empresas.find((e) => e.id === hoja.empresa_id) }
+  const local = ctx.cat.empresas.find((e) => e.id === hoja.empresa_id)
+  if (!local) notFound() // de otro negocio
+  return { hoja, puntos, local }
 }
 
 /** El título es el nombre del archivo al «Guardar como PDF». */

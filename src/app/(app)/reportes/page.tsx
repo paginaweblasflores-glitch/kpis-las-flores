@@ -34,7 +34,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
   const fEstado = (param(sp, "estado") ?? "") as EstadoRegistro | "";
   // Solo responsables de las áreas que el usuario puede ver (un área no ve nombres de otras áreas)
   const responsables = [
-    ...new Set(ds.registros.filter((r) => areasPermitidas.some((a) => a.id === r.area_id)).map((r) => r.responsable).filter(Boolean) as string[]),
+    ...new Set(ds.registros.filter((r) => areasPermitidas.some((a) => a.id === r.area_id) && cat.empresas.some((e) => e.id === r.empresa_id)).map((r) => r.responsable).filter(Boolean) as string[]),
   ].sort();
   const pedido = param(sp, "responsable") ?? "";
   const fResp = responsables.includes(pedido) ? pedido : "";

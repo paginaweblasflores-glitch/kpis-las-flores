@@ -37,10 +37,12 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
   const usadas = new Set<number>([...conHoja.keys(), ...(entregas.data ?? []).map((e) => e.empresa_id as number)]);
 
   const hechas = new Set((regs.data ?? []).map((r) => `${r.actividad_id}|${r.fecha}`));
+  // Negocios donde ya se lleva el módulo: Las Flores, el único de la persona o donde ya hay hojas o uniformes
+  const seLleva = (e: { id: number; slug: string }) => usadas.has(e.id) || e.slug === "las-flores" || u.negocios?.length === 1;
   for (const e of cat.empresas) {
     // Cronograma mensual: una línea por actividad, la próxima que toca avisar o la última sin marcar
     const propias = (acts.data ?? []).filter((x) => x.empresa_id === e.id) as Actividad[];
-    for (const a of usadas.has(e.id) || e.slug === "las-flores" ? conInformeSemanal(propias, e.id) : propias) {
+    for (const a of seLleva(e) ? conInformeSemanal(propias, e.id) : propias) {
       const fechas = fechasDe(a, sumarDias(hoy, -7), sumarDias(hoy, a.dias_aviso)).filter((f) => !hechas.has(`${a.id}|${f}`));
       const f = fechas.find((x) => x >= hoy) ?? fechas.at(-1);
       if (!f) continue;
@@ -58,7 +60,7 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
 
     // Inspección semanal: desde el viernes, si la hoja de la semana no está completa
     const dia = (new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7;
-    if (dia >= 4 && conHoja.get(e.id) !== true && (usadas.has(e.id) || e.slug === "las-flores")) {
+    if (dia >= 4 && conHoja.get(e.id) !== true && seLleva(e)) {
       out.push({
         clave: `ino-insp:${e.id}:${lunes}`,
         severidad: dia >= 6 ? "alta" : "media",
