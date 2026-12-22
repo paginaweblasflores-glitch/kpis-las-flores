@@ -142,7 +142,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
     .join(" · ");
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader
         title="Reportes"
         subtitle={<span className="font-semibold text-ink">{fEmpresa ? cat.empresas.find((e) => e.slug === fEmpresa)?.nombre : "Toda la corporación"}</span>}
@@ -168,7 +168,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
           )}
           {!veTodo(u) && areasPermitidas[0] && (
             // Las áreas solo ven sus propios datos: el área queda fija
-            <div className="flex h-11 items-center gap-2 rounded-xl border-[1.5px] border-line bg-tint px-3.5 text-[14px] font-medium text-ink-2" title="Solo puedes ver los datos de tu área">
+            <div className="flex h-11 items-center gap-2 rounded-xl border border-line bg-tint px-3.5 text-[14px] font-medium text-ink-2" title="Solo puedes ver los datos de tu área">
               <AreaIcon icono={areasPermitidas[0].icono} className="h-4 w-4 text-brand" />
               {areasPermitidas[0].nombre}
               <Lock className="ml-auto h-3.5 w-3.5 text-muted" />
@@ -199,7 +199,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-line-2 px-5 py-3.5">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] font-bold text-ink">{titulo}</h2>
+            <h2 className="text-[16px] font-bold text-ink">{titulo}</h2>
             <p className="text-[12px] text-muted">
               {filas.length} indicador(es)
             </p>
@@ -220,14 +220,14 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
                       <AreaIcon icono={a.icono} className="h-4 w-4" />
                     </span>
                     <div>
-                      <h3 className="text-[14.5px] font-bold text-ink">{a.nombre}</h3>
+                      <h3 className="text-[14px] font-bold text-ink">{a.nombre}</h3>
                       <p className="text-[12px] text-muted">{filasArea.length} indicador(es)</p>
                     </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[1080px] text-[12.5px]">
+                    <table className="w-full min-w-[1080px] text-[13px]">
                       <thead>
-                        <tr className="border-b border-line-2 text-left text-[11px] uppercase tracking-wider text-muted">
+                        <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                           <th className="px-4 py-2.5 font-semibold">Empresa</th>
                           <th className="px-3 py-2.5 font-semibold">Periodo</th>
                           <th className="px-3 py-2.5 font-semibold">Indicador</th>
@@ -248,7 +248,7 @@ export default async function ReportesPage({ searchParams }: { searchParams: Sea
                             <td className="max-w-[300px] px-3 py-2 text-ink-2">{f.datos}</td>
                             <td className={cx("px-3 py-2 whitespace-nowrap font-bold tabular", f.resultadoNum === null ? "text-muted" : "text-ink")}>
                               {f.resultado}
-                              {f.complemento && <p className="mt-0.5 whitespace-normal text-[11px] font-normal text-muted">{f.complemento}</p>}
+                              {f.complemento && <p className="mt-0.5 whitespace-normal text-[12px] font-normal text-muted">{f.complemento}</p>}
                             </td>
                             <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.variacion}</td>
                             <td className="px-3 py-2 whitespace-nowrap tabular text-ink-2">{f.crecimiento}</td>

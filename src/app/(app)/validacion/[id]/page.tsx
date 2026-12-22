@@ -35,7 +35,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
     .limit(30);
 
   return (
-    <div className="mx-auto max-w-[1180px]">
+    <div className="w-full">
       <Link href="/validacion" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2 hover:text-ink">
         <ArrowLeft className="h-4 w-4" /> Volver a validación
       </Link>
@@ -49,7 +49,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
               <Card key={ind.id}>
                 <div className="flex flex-wrap items-start gap-3 border-b border-line-2 px-5 py-3.5">
                   <div className="min-w-0 flex-1">
-                    <h2 className="text-[15px] font-bold text-ink">{ind.nombre}</h2>
+                    <h2 className="text-[16px] font-bold text-ink">{ind.nombre}</h2>
                   </div>
                   <SemaforoBadge s={r.semaforo} />
                 </div>
@@ -69,7 +69,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
                         </div>
                       );
                     })}
-                    <div className="pt-1.5 text-[12.5px]">
+                    <div className="pt-1.5 text-[13px]">
                       <p className="text-ink-2">Evidencia</p>
                       {partirEvidencia(val?.evidencia).length ? (
                         <EvidenciaEnlaces texto={val?.evidencia} className="mt-0.5" />
@@ -77,16 +77,16 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
                         <span className="font-semibold text-bad">Sin evidencia</span>
                       )}
                     </div>
-                    {val?.nota && <p className="text-[12.5px] text-ink-2">Comentario: {val.nota}</p>}
+                    {val?.nota && <p className="text-[13px] text-ink-2">Comentario: {val.nota}</p>}
                   </dl>
                   <div className="rounded-xl bg-tint p-3">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Resultado</p>
-                    <p className={cx("mt-1 text-[20px] font-bold tabular", r.principal === null ? "text-[16px] text-muted" : "text-ink")}>{textoPrincipal(r)}</p>
+                    <p className="text-[12px] font-semibold text-muted">Resultado</p>
+                    <p className={cx("mt-1 text-[22px] font-bold tabular", r.principal === null ? "text-[16px] text-muted" : "text-ink")}>{textoPrincipal(r)}</p>
                     {r.detalle && <p className="text-[12px] text-muted">{r.detalle}</p>}
                     {r.principal !== null && (
                       <div className="mt-1.5">
                         <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />
-                        <span className="ml-1.5 text-[11.5px] text-muted">vs. {fmtNumero(r.anterior, r.unidad)}</span>
+                        <span className="ml-1.5 text-[12px] text-muted">vs. {fmtNumero(r.anterior, r.unidad)}</span>
                       </div>
                     )}
                     {r.extras.map((x) => (
@@ -126,7 +126,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
               )}
             </dl>
             {reg.observacion && (
-              <p className="mt-3 rounded-lg bg-bad-50 p-3 text-[12.5px] text-bad">
+              <p className="mt-3 rounded-lg bg-bad-50 p-3 text-[13px] text-bad">
                 <span className="font-semibold">Observación: </span>
                 {reg.observacion}
               </p>
@@ -138,7 +138,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
             <h3 className="border-b border-line-2 px-5 py-3 text-[14px] font-bold text-ink">Historial</h3>
             <ul className="divide-y divide-line-2">
               {(hist ?? []).map((h) => (
-                <li key={h.id} className="px-5 py-2.5 text-[12.5px]">
+                <li key={h.id} className="px-5 py-2.5 text-[13px]">
                   <p className="text-ink">
                     <span className="font-semibold capitalize">{String(h.accion).replace("_", " ")}</span> · {h.usuarios?.nombre ?? "—"}
                   </p>
@@ -149,7 +149,7 @@ export default async function DetalleValidacion({ params }: { params: Promise<{ 
                   )}
                 </li>
               ))}
-              {(hist ?? []).length === 0 && <li className="px-5 py-4 text-[12.5px] text-muted">Sin movimientos.</li>}
+              {(hist ?? []).length === 0 && <li className="px-5 py-4 text-[13px] text-muted">Sin movimientos.</li>}
             </ul>
           </Card>
         </div>

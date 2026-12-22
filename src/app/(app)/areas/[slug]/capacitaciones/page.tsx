@@ -68,9 +68,9 @@ export default async function Capacitaciones({ params }: { params: Promise<{ slu
                     <span className={cn("grid size-6 shrink-0 place-items-center rounded-full", p.hechas.length ? "bg-ok/10 text-ok" : "bg-card-2 text-subtle")}>
                       {p.hechas.length ? <Check className="size-3.5" /> : <GraduationCap className="size-3.5" />}
                     </span>
-                    <p className="min-w-[200px] flex-1 text-[13.5px] font-medium">{p.nombre}</p>
+                    <p className="min-w-[200px] flex-1 text-[14px] font-medium">{p.nombre}</p>
                     {p.hechas.length ? (
-                      <span className="text-[12.5px] text-muted">Realizada el {fechaCorta(p.hechas[0].fecha)}</span>
+                      <span className="text-[13px] text-muted">Realizada el {fechaCorta(p.hechas[0].fecha)}</span>
                     ) : (
                       <span className="inline-flex h-6 items-center rounded-md bg-card-2 px-2 text-[12px] font-medium text-muted">Pendiente</span>
                     )}
@@ -89,9 +89,9 @@ export default async function Capacitaciones({ params }: { params: Promise<{ slu
                   const l = ((m.lineas ?? []) as ItemLinea[])[0];
                   return (
                     <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
-                      <span className="tabular w-24 shrink-0 text-[12.5px] text-muted">{fechaCorta(m.fecha)}</span>
+                      <span className="tabular w-24 shrink-0 text-[13px] text-muted">{fechaCorta(m.fecha)}</span>
                       <div className="min-w-[200px] flex-1">
-                        <p className="text-[13.5px] font-medium">{l?.titulo ?? "Capacitación"}</p>
+                        <p className="text-[14px] font-medium">{l?.titulo ?? "Capacitación"}</p>
                         <p className="text-[12px] text-subtle">
                           {l?.numero ?? "—"} participantes · {l?.ok === false ? "No conforme" : "Conforme"}
                         </p>

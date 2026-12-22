@@ -26,7 +26,7 @@ export interface Serie {
   color: string;
 }
 
-const EJE = { fontSize: 11.5, fill: NEUTRO.texto };
+const EJE = { fontSize: 12, fill: NEUTRO.texto };
 /** La leyenda va en el color del texto; el punto de color ya identifica la serie */
 const textoLeyenda = (valor: string) => <span style={{ color: NEUTRO.texto }}>{valor}</span>;
 
@@ -43,7 +43,7 @@ function TooltipCaja({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-line bg-white px-3 py-2 text-[12.5px] shadow-pop">
+    <div className="rounded-xl border border-line bg-white px-3 py-2 text-[13px] shadow-pop">
       <p className="mb-1 font-semibold text-ink">{label}</p>
       {payload.map((p) => (
         <p key={p.name} className="flex items-center gap-2 tabular text-ink-2">
@@ -82,12 +82,12 @@ export function GraficoTendencia({
         axisLine={false}
         width={unidad === "soles" ? 64 : 44}
         tickFormatter={(v: number) => fmtCompacto(v, unidad)}
-        domain={unidad === "rating" ? [0, 5] : ["auto", "auto"]}
+        domain={unidad === "rating" ? [0, 5] : tipo === "barra" ? [0, "auto"] : ["auto", "auto"]}
       />
       <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: NEUTRO.cursor, stroke: NEUTRO.eje }} />
-      {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} formatter={textoLeyenda} />}
+      {series.length > 1 && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 13, paddingTop: 8 }} formatter={textoLeyenda} />}
       {meta !== null && meta !== undefined && (
-        <ReferenceLine y={meta} stroke={NEUTRO.meta} strokeDasharray="5 4" label={{ value: "Meta", position: "insideTopRight", fill: NEUTRO.meta, fontSize: 11 }} />
+        <ReferenceLine y={meta} stroke={NEUTRO.meta} strokeDasharray="5 4" label={{ value: "Meta", position: "insideTopRight", fill: NEUTRO.meta, fontSize: 12 }} />
       )}
     </>
   );
@@ -223,7 +223,7 @@ export function GraficoDiario({
             domain={unidad === "rating" ? [0, 5] : unidad === "porcentaje" ? [0, (max: number) => Math.max(100, max)] : tipo === "linea" ? ["auto", "auto"] : [0, "auto"]}
           />
           <Tooltip content={<TooltipCaja unidad={unidad} />} cursor={{ fill: NEUTRO.cursor, stroke: NEUTRO.eje }} />
-          {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} formatter={textoLeyenda} />}
+          {leyenda && (multi || pts.length >= 3) && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 13, paddingTop: 8 }} formatter={textoLeyenda} />}
           {series.map((s) =>
             tipo === "barra" ? (
               <Bar key={s.key} dataKey={s.key} name={s.nombre} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={30} stackId={multi ? "a" : undefined} />

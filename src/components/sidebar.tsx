@@ -57,7 +57,7 @@ export function Shell(props: ShellProps) {
   const cerrar = () => setAbiertoEn(null);
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
       {abierto && <div className="no-print fixed inset-0 z-40 bg-void/50 backdrop-blur-[2px] lg:hidden" onClick={cerrar} />}
       <Sidebar {...props} pathname={pathname} abierto={abierto} cerrar={cerrar} />
       <Suspense fallback={null}>
@@ -65,7 +65,7 @@ export function Shell(props: ShellProps) {
       </Suspense>
       <div className="flex min-w-0 flex-col">
         <Topbar {...props} pathname={pathname} abrir={() => setAbiertoEn(pathname)} />
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pt-8">{props.children}</main>
+        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pt-8">{props.children}</main>
       </div>
     </div>
   );
@@ -79,19 +79,19 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
   return (
     <aside
       className={cn(
-        "zona-oscura no-print fixed inset-y-0 left-0 z-50 flex w-[224px] flex-col bg-side transition-transform duration-200 ease-out",
+        "zona-oscura no-print fixed inset-y-0 left-0 z-50 flex w-[240px] flex-col bg-side transition-transform duration-200 ease-out",
         "lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0",
         p.abierto ? "translate-x-0" : "-translate-x-full",
       )}
     >
-      <div className="flex h-14 items-center justify-between px-4">
+      <div className="flex h-16 items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-2.5 rounded-md focus-visible:outline-offset-4">
-          <span className="grid size-8 place-items-center rounded-full bg-white">
+          <span className="grid size-9 place-items-center rounded-full bg-white">
             <Image src={unico?.icono ?? "/logos/corporacion-circle.png"} alt="" width={unico ? 21 : 28} height={unico ? 21 : 28} />
           </span>
           <span className="leading-tight">
-            <span className="block text-[14px] font-semibold tracking-tight">{unico?.nombre ?? "Las Flores"}</span>
-            <span className="block text-[11.5px] text-subtle">Gestión corporativa</span>
+            <span className="block text-[16px] font-bold tracking-tight">{unico?.nombre ?? "Las Flores"}</span>
+            <span className="block text-[12px] text-subtle">Gestión corporativa</span>
           </span>
         </Link>
         <button onClick={p.cerrar} className="grid size-8 place-items-center rounded-md text-muted hover:bg-card hover:text-ink lg:hidden" aria-label="Cerrar menú">
@@ -122,7 +122,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         )}
         {p.areaUnica && <AreaUnica area={p.areaUnica} pathname={pathname} />}
 
-        {!p.areaUnica && <p className="mt-1 mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle">Panel de gerencia</p>}
+        {!p.areaUnica && <p className="mt-1 mb-1.5 px-2.5 text-[12px] font-medium text-subtle">Panel de gerencia</p>}
         <div className="space-y-0.5">
           {permisos.panel && !p.areaUnica && (
             <ItemNav href="/" activo={pathname === "/"} icono={LayoutDashboard}>
@@ -155,7 +155,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
 
         {!p.areaUnica && p.modulos.length > 0 && (
           <>
-            <p className="mt-5 mb-1.5 px-2.5 text-[11.5px] font-medium text-subtle">Áreas</p>
+            <p className="mt-5 mb-1.5 px-2.5 text-[12px] font-medium text-subtle">Áreas</p>
             <div className="space-y-0.5">
               {p.modulos.map((a) => (
                 <div key={a.id} className="space-y-0.5">
@@ -193,7 +193,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
             </span>
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[13px] font-semibold">{p.usuario.nombre}</p>
-              <p className="truncate text-[11.5px] text-subtle">{p.usuario.rolLabel}</p>
+              <p className="truncate text-[12px] text-subtle">{p.usuario.rolLabel}</p>
             </div>
           </Link>
           <form action={cerrarSesion}>
@@ -214,13 +214,13 @@ function ItemNav({ href, activo, icono: Icono, children, sub }: { href: string; 
       prefetch // la página completa se prepara antes del clic
       aria-current={activo ? "page" : undefined}
       className={cn(
-        "group flex items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150",
-        sub ? "h-8" : "h-9",
-        activo ? "bg-card-2 font-medium text-ink shadow-[inset_2px_0_0_var(--color-brand-texto)]" : "text-muted hover:bg-card hover:text-ink",
+        "group flex items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150",
+        sub ? "min-h-9 py-1.5" : "min-h-10 py-2",
+        activo ? "bg-card-2 font-semibold text-ink" : "text-muted hover:bg-card hover:text-ink",
       )}
     >
-      <Icono className={cn("size-4 shrink-0", activo ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
-      <span className="truncate">{children}</span>
+      <Icono className={cn("size-[18px] shrink-0", activo ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
+      <span className="leading-snug">{children}</span>
     </Link>
   );
 }
@@ -273,14 +273,14 @@ function GrupoArea({ area, secciones = seccionesDeArea(area.slug).filter((s) => 
       <button
         onClick={() => setManual({ en: pathname, abierto: !abierto })}
         aria-expanded={abierto}
-        className={cn("group flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150", dentro ? "font-medium text-ink" : "text-muted hover:bg-card hover:text-ink")}
+        className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150", dentro ? "font-medium text-ink" : "text-muted hover:bg-card hover:text-ink")}
       >
-        <AreaIcon icono={area.icono} className={cn("size-4 shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
+        <AreaIcon icono={area.icono} className={cn("size-[18px] shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
         <span className="flex-1 truncate text-left">{area.nombre}</span>
         <ChevronDown className={cn("size-3.5 text-subtle transition-transform duration-150", abierto && "rotate-180")} />
       </button>
       {abierto && (
-        <ul className="mt-0.5 mb-1.5 ml-[17px] border-l border-line">
+        <ul className="mt-0.5 mb-1.5 ml-[19px] border-l border-line-strong">
           {secciones.map((s) => {
             const on = activa(s);
             return (
@@ -289,7 +289,7 @@ function GrupoArea({ area, secciones = seccionesDeArea(area.slug).filter((s) => 
                   href={rutaSeccion(area.slug, s)}
                   prefetch
                   aria-current={on ? "page" : undefined}
-                  className={cn("-ml-px flex min-h-8 items-center border-l py-1 pl-[17px] text-[13px] transition-colors duration-150", on ? "border-brand-texto font-medium text-ink" : "border-transparent text-muted hover:text-ink")}
+                  className={cn("-ml-px flex min-h-9 items-center border-l-2 py-1 pl-[18px] text-[14px] transition-colors duration-150", on ? "border-brand-texto font-medium text-ink" : "border-transparent text-muted hover:text-ink")}
                 >
                   {s.nombre}
                 </Link>
@@ -339,14 +339,14 @@ function GrupoLista({
       <button
         onClick={() => setManual(!abierto)}
         aria-expanded={abierto}
-        className={cn("group flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150", dentro ? "text-ink" : "text-muted hover:bg-card hover:text-ink")}
+        className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150", dentro ? "text-ink" : "text-muted hover:bg-card hover:text-ink")}
       >
-        <Icono className={cn("size-4 shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
+        <Icono className={cn("size-[18px] shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
         <span className="flex-1 truncate text-left">{label}</span>
         <ChevronRight className={cn("size-3.5 text-subtle transition-transform duration-150", abierto && "rotate-90")} />
       </button>
       {abierto && (
-        <div className="relative mt-0.5 mb-1.5 ml-[17px] space-y-0.5 pl-2.5 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line">
+        <div className="relative mt-0.5 mb-1.5 ml-[19px] space-y-0.5 pl-2.5 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-line">
           {areas.map((a) => {
             const href = `${base}/${a.slug}`;
             return (
@@ -356,11 +356,11 @@ function GrupoLista({
                 prefetch
                 aria-current={esActivo(href) ? "page" : undefined}
                 className={cn(
-                  "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] transition-colors duration-150",
-                  esActivo(href) ? "bg-card-2 font-medium text-ink shadow-[inset_2px_0_0_var(--color-brand-texto)]" : "text-muted hover:bg-card hover:text-ink",
+                  "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14px] transition-colors duration-150",
+                  esActivo(href) ? "bg-card-2 font-semibold text-ink" : "text-muted hover:bg-card hover:text-ink",
                 )}
               >
-                <AreaIcon icono={a.icono} className={cn("size-4 shrink-0", esActivo(href) ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
+                <AreaIcon icono={a.icono} className={cn("size-[18px] shrink-0", esActivo(href) ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
                 <span className="truncate">{a.nombre}</span>
               </Link>
             );
@@ -447,7 +447,7 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
       >
         <span className="size-2.5 shrink-0 rounded-full ring-2 ring-white/10" style={{ background: actual?.color ?? "#8f8781" }} />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="block text-[11px] text-subtle">{pendiente ? "Cambiando…" : "Negocio"}</span>
+          <span className="block text-[12px] text-subtle">{pendiente ? "Cambiando…" : "Negocio"}</span>
           <span className="block truncate text-[13px] font-medium">{actual?.nombre ?? "Elige un negocio"}</span>
         </span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-subtle" />
@@ -462,7 +462,7 @@ function SelectorNegocio({ empresas, sel }: { empresas: Empresa[]; sel: string }
                   <span className="size-2 shrink-0 rounded-full" style={{ background: o.color }} />
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate text-[13px]">{o.nombre}</span>
-                    <span className="block truncate text-[11px] text-subtle">{o.razon_social ?? "Solo este negocio"}</span>
+                    <span className="block truncate text-[12px] text-subtle">{o.razon_social ?? "Solo este negocio"}</span>
                   </span>
                   {activa && <Check className="size-3.5 text-brand-texto" />}
                 </button>
@@ -494,16 +494,16 @@ function Topbar(p: ShellProps & { pathname: string; abrir: () => void }) {
   const titulo = seg1 === "cronograma" ? (area && seccionesDeArea(area.slug).find((x) => x.href === `/cronograma/${area.slug}`)?.nombre) ?? "Cronograma anual" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
 
   return (
-    <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+    <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card px-4 sm:px-6 lg:px-8">
       <button onClick={p.abrir} className="-ml-1.5 grid size-9 place-items-center rounded-md text-muted hover:bg-card-2 hover:text-ink lg:hidden" aria-label="Abrir menú">
         <Menu className="size-5" />
       </button>
 
-      <nav aria-label="Ruta" className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
+      <nav aria-label="Ruta" className="flex min-w-0 items-center gap-1.5 text-[14px]">
         {area ? (
           <>
             <Link href={`/areas/${area.slug}`} className="flex min-w-0 items-center gap-2 rounded-md px-1 py-0.5 text-muted hover:text-ink">
-              <AreaIcon icono={area.icono} className="size-4 shrink-0 text-brand-texto" />
+              <AreaIcon icono={area.icono} className="size-[18px] shrink-0 text-brand-texto" />
               <span className="truncate">{area.nombre}</span>
             </Link>
             <ChevronRight className="size-3.5 shrink-0 text-line-strong" />
@@ -519,11 +519,11 @@ function Topbar(p: ShellProps & { pathname: string; abrir: () => void }) {
       </nav>
 
       <div className="ml-auto flex items-center gap-2">
-        <span className="hidden items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-[12.5px] text-muted sm:flex">
+        <span className="hidden items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-[13px] text-muted sm:flex">
           <span className="size-2 rounded-full" style={{ background: local?.color ?? "#8f8781" }} />
           {local?.nombre ?? "Todos los negocios"}
         </span>
-        <span className="hidden text-[12.5px] text-subtle md:block">{p.hoy}</span>
+        <span className="hidden text-[13px] text-subtle md:block">{p.hoy}</span>
         <AvisosCampana enBarra />
       </div>
     </header>

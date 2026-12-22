@@ -64,7 +64,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
   // Sin negocio activo: se elige una sola vez y queda activo en todo el sistema.
   if (!empresa) {
     return (
-      <div className="mx-auto max-w-[1180px]">
+      <div className="w-full">
         {encabezado}
         <ElegirNegocio
           empresas={cat.empresas.map((e) => ({
@@ -124,7 +124,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
   const href = (a: number, m: number) => `/registrar?anio=${a}&mes=${m}`;
 
   return (
-    <div className="mx-auto max-w-[1240px]">
+    <div className="w-full">
       {encabezado}
 
       {/* Contexto: negocio activo (definido en el menú) + periodo */}
@@ -134,7 +134,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
             {empresa.icono && <Image src={empresa.icono} alt="" width={40} height={40} className="h-8 w-8 object-contain sm:h-9 sm:w-9" />}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[16px] font-semibold leading-snug text-ink sm:text-[17px]">{empresa.nombre}</p>
+            <p className="text-[16px] font-semibold leading-snug text-ink sm:text-[18px]">{empresa.nombre}</p>
           </div>
           {/* Año: control segmentado (no es un campo) */}
           <div className="flex shrink-0 items-center" role="group" aria-label="Año">
@@ -180,7 +180,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
                           : "text-ink-2 hover:bg-white/70",
                     )}
                   >
-                    <span className={cx("text-[13.5px]", activo ? "font-bold" : "font-medium")}>{MESES_CORTOS[i]}</span>
+                    <span className={cx("text-[14px]", activo ? "font-bold" : "font-medium")}>{MESES_CORTOS[i]}</span>
                     {!fut ? <span className={cx("h-2 w-2 rounded-full", estadoDot(r?.estado ?? null))} /> : <span className="h-2 w-2" />}
                     {activo && <span aria-hidden className="absolute inset-x-2 bottom-0 h-[3px] rounded-t bg-gold" />}
                   </Link>
@@ -190,7 +190,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
           </ol>
         </nav>
         <MesVisible />
-        <div className="hidden flex-wrap gap-x-5 gap-y-1 px-5 py-2.5 text-[12.5px] text-muted sm:flex">
+        <div className="hidden flex-wrap gap-x-5 gap-y-1 px-5 py-2.5 text-[13px] text-muted sm:flex">
           {(["validado", "enviado", "observado", "borrador", null] as const).map((e) => (
             <span key={String(e)} className="inline-flex items-center gap-1.5">
               <span className={cx("h-2 w-2 rounded-full", estadoDot(e))} /> {estadoLabel(e)}
@@ -200,7 +200,7 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
       </Card>
 
       {futuro ? (
-        <Card className="p-10 text-center text-[14.5px] text-ink-2">No se pueden registrar meses futuros. Elige un mes anterior.</Card>
+        <Card className="p-10 text-center text-[14px] text-ink-2">No se pueden registrar meses futuros. Elige un mes anterior.</Card>
       ) : (
         <RegistroForm
           key={`${empresa.id}-${anio}-${mes}`}
@@ -225,21 +225,21 @@ export default async function RegistrarPage({ searchParams }: { searchParams: Se
         <Card className="mt-8">
           <div className="flex items-center gap-2 border-b border-line-2 px-5 py-3.5">
             <History className="h-4 w-4 text-brand" />
-            <h2 className="text-[15px] font-semibold text-ink">Historial de cambios y aprobación</h2>
+            <h2 className="text-[16px] font-semibold text-ink">Historial de cambios y aprobación</h2>
           </div>
           <ul className="divide-y divide-line-2">
             {auditoria.map((a) => {
               const cambios = (a.detalle as { cambios?: { indicador: string; campo: string; antes: number | null; despues: number | null }[] } | null)?.cambios ?? [];
               const motivo = (a.detalle as { motivo?: string } | null)?.motivo;
               return (
-                <li key={a.id} className="px-5 py-3 text-[13.5px]">
+                <li key={a.id} className="px-5 py-3 text-[14px]">
                   <p className="text-ink">
                     <span className="font-semibold capitalize">{a.accion.replace("_", " ")}</span> · {a.usuario}{" "}
                     <span className="text-muted">· {fmtFecha(a.creado_en, true)}</span>
                   </p>
                   {motivo && <p className="mt-0.5 text-ink-2">Motivo: {motivo}</p>}
                   {cambios.length > 0 && (
-                    <p className="mt-0.5 text-[12.5px] text-muted">
+                    <p className="mt-0.5 text-[13px] text-muted">
                       {cambios
                         .slice(0, 6)
                         .map((c) => `${c.indicador} · ${c.campo}: ${c.antes ?? "vacío"} → ${c.despues ?? "vacío"}`)
@@ -299,7 +299,7 @@ async function RegistrarDiario({
 
   if (!empresa) {
     return (
-      <div className="mx-auto max-w-[1180px]">
+      <div className="w-full">
         <PageHeader title="Registrar datos" subtitle={migas} />
         <ElegirNegocio
           empresas={empresas.map((e) => ({ slug: e.slug, nombre: e.nombre, icono: e.icono, color: e.color, estado: null }))}
@@ -358,10 +358,10 @@ async function RegistrarDiario({
   );
 
   return (
-    <div className="mx-auto max-w-[1320px]">
+    <div className="w-full">
       <header className="mb-7">
         <h1 className="text-[28px] font-bold tracking-[-0.02em] text-ink">Registrar datos</h1>
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 text-[14.5px] text-ink-2">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 text-[14px] text-ink-2">
           {migas}
           <SelectorFecha key={fecha} fecha={fecha} hoy={hoy} marcados={marcados} />
         </div>

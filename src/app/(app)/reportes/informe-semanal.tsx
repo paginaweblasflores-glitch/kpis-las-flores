@@ -25,11 +25,11 @@ export async function InformeSemanal({ empresa }: { empresa: Empresa }) {
   const fila = (h: HojaInforme) => (
     <li key={h.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-2.5">
       <FileText className="size-4 shrink-0 text-subtle" aria-hidden />
-      <span className="tabular min-w-[180px] flex-1 text-[13.5px]">
+      <span className="tabular min-w-[180px] flex-1 text-[14px]">
         Inspección del {periodo(h)}
-        {!h.completa && <span className="ml-2 rounded-md bg-warn/10 px-1.5 py-0.5 text-[11.5px] font-medium text-warn">Sin completar</span>}
+        {!h.completa && <span className="ml-2 rounded-md bg-warn/10 px-1.5 py-0.5 text-[12px] font-medium text-warn">Sin completar</span>}
       </span>
-      <a href={url(h)} download className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-card px-2.5 text-[12.5px] font-medium hover:border-brand-500 hover:text-brand-texto">
+      <a href={url(h)} download className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-card px-2.5 text-[13px] font-medium hover:border-brand-500 hover:text-brand-texto">
         <Download className="size-3.5" /> PDF
       </a>
     </li>
@@ -48,7 +48,7 @@ export async function InformeSemanal({ empresa }: { empresa: Empresa }) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4">
               <div className="min-w-[220px] flex-1">
                 <p className="text-[14px] font-semibold">Inspección del {periodo(actual)}</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">{nota(actual)}</p>
+                <p className="mt-0.5 text-[13px] text-muted">{nota(actual)}</p>
               </div>
               <a href={url(actual)} download className="btn-primary">
                 <Download className="size-4" /> Descargar PDF

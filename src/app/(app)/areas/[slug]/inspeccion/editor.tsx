@@ -222,8 +222,8 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           <Link href={base} className="mb-2 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink">
             <ArrowLeft className="size-3.5" />Inspecciones
           </Link>
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">Inspección semanal consolidada</h1>
-          <p className="mt-1 text-[13.5px] text-muted">
+          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em]">Inspección semanal consolidada</h1>
+          <p className="mt-1 text-[14px] text-muted">
             {malPeriodo ? 'Elige el periodo de la inspección' : `Inspección del ${periodoTexto(hoja.desde, hoja.fecha_inspeccion)}`} · {negocio}
           </p>
         </div>
@@ -249,7 +249,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           <input id="desde" type="date" className="field" value={hoja.desde} max={hoy} disabled={soloLectura}
                  aria-invalid={!!malPeriodo} aria-describedby={malPeriodo ? 'mal-periodo' : undefined}
                  onChange={(e) => set('desde', e.target.value)} />
-          {malPeriodo && <p id="mal-periodo" role="alert" className="mt-1.5 text-[12.5px] text-bad">{malPeriodo}</p>}
+          {malPeriodo && <p id="mal-periodo" role="alert" className="mt-1.5 text-[13px] text-bad">{malPeriodo}</p>}
         </div>
         <div>
           <label className="label" htmlFor="hasta">Hasta</label>
@@ -277,9 +277,9 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
               <button key={z.clave} type="button" role="tab" aria-selected={activa} onClick={() => irA(z.clave)}
                       className={cn('flex min-w-0 flex-col items-center gap-0.5 rounded-md px-2 py-2 text-center transition-colors sm:flex-row sm:justify-center sm:gap-2',
                                     activa ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink')}>
-                <span className="truncate text-[13.5px] font-semibold"><span className="tabular mr-1 text-subtle">{i + 1}.</span>
+                <span className="truncate text-[14px] font-semibold"><span className="tabular mr-1 text-subtle">{i + 1}.</span>
                   <span className="sm:hidden">{z.nombre.split(' ')[0]}</span><span className="hidden sm:inline">{z.nombre}</span></span>
-                <span className={cn('tabular rounded px-1.5 text-[11.5px] font-medium', v.hechas === v.total ? 'bg-ok/10 text-ok' : 'text-subtle')}>
+                <span className={cn('tabular rounded px-1.5 text-[12px] font-medium', v.hechas === v.total ? 'bg-ok/10 text-ok' : 'text-subtle')}>
                   {v.hechas === v.total ? <Check className="inline size-3 align-[-1px]" /> : null} {v.hechas}/{v.total}{v.nc ? ` · ${v.nc} NC` : ''}
                 </span>
               </button>
@@ -294,14 +294,14 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
           </p>
           {!soloLectura && (
             <button type="button" onClick={() => todoConforme(zona)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-white px-2.5 text-[12.5px] font-medium text-ink hover:border-ok hover:text-ok">
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line-strong bg-white px-2.5 text-[13px] font-medium text-ink hover:border-ok hover:text-ok">
               <CheckCheck className="size-3.5" />{zonaActual.nombre}: C en lo vacío
             </button>
           )}
         </div>
 
         <section className="card mb-4 grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
-          <p className="text-[13.5px]"><span className="font-semibold">Responsable entrevistado</span> <span className="text-muted">· {zonaActual.nombre}</span></p>
+          <p className="text-[14px]"><span className="font-semibold">Responsable entrevistado</span> <span className="text-muted">· {zonaActual.nombre}</span></p>
           <input aria-label={`Responsable entrevistado de ${zonaActual.nombre}`} className="field" maxLength={120} disabled={soloLectura}
                  value={hoja.responsables[zona] ?? ''} placeholder="Nombre"
                  onChange={(e) => set('responsables', { ...hoja.responsables, [zona]: e.target.value })} />
@@ -309,7 +309,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
 
         {secciones.map((s) => (
           <section key={s.titulo} className="card mb-5 overflow-hidden">
-            <div className="hidden border-b border-line bg-card-2/60 px-4 py-2.5 text-[12px] font-semibold tracking-[0.02em] text-muted uppercase md:grid md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:gap-3">
+            <div className="hidden border-b border-cabecera-linea bg-cabecera px-4 py-2.5 text-[13px] font-semibold text-ink md:grid md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:gap-3">
               <span>N.º</span><span>{s.titulo}</span><span className="text-center">{zonaActual.nombre}</span><span>Observación / evidencia · {zonaActual.nombre.split(' ')[0]}</span>
             </div>
             <h2 className="border-b border-line bg-card-2/60 px-4 py-2.5 text-[13px] font-semibold md:hidden">{s.titulo} · {zonaActual.nombre}</h2>
@@ -321,10 +321,10 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
                   <li key={p.numero} className={cn('grid gap-3 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[32px_minmax(0,1fr)_160px_minmax(220px,0.8fr)] md:items-center',
                                                    marca === 'NC' && 'bg-bad/[0.03]')}>
                     <span className="tabular hidden text-[13px] font-semibold text-muted md:block">{numeroEn(p.numero, zona)}</span>
-                    <p className="text-[13.5px] leading-snug">
+                    <p className="text-[14px] leading-snug">
                       <span className="tabular mr-1.5 font-semibold text-muted md:hidden">{numeroEn(p.numero, zona)}.</span>
                       {p.texto}
-                      <span className="ml-1.5 rounded-[3px] bg-card-2 px-1 py-px align-[1px] text-[10.5px] font-semibold text-subtle" title="Cuenta en Registros conformes del KPI">{p.plan}</span>
+                      <span className="ml-1.5 rounded-md bg-card-2 px-1 py-px align-[1px] text-[12px] font-semibold text-subtle" title="Cuenta en Registros conformes del KPI">{p.plan}</span>
                     </p>
                     <div role="radiogroup" aria-label={`Punto ${numeroEn(p.numero, zona)}, ${zonaActual.nombre}`} className="flex gap-1 md:justify-center">
                       {MARCAS.map((m) => {
@@ -332,7 +332,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
                         return (
                           <button key={m} type="button" role="radio" aria-checked={sel} title={MARCA_TEXTO[m]} disabled={soloLectura}
                                   onClick={() => marcar(p.numero, zona, m)}
-                                  className={cn('h-9 w-[37px] rounded-[5px] border text-[12px] font-semibold transition-colors duration-100',
+                                  className={cn('h-9 w-[37px] rounded-lg border text-[12px] font-semibold transition-colors duration-100',
                                                 sel ? COLOR_MARCA[m] : 'border-line bg-white text-subtle hover:border-line-strong hover:text-ink')}>
                             {m}
                           </button>
@@ -364,7 +364,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
         <div className="flex min-h-[46px] flex-wrap items-center justify-between gap-3 border-b border-line bg-card-2/40 px-5 py-2">
           <div>
             <h2 className="text-[14px] font-semibold">Hallazgos, acuerdos e indicadores</h2>
-            <p className="text-[12.5px] text-muted">Cada NC entra solo, uno por área. Indica la acción, el responsable y el plazo.</p>
+            <p className="text-[13px] text-muted">Cada NC entra solo, uno por área. Indica la acción, el responsable y el plazo.</p>
           </div>
           {!soloLectura && (
             <button type="button" onClick={agregarHallazgo} className="btn-ghost h-8 text-[13px]"><Plus className="size-4" />Agregar hallazgo</button>
@@ -390,7 +390,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
                         {ZONAS.map((z) => (
                           <button key={z.clave} type="button" disabled={soloLectura || h.punto_numero != null} onClick={() => zonasHallazgo(h.id, z.clave)}
                                   title={h.punto_numero != null ? 'Viene de las marcas NC del checklist' : undefined}
-                                  className={cn('h-6 rounded-[4px] border px-1.5 text-[11px] font-medium',
+                                  className={cn('h-6 rounded-md border px-1.5 text-[12px] font-medium',
                                                 h.zonas.includes(z.clave) ? 'border-brand-500 bg-brand-50 text-brand-texto' : 'border-line text-subtle')}>
                             {z.nombre.split(' ')[0]}
                           </button>
@@ -427,7 +427,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
       <section className="card mb-5 overflow-hidden">
         <div className="flex min-h-[46px] flex-wrap items-center justify-between gap-3 border-b border-line bg-card-2/40 px-5 py-2">
           <h2 className="text-[14px] font-semibold">Consolidado semanal</h2>
-          <p className="text-[12.5px] text-muted">Cumplimiento = C ÷ (C + NC) × 100. NA y NV no cuentan.</p>
+          <p className="text-[13px] text-muted">Cumplimiento = C ÷ (C + NC) × 100. NA y NV no cuentan.</p>
         </div>
         <div className="overflow-x-auto">
           <table className="tabla min-w-[640px]">
@@ -439,9 +439,9 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
             </thead>
             <tbody>
               {[...ZONAS.map((z) => ({ nombre: z.plural, v: c.porZona[z.clave], total: false })), { nombre: 'Total', v: c.total, total: true }].map((f) => (
-                <tr key={f.nombre} className={f.total ? 'bg-card-2/50 font-semibold' : ''}>
+                <tr key={f.nombre} className={f.total ? 'fila-total' : ''}>
                   <td className="td">{f.nombre}</td>
-                  {MARCAS.map((m) => <td key={m} className={cn('td tabular text-right', m === 'NC' && f.v.NC > 0 && 'text-bad')}>{f.v[m]}</td>)}
+                  {MARCAS.map((m) => <td key={m} className={cn('td tabular text-right', m === 'NC' && f.v.NC > 0 && !f.total && 'text-bad')}>{f.v[m]}</td>)}
                   <td className="td tabular text-right">{cumplimiento(f.v)}</td>
                   <td className="td tabular text-right">{f.v.cerrados} / {f.v.exigibles}</td>
                 </tr>
@@ -449,7 +449,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
             </tbody>
           </table>
         </div>
-        <p className="border-t border-line px-5 py-3 text-[12.5px] text-muted">
+        <p className="border-t border-line px-5 py-3 text-[13px] text-muted">
           Al indicador «Registros conformes» van: <b className="font-semibold text-ink">BPM {c.porPlan.BPM.C} de {c.porPlan.BPM.C + c.porPlan.BPM.NC}</b> conformes ·{' '}
           <b className="font-semibold text-ink">PHS {c.porPlan.PHS.C} de {c.porPlan.PHS.C + c.porPlan.PHS.NC}</b> conformes
           {c.total.NV > 0 && <> · {c.total.NV} sin verificar</>}
@@ -483,7 +483,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
       </section>
 
       {/* Barra fija: avance, guardar y descargar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur-md lg:left-[224px]">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 backdrop-blur-md lg:left-[240px]">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
           <div className="min-w-0 basis-full sm:basis-auto sm:flex-1">
             <div className="flex items-center gap-3">
@@ -493,7 +493,7 @@ export function Editor({ base, inicial, puntos, hoy, negocio, soloLectura }: {
               <p className="tabular text-[13px] text-muted"><b className="font-semibold text-ink">{c.marcadas}</b> de {c.celdas} casillas · cumplimiento {cumplimiento(c.total)}</p>
             </div>
             {!soloLectura && (
-              <p role="status" aria-live="polite" className={cn('mt-1 flex items-center gap-1.5 text-[12.5px]', estado?.tipo === 'error' ? 'text-bad' : 'text-muted')}>
+              <p role="status" aria-live="polite" className={cn('mt-1 flex items-center gap-1.5 text-[13px]', estado?.tipo === 'error' ? 'text-bad' : 'text-muted')}>
                 {estado?.tipo === 'guardando' ? <><LoaderCircle className="size-3.5 animate-spin" />Guardando…</>
                   : estado?.tipo === 'error' ? <><CloudOff className="size-3.5" />{estado.texto} Tu avance está a salvo en este equipo; se vuelve a intentar solo.</>
                   : sucio ? <>Guardado en este equipo · se sube en unos segundos</>

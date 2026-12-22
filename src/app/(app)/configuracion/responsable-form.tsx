@@ -46,7 +46,7 @@ export function ResponsableForm({ inicial, area }: { inicial: string; area: stri
             <UserCheck className="h-4 w-4" /> {pendiente ? "Guardando…" : "Guardar"}
           </button>
           {msg && (
-            <span role="status" className={msg.ok ? "inline-flex items-center gap-1 text-[13.5px] font-semibold text-ok" : "text-[13.5px] text-bad"}>
+            <span role="status" className={msg.ok ? "inline-flex items-center gap-1 text-[14px] font-semibold text-ok" : "text-[14px] text-bad"}>
               {msg.ok && <Check className="h-4 w-4" />} {msg.t}
             </span>
           )}

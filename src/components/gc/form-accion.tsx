@@ -120,7 +120,7 @@ export function FormAccion({ action, children, boton, className, icono, borrador
           onSubmit={() => { if (ref.current) enviado.current = leerCampos(ref.current); setRecuperado(null) }}
           className={cn('space-y-4', className)}>
       {recuperado && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-brand-500/30 bg-brand-500/[0.06] px-3 py-2 text-[12.5px] sm:col-span-full">
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-brand-500/30 bg-brand-500/[0.06] px-3 py-2 text-[13px] sm:col-span-full">
           <History className="size-3.5 shrink-0 text-brand-texto" />
           <span className="min-w-0 flex-1">Recuperamos lo que escribiste {cuandoFue(recuperado)}.</span>
           <button type="button" onClick={descartar} className="font-medium text-muted hover:text-bad">Descartar</button>
@@ -148,7 +148,7 @@ export function BotonFila({ action, children, campos, className, title }: {
   return (
     <form action={action}>
       {Object.entries(campos).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
-      <button title={title} aria-label={title} className={cn('inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-150', className)}>{children}</button>
+      <button title={title} aria-label={title} className={cn('inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150', className)}>{children}</button>
     </form>
   )
 }

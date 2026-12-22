@@ -123,7 +123,7 @@ export function ItemsEditor({
 
   if (ops && ops.length === 0 && !bloqueado) {
     return (
-      <p className="rounded-xl border border-dashed border-line bg-tint px-4 py-3 text-[13.5px] text-ink-2">
+      <p className="rounded-xl border border-dashed border-line bg-tint px-4 py-3 text-[14px] text-ink-2">
         {it.lista === "fija" ? "Este negocio aún no tiene opciones definidas." : "La lista está vacía. Agrégala con «Editar lista»."}
       </p>
     );
@@ -143,7 +143,7 @@ export function ItemsEditor({
                   onClick={() => alternar(k)}
                   aria-expanded={!cerrada}
                   title={cerrada ? "Ver todo" : "Ocultar"}
-                  className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-[13.5px]", cerrada && "px-2 py-1.5 hover:bg-tint")}
+                  className={cx("flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left text-[14px]", cerrada && "px-2 py-1.5 hover:bg-tint")}
                 >
                   <ChevronDown className={cx("h-4 w-4 shrink-0 text-muted transition-transform", cerrada && "-rotate-90")} />
                   <span className="shrink-0 font-semibold text-brand">{encabezado(x, k)}</span>
@@ -162,7 +162,7 @@ export function ItemsEditor({
                   )}
                 </button>
               ) : (
-                <p className="text-[13.5px] font-semibold text-brand">
+                <p className="text-[14px] font-semibold text-brand">
                   {encabezado(x, k)}
                   {x.registrado && <span suppressHydrationWarning className="ml-2 font-normal text-muted">{fmtFecha(x.registrado, true)}</span>}
                 </p>
@@ -195,7 +195,7 @@ export function ItemsEditor({
                     role="radio"
                     aria-checked={x.tipo === t.key}
                     onClick={() => x.tipo !== t.key && set(k, { tipo: t.key })}
-                    className={cx("h-11 rounded-xl border-[1.5px] text-[15px] font-bold transition", x.tipo === t.key ? "border-brand bg-brand text-white" : "border-field-line bg-white text-ink-2 enabled:hover:border-brand enabled:hover:text-brand")}
+                    className={cx("h-11 rounded-xl border text-[16px] font-bold transition", x.tipo === t.key ? "border-brand bg-brand text-white" : "border-field-line bg-white text-ink-2 enabled:hover:border-brand enabled:hover:text-brand")}
                   >
                     {t.label}
                   </button>
@@ -224,7 +224,7 @@ export function ItemsEditor({
                 }
               />
             ) : unica ? null : bloqueado ? (
-              <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14.5px] text-ink">{x.titulo}</p>
+              <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14px] text-ink">{x.titulo}</p>
             ) : ops ? (
               <Desplegable
                 id={`${idBase}-t${k}`}
@@ -263,7 +263,7 @@ export function ItemsEditor({
                     <p className={labelCls}>
                       {it.estado.label} <span className="text-bad">*</span>
                     </p>
-                    <div className="inline-flex overflow-hidden rounded-xl border-[1.5px] border-field-line">
+                    <div className="inline-flex overflow-hidden rounded-xl border border-field-line">
                       {([true, false] as const).map((v) => (
                         <button
                           key={String(v)}
@@ -288,9 +288,9 @@ export function ItemsEditor({
                       {it.numero.label} <span className="text-bad">*</span>
                     </label>
                     {it.numero.unidad === "soles" ? (
-                      <div className={cx("flex h-11 overflow-hidden rounded-xl border-[1.5px] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15", bloqueado ? "border-line bg-tint" : "border-field-line bg-field")}>
-                        <span className="grid min-w-[42px] place-items-center border-r border-line bg-tint px-2 text-[13.5px] font-semibold text-ink-2">S/</span>
-                        <input id={`${idBase}-n${k}`} type="number" inputMode="decimal" min={0} step="any" className="h-full w-full min-w-0 bg-transparent px-3 text-[15px] font-medium tabular text-ink outline-none" value={x.numero} onChange={(e) => set(k, { numero: e.target.value })} />
+                      <div className={cx("flex h-11 overflow-hidden rounded-xl border focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15", bloqueado ? "border-line bg-tint" : "border-field-line bg-field")}>
+                        <span className="grid min-w-[42px] place-items-center border-r border-line bg-tint px-2 text-[14px] font-semibold text-ink-2">S/</span>
+                        <input id={`${idBase}-n${k}`} type="number" inputMode="decimal" min={0} step="any" className="h-full w-full min-w-0 bg-transparent px-3 text-[16px] font-medium tabular text-ink outline-none" value={x.numero} onChange={(e) => set(k, { numero: e.target.value })} />
                       </div>
                     ) : (
                       <input id={`${idBase}-n${k}`} type="number" inputMode="numeric" min={0} step={1} className={inputCls} value={x.numero} onChange={(e) => set(k, { numero: e.target.value })} />
@@ -307,7 +307,7 @@ export function ItemsEditor({
                   {t.label} {t.opcional ? <span className="font-normal text-muted">(opcional)</span> : <span className="text-bad">*</span>}
                 </label>
                 {bloqueado ? (
-                  <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14.5px] text-ink">{x.textos[t.key] || "Ninguno"}</p>
+                  <p className="whitespace-pre-line rounded-xl border border-line bg-tint px-3.5 py-2.5 text-[14px] text-ink">{x.textos[t.key] || "Ninguno"}</p>
                 ) : (
                   <textarea id={`${idBase}-${t.key}${k}`} className={textareaCls} maxLength={2000} value={x.textos[t.key] ?? ""} placeholder={t.ayuda} onChange={(e) => set(k, { textos: { ...x.textos, [t.key]: e.target.value } })} />
                 )}
@@ -383,9 +383,9 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
 
   return (
     <div className="rounded-xl border border-line bg-tint p-3.5">
-      <p className="mb-2 text-[13.5px] font-semibold text-ink">{primera ? "Define tus productos principales" : `Lista de ${it.titulo.label.toLowerCase()}`}</p>
-      {primera && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">Solo la primera vez.</p>}
-      {conPrecio && <p className="-mt-1 mb-2.5 text-[12.5px] text-muted">A cada producto nuevo se le asume kilo (o litro si es líquido); Sistemas puede cambiarlo a saco, caja, balde…</p>}
+      <p className="mb-2 text-[14px] font-semibold text-ink">{primera ? "Define tus productos principales" : `Lista de ${it.titulo.label.toLowerCase()}`}</p>
+      {primera && <p className="-mt-1 mb-2.5 text-[13px] text-muted">Solo la primera vez.</p>}
+      {conPrecio && <p className="-mt-1 mb-2.5 text-[13px] text-muted">A cada producto nuevo se le asume kilo (o litro si es líquido); Sistemas puede cambiarlo a saco, caja, balde…</p>}
       <div className="space-y-2">
         {filas.map((x, k) => (
           <div key={k} className="flex items-center gap-2">
@@ -397,7 +397,7 @@ export function EditarLista({ indicadorId, it }: { indicadorId: number; it: Item
               onChange={(e) => setFilas((l) => l.map((y, j) => (j === k ? { ...y, nombre: e.target.value } : y)))}
             />
             {conMeses && (
-              <label className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-ink-2">
+              <label className="flex shrink-0 items-center gap-1.5 text-[13px] text-ink-2">
                 cada
                 <input
                   aria-label={`Meses ${k + 1}`}

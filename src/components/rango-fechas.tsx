@@ -23,7 +23,7 @@ export function RangoFechas({ desde, hasta, hoy, vistas }: { desde: string; hast
   };
 
   const parte = parteDeRango(desde, hasta, hoy, sp.get("vista"), vistas);
-  const campo = "h-9 rounded-lg bg-transparent px-2 text-[13.5px] font-medium tabular text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
+  const campo = "h-9 rounded-lg bg-transparent px-2 text-[14px] font-medium tabular text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand/30";
 
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -31,7 +31,7 @@ export function RangoFechas({ desde, hasta, hoy, vistas }: { desde: string; hast
       {/* Gerencia solo elige por periodo: sin fechas exactas */}
       {!vistas && <div className={cx("inline-flex items-center gap-1 rounded-xl border bg-white p-1 shadow-card", parte ? "border-line" : "border-brand ring-1 ring-brand/30")}>
         <CalendarDays className="ml-2 h-4 w-4 text-brand" />
-        <span className="ml-1 hidden text-[12.5px] font-medium text-muted sm:inline">Fechas exactas</span>
+        <span className="ml-1 hidden text-[13px] font-medium text-muted sm:inline">Fechas exactas</span>
         <label className="sr-only" htmlFor="rango-desde">Desde</label>
         <input id="rango-desde" type="date" value={desde} max={hoy} onChange={(e) => ir(e.target.value, hasta)} className={campo} />
         <span className="text-muted">a</span>

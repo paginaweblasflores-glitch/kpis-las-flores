@@ -80,7 +80,7 @@ export function BarraCarga() {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[3px]">
       <div
-        className="h-full bg-brand shadow-[0_0_8px_rgb(46_94_78/0.6)] transition-[width,opacity] duration-200 ease-out"
+        className="h-full bg-brand shadow-[0_0_8px_rgb(44_89_103/0.5)] transition-[width,opacity] duration-200 ease-out"
         style={{ width: `${progreso}%`, opacity: progreso >= 100 ? 0 : 1 }}
       />
     </div>

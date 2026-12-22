@@ -85,7 +85,7 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
                           <Link href={`${base}/${f.id}`} className="hover:text-brand-texto">
                             {periodoTexto(f.desde ?? f.semana_inicio, f.fecha_inspeccion)}
                           </Link>
-                          {f.semana_inicio === lunes && <span className="ml-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-texto">Esta semana</span>}
+                          {f.semana_inicio === lunes && <span className="ml-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[12px] font-medium text-brand-texto">Esta semana</span>}
                         </td>
                         <td className="td whitespace-nowrap text-muted">{f.inspector || "—"}</td>
                         <td className="td tabular text-right font-medium">{cumplimiento(c.total)}</td>
@@ -108,11 +108,11 @@ export default async function Inspecciones({ params }: { params: Promise<{ slug:
                         </td>
                         <td className="td">
                           <div className="flex justify-end gap-1.5">
-                            <Link href={`${base}/${f.id}`} className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-card px-2.5 text-[12.5px] font-medium hover:border-brand-500 hover:text-brand-texto">
+                            <Link href={`${base}/${f.id}`} className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-card px-2.5 text-[13px] font-medium hover:border-brand-500 hover:text-brand-texto">
                               <PencilLine className="size-3.5" />
                               Abrir
                             </Link>
-                            <a href={`/imprimir/inspeccion/${f.id}`} target="_blank" className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-card px-2.5 text-[12.5px] font-medium hover:border-brand-500 hover:text-brand-texto">
+                            <a href={`/imprimir/inspeccion/${f.id}`} target="_blank" className="inline-flex h-7 items-center gap-1 rounded-md border border-line-strong bg-card px-2.5 text-[13px] font-medium hover:border-brand-500 hover:text-brand-texto">
                               <Download className="size-3.5" />
                               Descargar
                             </a>

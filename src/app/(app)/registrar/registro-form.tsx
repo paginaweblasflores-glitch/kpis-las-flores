@@ -197,7 +197,7 @@ export function RegistroForm(props: {
         <div className="rounded-2xl border border-line bg-card shadow-card">
           <div className="border-b border-line-2 p-5">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[15px] font-semibold text-ink">Tu reporte</p>
+              <p className="text-[16px] font-semibold text-ink">Tu reporte</p>
               <EstadoBadge estado={props.estado ?? null} />
             </div>
 
@@ -224,7 +224,7 @@ export function RegistroForm(props: {
               const a = avances[i];
               return (
                 <li key={ind.id}>
-                  <a href={`#bloque-${ind.id}`} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] transition hover:bg-tint">
+                  <a href={`#bloque-${ind.id}`} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] transition hover:bg-tint">
                     {a.estado === "completo" ? (
                       <CheckCircle2 className="h-[18px] w-[18px] shrink-0 text-ok" />
                     ) : a.estado === "parcial" ? (
@@ -242,7 +242,7 @@ export function RegistroForm(props: {
 
           <div className="space-y-4 border-t border-line-2 p-5">
             {/* El responsable se define una sola vez, en Configuración */}
-            <p className="text-[13.5px] text-ink-2">
+            <p className="text-[14px] text-ink-2">
               Responsable:{" "}
               {responsable ? (
                 <span className="font-semibold text-ink">{responsable}</span>
@@ -258,7 +258,7 @@ export function RegistroForm(props: {
               </p>
             )}
             <div className="hidden lg:block">{acciones()}</div>
-            {!bloqueado && <p className="hidden text-[12.5px] leading-relaxed text-muted lg:block">Vacío = pendiente · 0 = valor real cero</p>}
+            {!bloqueado && <p className="hidden text-[13px] leading-relaxed text-muted lg:block">Vacío = pendiente · 0 = valor real cero</p>}
           </div>
         </div>
       </aside>
@@ -299,7 +299,7 @@ export function RegistroForm(props: {
                   {a.estado === "completo" ? <Check className="h-4 w-4" /> : idx + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-[16.5px] font-semibold text-ink">{ind.nombre}</h3>
+                  <h3 className="text-[16px] font-semibold text-ink">{ind.nombre}</h3>
                 </div>
               </header>
 
@@ -307,7 +307,7 @@ export function RegistroForm(props: {
                 <div className="space-y-5 p-5">
                   {grupos.map(([grupo, campos]) => (
                     <fieldset key={grupo || "_"}>
-                      {grupo && <legend className="mb-2 text-[13.5px] font-semibold text-brand">{grupo}</legend>}
+                      {grupo && <legend className="mb-2 text-[14px] font-semibold text-brand">{grupo}</legend>}
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {campos.map((c) => (
                           <CampoInput
@@ -406,7 +406,7 @@ export function RegistroForm(props: {
                           </button>
                         </div>
                       )}
-                      {errorEv[ind.id] && <p className="mt-1.5 text-[12.5px] text-bad">{errorEv[ind.id]}</p>}
+                      {errorEv[ind.id] && <p className="mt-1.5 text-[13px] text-bad">{errorEv[ind.id]}</p>}
                     </ZonaCarga>
                     <div>
                       <label htmlFor={`${ind.id}-nota`} className={labelCls}>
@@ -438,7 +438,7 @@ export function RegistroForm(props: {
                   </p>
                   {res.detalle && <p className="text-[13px] text-muted">{res.detalle}</p>}
                   {res.principal !== null && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">
                       <Tendencia
                         texto={res.unidad === "porcentaje" || res.unidad === "rating" ? fmtVariacion(res.variacion, res.unidad) : fmtPct(res.crecimiento)}
                         favorable={res.favorable}
@@ -528,13 +528,13 @@ function CampoInput({ id, campo, valor, onChange, disabled }: { id: string; camp
       </label>
       <div
         className={cx(
-          "flex h-11 overflow-hidden rounded-xl border-[1.5px] bg-field shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] transition-[border-color,box-shadow]",
+          "flex h-11 overflow-hidden rounded-xl border bg-field transition-[border-color,box-shadow]",
           "focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15",
-          disabled ? "border-line bg-tint shadow-none" : lleno ? "border-[#7d8e85] hover:border-brand-200" : "border-field-line hover:border-[#93a39a]",
+          disabled ? "border-line bg-tint shadow-none" : lleno ? "border-ink-2 hover:border-brand-400" : "border-field-line hover:border-ink-2",
         )}
       >
         {prefijo && (
-          <span className="grid min-w-[48px] place-items-center border-r border-line bg-tint px-2 text-[13.5px] font-semibold text-ink-2">{prefijo}</span>
+          <span className="grid min-w-[48px] place-items-center border-r border-line bg-tint px-2 text-[14px] font-semibold text-ink-2">{prefijo}</span>
         )}
         <input
           id={id}
@@ -547,11 +547,11 @@ function CampoInput({ id, campo, valor, onChange, disabled }: { id: string; camp
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           placeholder="Sin dato"
-          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[15px] font-medium tabular text-ink outline-none placeholder:font-normal placeholder:text-muted disabled:text-ink-2"
+          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[16px] font-medium tabular text-ink outline-none placeholder:font-normal placeholder:text-muted disabled:text-ink-2"
         />
         {sufijo && <span className="grid place-items-center border-l border-line bg-tint px-3 text-[13px] text-ink-2">{sufijo}</span>}
       </div>
-      {campo.ayuda && <p className="mt-1.5 text-[12.5px] text-muted">{campo.ayuda}</p>}
+      {campo.ayuda && <p className="mt-1.5 text-[13px] text-muted">{campo.ayuda}</p>}
     </div>
   );
 }

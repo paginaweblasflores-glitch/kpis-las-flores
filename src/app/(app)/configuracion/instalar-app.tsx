@@ -29,7 +29,7 @@ export function InstalarApp() {
 
   if (modo === "dentro" || hecho)
     return (
-      <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ok" role="status">
+      <p className="inline-flex items-center gap-1.5 text-[13px] text-ok" role="status">
         <Check className="size-4" /> {hecho && modo !== "dentro" ? "Listo: búscalo entre las aplicaciones de tu equipo." : "Estás usando el aplicativo."}
       </p>
     );
@@ -50,7 +50,7 @@ export function InstalarApp() {
         <Download className="size-4" /> Instalar aplicativo
       </button>
       {ayuda && modo === "manual" && (
-        <ul className="mt-3 space-y-1.5 text-[12.5px] text-muted">
+        <ul className="mt-3 space-y-1.5 text-[13px] text-muted">
           <li>
             <b className="font-medium text-ink">Android:</b> en Chrome, toca el menú ⋮ y luego «Instalar app» o «Agregar a la pantalla principal».
           </li>

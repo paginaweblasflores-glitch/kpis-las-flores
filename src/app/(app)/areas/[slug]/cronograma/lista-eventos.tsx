@@ -25,14 +25,14 @@ export function ListaEventos({ items, escribir, hoy, mostrarFecha }: { items: Ev
     <ul className="divide-y divide-line">
       {items.map((e) => (
         <li key={e.clave} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3">
-          <span className="tabular w-20 shrink-0 text-[12.5px] text-subtle">{mostrarFecha ? fecha(e.fecha) : (e.hora ?? "—")}</span>
+          <span className="tabular w-20 shrink-0 text-[13px] text-subtle">{mostrarFecha ? fecha(e.fecha) : (e.hora ?? "—")}</span>
           <div className="min-w-[150px] flex-1">
             {e.href ? (
-              <Link href={e.href} className="text-[13.5px] hover:text-brand-texto hover:underline">
+              <Link href={e.href} className="text-[14px] hover:text-brand-texto hover:underline">
                 {e.nombre}
               </Link>
             ) : (
-              <p className="text-[13.5px]">{e.nombre}</p>
+              <p className="text-[14px]">{e.nombre}</p>
             )}
             <p className="text-[12px] text-subtle">{e.detalle}</p>
           </div>

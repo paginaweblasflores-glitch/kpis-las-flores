@@ -174,7 +174,7 @@ export default async function Uniformes({ params, searchParams }: {
                 </div>
 
                 {/* Leyenda */}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 pt-3 text-[12.5px] text-muted">
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 pt-3 text-[13px] text-muted">
                   {([['verde', 'Al día · menos de 3 meses'], ['amarillo', 'A mitad · pasaron 3 meses'], ['rojo', `Renovar · falta ${DIAS_ROJO} días o menos`]] as const).map(([c, t]) => (
                     <span key={c} className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-5 rounded-full" style={{ background: COLOR_UNIFORME[c] }} />{t}
@@ -191,7 +191,7 @@ export default async function Uniformes({ params, searchParams }: {
                         <li key={f.id} className="space-y-2 border-b border-line px-4 py-3 sm:odd:border-r">
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
-                              <p className="text-[13.5px] font-medium">{f.nombre}</p>
+                              <p className="text-[14px] font-medium">{f.nombre}</p>
                               {f.grupo && <p className="text-[12px] text-subtle">{f.grupo}</p>}
                             </div>
                             <span className={cn('inline-flex h-6 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium', f.e.clase)}>
@@ -208,15 +208,15 @@ export default async function Uniformes({ params, searchParams }: {
                                   )}
                                 </div>
                               </div>
-                              <p className="flex flex-wrap justify-between gap-x-3 text-[12.5px] text-muted">
+                              <p className="flex flex-wrap justify-between gap-x-3 text-[13px] text-muted">
                                 <span>Entregado {fechaCorta(f.u.fecha)}</span>
                                 <span className={cn(f.e.clave === 'rojo' ? 'font-medium text-bad' : f.e.clave === 'amarillo' && 'text-warn')}>{tiempoRestante(hoy, f.u.vence)}</span>
                                 <span>Vence {fechaCorta(f.u.vence)}</span>
                               </p>
                             </>
-                          ) : <p className="text-[12.5px] text-muted">Aún no tiene entrega registrada.</p>}
+                          ) : <p className="text-[13px] text-muted">Aún no tiene entrega registrada.</p>}
                           {registrar && (
-                            <Link href={`${href({ mozo: f.id })}#registrar`} scroll className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2.5 text-[12.5px] font-medium hover:bg-card-2">
+                            <Link href={`${href({ mozo: f.id })}#registrar`} scroll className="inline-flex h-7 items-center gap-1 rounded-md border border-line px-2.5 text-[13px] font-medium hover:bg-card-2">
                               <Shirt className="size-3.5" />Registrar entrega
                             </Link>
                           )}
@@ -252,7 +252,7 @@ export default async function Uniformes({ params, searchParams }: {
                                     style={{ background: f.e.clave === 'sin' ? 'var(--color-line-strong, #ccc)' : COLOR_UNIFORME[f.e.clave] }} />
                               <div className="min-w-0 flex-1">
                                 <p className="truncate font-medium" title={f.nombre}>{f.nombre}</p>
-                                <p className="truncate text-[11.5px] text-subtle">
+                                <p className="truncate text-[12px] text-subtle">
                                   {[f.grupo].filter(Boolean).join(' · ') || ' '}
                                   <span className={cn('ml-1.5 font-medium', f.e.clave === 'rojo' ? 'text-bad' : f.e.clave === 'amarillo' ? 'text-warn' : f.e.clave === 'verde' ? 'text-ok' : '')}>
                                     {f.e.texto}
@@ -267,7 +267,7 @@ export default async function Uniformes({ params, searchParams }: {
                               )}
                             </div>
                             <div role="cell" className="tabular flex items-center px-2 text-muted">{f.u ? fecha(f.u.fecha) : '—'}</div>
-                            <div role="cell" className={cn('flex items-center px-2 text-[12.5px] leading-tight',
+                            <div role="cell" className={cn('flex items-center px-2 text-[13px] leading-tight',
                               f.e.clave === 'rojo' ? 'font-medium text-bad' : f.e.clave === 'amarillo' ? 'text-warn' : 'text-muted')}>
                               {f.u ? falta(hoy, f.u.vence) : 'Sin entrega'}
                             </div>
@@ -298,12 +298,12 @@ export default async function Uniformes({ params, searchParams }: {
                     {recientes.map((e) => (
                       <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                         <Shirt className="size-4 shrink-0 text-ok" aria-hidden />
-                        <span className="tabular w-24 shrink-0 text-[12.5px] text-muted">{fechaCorta(e.fecha)}</span>
+                        <span className="tabular w-24 shrink-0 text-[13px] text-muted">{fechaCorta(e.fecha)}</span>
                         <div className="min-w-[180px] flex-1">
-                          <p className="text-[13.5px] font-medium">{nombreDe.get(e.mozo_id)}</p>
+                          <p className="text-[14px] font-medium">{nombreDe.get(e.mozo_id)}</p>
                           {e.observacion && <p className="text-[12px] text-subtle">{e.observacion}</p>}
                         </div>
-                        <span className="tabular text-[12.5px] text-muted">vence {fechaCorta(e.vence)}</span>
+                        <span className="tabular text-[13px] text-muted">vence {fechaCorta(e.vence)}</span>
                         {registrar && (
                           <BotonFila action={eliminarEntrega} campos={{ id: e.id }} title="Borrar esta entrega (si se registró por error)"
                                      className="text-subtle hover:bg-bad/10 hover:text-bad"><Trash2 className="size-3.5" /></BotonFila>

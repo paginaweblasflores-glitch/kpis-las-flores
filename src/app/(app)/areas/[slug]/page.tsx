@@ -65,7 +65,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
   const qs = `anio=${anio}&mes=${mes}`;
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader
         title={area.nombre}
         subtitle={
@@ -105,7 +105,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
                 <AreaIcon icono={area.icono} className="h-[18px] w-[18px]" />
               </div>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[16.5px] font-bold text-ink">{ind.nombre}</h2>
+                <h2 className="text-[16px] font-bold text-ink">{ind.nombre}</h2>
               </div>
             </div>
 
@@ -134,7 +134,7 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
                 <EstadoBadge estado={x.resultado.estado} />
               </div>
               <div className="mt-2 flex flex-wrap items-end gap-2">
-                <p className={cx("text-[22px] font-bold tabular", x.resultado.principal === null ? "text-[17px] text-muted" : "text-ink")}>
+                <p className={cx("text-[22px] font-bold tabular", x.resultado.principal === null ? "text-[18px] text-muted" : "text-ink")}>
                   {textoPrincipal(x.resultado)}
                 </p>
                 {x.resultado.principal !== null && (
@@ -197,9 +197,9 @@ export default async function AreaPage({ params, searchParams }: { params: Promi
             Ver datos registrados de los últimos 12 meses
           </summary>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[12.5px]">
+            <table className="w-full min-w-[720px] text-[13px]">
               <thead>
-                <tr className="border-y border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                   <th className="px-5 py-2 font-semibold">Mes</th>
                   {ind.campos.map((c) => (
                     <th key={c.key} className="px-3 py-2 font-semibold">

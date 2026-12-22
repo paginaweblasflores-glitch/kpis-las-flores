@@ -39,7 +39,7 @@ export default async function ValidacionPage({ searchParams }: { searchParams: S
   const conteo = (e: EstadoRegistro) => mensuales.filter((r) => r.estado === e && (!empresa || r.empresa_id === empresa.id)).length;
 
   return (
-    <div className="mx-auto max-w-[1180px]">
+    <div className="w-full">
       <PageHeader
         title="Validación de cierres"
         subtitle={u.rol === "administracion" ? undefined : "Solo lectura"}
@@ -83,7 +83,7 @@ export default async function ValidacionPage({ searchParams }: { searchParams: S
                         {r.responsable ?? "Sin responsable"} · enviado {fmtFecha(r.fecha_envio, true)}
                       </p>
                     </div>
-                    <EmpresaChip empresa={e} className="text-[12.5px]" />
+                    <EmpresaChip empresa={e} className="text-[13px]" />
                     <EstadoBadge estado={r.estado} />
                     <ChevronRight className="h-4 w-4 text-muted" />
                   </Link>

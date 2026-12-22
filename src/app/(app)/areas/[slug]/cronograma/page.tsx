@@ -169,18 +169,18 @@ export default async function CronogramaMensual({ params, searchParams }: { para
                   <span className="hidden space-y-0.5 md:block">
                     {visibles.map((e) =>
                       e.vence ? (
-                        <span key={e.clave} title={e.nombre} className={cn("flex items-center gap-1 rounded-[4px] px-1 py-0.5 text-[11.5px] font-medium", d < hoy ? "bg-bad/10 text-bad" : "bg-warn/10 text-warn")}>
+                        <span key={e.clave} title={e.nombre} className={cn("flex items-center gap-1 rounded-md px-1 py-0.5 text-[12px] font-medium", d < hoy ? "bg-bad/10 text-bad" : "bg-warn/10 text-warn")}>
                           <Flag className="size-3 shrink-0" />
                           <span className="truncate">{e.nombre.replace("Vence: ", "")}</span>
                         </span>
                       ) : (
-                        <span key={e.clave} title={e.nombre} className="flex items-start gap-1 px-1 text-[11.5px] leading-[1.3]">
+                        <span key={e.clave} title={e.nombre} className="flex items-start gap-1 px-1 text-[12px] leading-[1.3]">
                           <span className={cn("mt-[5px] size-1.5 shrink-0 rounded-full", PUNTO[e.estado])} />
                           <span className={cn("line-clamp-2 min-w-0 break-words", e.estado === "cumplida" ? "text-subtle line-through decoration-line-strong" : "text-ink")}>{e.nombre}</span>
                         </span>
                       ),
                     )}
-                    {items.length > visibles.length && <span className="block px-1 text-[11px] text-subtle">+{items.length - visibles.length} más</span>}
+                    {items.length > visibles.length && <span className="block px-1 text-[12px] text-subtle">+{items.length - visibles.length} más</span>}
                   </span>
                 </Link>
               );
@@ -211,7 +211,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
               cuenta={lista.length}
               accion={
                 dia ? (
-                  <Link href={`?mes=${mes}`} className="text-[12.5px] font-medium text-brand-texto hover:underline">
+                  <Link href={`?mes=${mes}`} className="text-[13px] font-medium text-brand-texto hover:underline">
                     Ver todo el mes
                   </Link>
                 ) : undefined
@@ -223,8 +223,8 @@ export default async function CronogramaMensual({ params, searchParams }: { para
                     <div key={d}>
                       {!dia && (
                         <p className={cn("flex items-center gap-2 border-b border-line bg-card-2/50 px-5 py-2 text-[12px] font-medium", d === hoy ? "text-ink" : "text-muted")}>
-                          {d === hoy && <span className="rounded bg-brand-500 px-1.5 py-px text-[11px] font-semibold text-white">Hoy</span>}
-                          {d === sumarDias(hoy, 1) && <span className="rounded bg-brand-50 px-1.5 py-px text-[11px] font-semibold text-brand-texto">Mañana</span>}
+                          {d === hoy && <span className="rounded bg-brand-500 px-1.5 py-px text-[12px] font-semibold text-white">Hoy</span>}
+                          {d === sumarDias(hoy, 1) && <span className="rounded bg-brand-50 px-1.5 py-px text-[12px] font-semibold text-brand-texto">Mañana</span>}
                           {DIAS[diaSemana(d) - 1]} {fecha(d)}
                         </p>
                       )}
@@ -253,7 +253,7 @@ export default async function CronogramaMensual({ params, searchParams }: { para
                       <Repeat className="size-4" />
                     </span>
                     <div className="min-w-[180px] flex-1">
-                      <p className="text-[13.5px] font-medium">{a.nombre}</p>
+                      <p className="text-[14px] font-medium">{a.nombre}</p>
                       <p className="text-[12px] text-subtle">
                         {a.id === idInforme ? "Siempre" : CATEGORIAS[a.categoria]} · {textoFrecuencia(a)}
                         {a.frecuencia === "unica" ? `, ${fecha(a.fecha_inicio)}` : a.fecha_fin ? ` hasta el ${fecha(a.fecha_fin)}` : ""}

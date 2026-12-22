@@ -39,21 +39,20 @@ export default async function LoginPage() {
 
   return (
     <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-void px-4 py-10">
-      <section className="relative w-full max-w-[400px] overflow-hidden rounded-md border border-white/10 bg-card shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]">
-        {/* Cabecera grafito */}
-        <div className="zona-oscura relative border-b border-line bg-void px-8 pt-8 pb-6 text-center">
-          <div className="mx-auto mb-4 grid size-[64px] place-items-center rounded-md bg-white">
-            <Image src="/logos/corporacion-circle.png" alt="Corporación Las Flores" width={54} height={54} priority />
+      <section className="relative w-full max-w-[420px] overflow-hidden rounded-3xl border border-white/10 bg-card shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]">
+        {/* Cabecera */}
+        <div className="zona-oscura relative bg-card px-8 pt-9 pb-7 text-center">
+          <div className="mx-auto mb-4 grid size-[72px] place-items-center rounded-2xl bg-white">
+            <Image src="/logos/corporacion-circle.png" alt="Corporación Las Flores" width={62} height={62} priority />
           </div>
-          <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Gestión Corporativa</h1>
-          <p className="mt-1 text-[13.5px] text-muted">Selecciona tu usuario e ingresa tu contraseña.</p>
-          <div aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-brand-400" />
+          <h1 className="text-[26px] font-bold tracking-[-0.02em]">Gestión Corporativa</h1>
+          <p className="mt-1 text-[14px] text-muted">Selecciona tu usuario e ingresa tu contraseña.</p>
         </div>
 
         {/* Cuerpo claro */}
         <div className="px-8 pt-7 pb-6">
           <LoginForm usuarios={lista} errorConexion={error} />
-          <p className="mt-6 text-center text-xs text-subtle">Corporación Las Flores · Las Flores · Umaru · Mamina · © {anio}</p>
+          <p className="mt-6 text-center text-[12px] text-subtle">Corporación Las Flores · Las Flores · Umaru · Mamina · ©&nbsp;{anio}</p>
         </div>
       </section>
     </main>

@@ -154,7 +154,7 @@ export function AvisosCampana({ claseItem = "", enBarra = false }: { claseItem?:
           >
             <div className="flex items-center gap-3 border-b border-line-2 px-4 py-3">
               <div className="min-w-0 flex-1">
-                <h2 id="titulo-avisos" className="text-[15px] font-semibold">
+                <h2 id="titulo-avisos" className="text-[16px] font-semibold">
                   Avisos
                 </h2>
                 {datos && <p className="text-[13px] text-muted">{datos.periodo}</p>}
@@ -165,7 +165,7 @@ export function AvisosCampana({ claseItem = "", enBarra = false }: { claseItem?:
             </div>
 
             {!datos ? (
-              <p className="px-5 py-8 text-center text-[13.5px] text-muted">Cargando…</p>
+              <p className="px-5 py-8 text-center text-[14px] text-muted">Cargando…</p>
             ) : datos.items.length === 0 ? (
               <div className="flex flex-col items-center gap-2 px-5 py-10 text-muted">
                 <BellOff className="h-6 w-6" />
@@ -180,7 +180,7 @@ export function AvisosCampana({ claseItem = "", enBarra = false }: { claseItem?:
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
                           <span className="text-[14px] font-semibold">{a.titulo}</span>
-                          {a.nuevo && <span className="rounded-full bg-bad-50 px-1.5 py-px text-[11px] font-semibold text-bad">Nuevo</span>}
+                          {a.nuevo && <span className="rounded-full bg-bad-50 px-1.5 py-px text-[12px] font-semibold text-bad">Nuevo</span>}
                         </span>
                         {a.detalle && <span className="block text-[13px] text-ink-2">{a.detalle}</span>}
                         <span className="block text-[12px] text-muted">

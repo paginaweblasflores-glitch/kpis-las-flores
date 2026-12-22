@@ -44,8 +44,8 @@ export function KpiCard({
     <div className={cx("flex h-full flex-col rounded-2xl border border-line bg-card p-4 shadow-card transition", href && "hover:border-brand-200 hover:shadow-md")}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          {!sinTitulo && <h3 className="text-[14.5px] font-semibold leading-snug text-ink">{indicador.nombre}</h3>}
-          {etiqueta && <p className="text-[12.5px] text-muted">{etiqueta}</p>}
+          {!sinTitulo && <h3 className="text-[14px] font-semibold leading-snug text-ink">{indicador.nombre}</h3>}
+          {etiqueta && <p className="text-[13px] text-muted">{etiqueta}</p>}
         </div>
         <SemaforoBadge s={r.semaforo} />
       </div>
@@ -55,7 +55,7 @@ export function KpiCard({
           className={cx(
             "tabular font-bold tracking-tight",
             compacto ? "text-[22px]" : "text-[26px]",
-            sinValor ? "text-[20px] text-muted" : "text-ink",
+            sinValor ? "text-[22px] text-muted" : "text-ink",
           )}
         >
           {textoPrincipal(r)}
@@ -71,12 +71,12 @@ export function KpiCard({
       {!compacto && r.extras.length > 0 && (
         <dl className="mt-3 space-y-1.5 border-t border-line-2 pt-3">
           {r.extras.map((x) => (
-            <div key={x.label} className="flex items-center justify-between gap-2 text-[12.5px]">
+            <div key={x.label} className="flex items-center justify-between gap-2 text-[13px]">
               <dt className="text-ink-2">{x.label}</dt>
               <dd className="flex items-center gap-1.5 font-semibold tabular text-ink">
                 {x.texto ?? fmtNumero(x.valor, x.unidad === "posicion" ? "posicion" : x.unidad)}
                 {x.variacion !== undefined && x.variacion !== null && x.variacion !== 0 && (
-                  <span className={cx("text-[11px]", x.favorable ? "text-ok" : x.favorable === false ? "text-bad" : "text-muted")}>
+                  <span className={cx("text-[12px]", x.favorable ? "text-ok" : x.favorable === false ? "text-bad" : "text-muted")}>
                     ({fmtVariacion(x.variacion, x.unidad === "posicion" ? "numero" : x.unidad)})
                   </span>
                 )}
@@ -89,12 +89,12 @@ export function KpiCard({
       {!compacto && r.desglose.length > 0 && (
         <dl className="mt-3 space-y-1.5 border-t border-line-2 pt-3">
           {r.desglose.map((d) => (
-            <div key={d.label} className="flex items-center justify-between gap-2 text-[12.5px]">
+            <div key={d.label} className="flex items-center justify-between gap-2 text-[13px]">
               <dt className="text-ink-2">{d.label}</dt>
               <dd className="flex items-center gap-1.5 font-semibold tabular text-ink">
                 {d.valor === null ? <span className="font-normal text-muted">{d.detalle ?? "—"}</span> : fmtNumero(d.valor, d.unidad)}
                 {d.valor !== null && (d.crecimiento !== null || d.variacion !== null) && (
-                  <span className="text-[11px] font-medium text-muted">
+                  <span className="text-[12px] font-medium text-muted">
                     {d.unidad === "porcentaje" ? fmtVariacion(d.variacion, "porcentaje") : `${fmtVariacion(d.variacion, d.unidad)} · ${fmtPct(d.crecimiento)}`}
                   </span>
                 )}
@@ -109,7 +109,7 @@ export function KpiCard({
         <div className="mt-1 flex items-center justify-between">
           <EstadoBadge estado={r.estado} />
           {r.meta?.activo && (
-            <span className="text-[11.5px] text-muted">
+            <span className="text-[12px] text-muted">
               Meta {r.meta.operador} {fmtNumero(r.meta.meta, r.unidad)}
             </span>
           )}

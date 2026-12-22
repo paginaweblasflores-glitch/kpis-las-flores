@@ -21,16 +21,16 @@ const fecha = (f: string) => {
 /** Estado de cada certificado o servicio. El diagrama del año está en el módulo Cronograma. */
 export function CronogramaVencimientos({ it, movs, hoy }: { it: ItemsCaptura; movs: Movs; hoy: string }) {
   const filas = vencimientosA(it, movs, hoy);
-  if (!filas.length) return <p className="text-[13.5px] text-muted">Aún no hay vencimientos en la lista.</p>;
+  if (!filas.length) return <p className="text-[14px] text-muted">Aún no hay vencimientos en la lista.</p>;
   return (
     <ul className="divide-y divide-line-2 rounded-xl border border-line-2">
       {filas.map((x) => (
-        <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-[13.5px]">
+        <li key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 text-[14px]">
           <span className="min-w-0 flex-1 font-medium text-ink">{x.nombre}</span>
-          <span className="text-[12.5px] text-muted">
+          <span className="text-[13px] text-muted">
             {!x.vence ? `Cada ${x.meses} meses` : x.estado === "vencido" ? `Venció hace ${tiempoEntre(x.vence, hoy)}` : `Faltan ${tiempoEntre(hoy, x.vence)} · vence ${fecha(x.vence)}`}
           </span>
-          <span className={cx("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", ESTADO[x.estado].cls)}>{ESTADO[x.estado].label}</span>
+          <span className={cx("rounded-full px-2 py-0.5 text-[12px] font-semibold", ESTADO[x.estado].cls)}>{ESTADO[x.estado].label}</span>
         </li>
       ))}
     </ul>
@@ -41,17 +41,17 @@ export function CronogramaVencimientos({ it, movs, hoy }: { it: ItemsCaptura; mo
 export function PlanAnual({ it, movs, hoy }: { it: ItemsCaptura; movs: Movs; hoy: string }) {
   const anio = hoy.slice(0, 4);
   const ops = it.opciones ?? [];
-  if (!ops.length) return <p className="px-5 py-4 text-[13.5px] text-muted">Aún no hay un plan en la lista.</p>;
+  if (!ops.length) return <p className="px-5 py-4 text-[14px] text-muted">Aún no hay un plan en la lista.</p>;
   return (
     <ul className="grid grid-cols-1 gap-x-6 px-5 py-3 sm:grid-cols-2">
       {ops.map((o) => {
         const fechas = movs.filter((m) => m.tipo === "registro" && m.fecha.startsWith(anio) && m.fecha <= hoy && m.valores[claveOpcion(o.id)]).map((m) => m.fecha).sort();
         const hecha = fechas.length > 0;
         return (
-          <li key={o.id} className="flex items-center gap-2.5 border-b border-line-2 py-2 text-[13.5px]">
+          <li key={o.id} className="flex items-center gap-2.5 border-b border-line-2 py-2 text-[14px]">
             <span className={cx("grid h-5 w-5 shrink-0 place-items-center rounded-full", hecha ? "bg-ok text-white" : "border border-field-line bg-white")}>{hecha && <Check className="h-3 w-3" />}</span>
             <span className={cx("min-w-0 flex-1", hecha ? "text-ink" : "text-ink-2")}>{o.nombre}</span>
-            <span className={cx("shrink-0 text-[12.5px]", hecha ? "text-ok" : "text-muted")}>{hecha ? fechas.map(fecha).join(", ") : "Pendiente"}</span>
+            <span className={cx("shrink-0 text-[13px]", hecha ? "text-ok" : "text-muted")}>{hecha ? fechas.map(fecha).join(", ") : "Pendiente"}</span>
           </li>
         );
       })}

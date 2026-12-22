@@ -92,7 +92,7 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
   return (
     <div className="overflow-x-auto">
       <div style={{ minWidth: escala === "mes" ? 980 : 400 + celdas.length * 18 }}>
-        <div className="grid grid-cols-[230px_minmax(0,1fr)_170px] items-center border-b border-line-2 bg-tint text-[11px] font-semibold uppercase tracking-wider text-muted">
+        <div className="grid grid-cols-[230px_minmax(0,1fr)_170px] items-center border-b border-line-2 bg-tint text-[12px] font-semibold text-muted">
           <div className="px-5 py-2.5">{titulo}</div>
           <div className={cx("relative", celdas.length ? "h-14" : "h-9")}>
             {meses.map((x) => (
@@ -124,8 +124,8 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
         {filas.map((f) => (
           <div key={f.id} className={cx("grid grid-cols-[230px_minmax(0,1fr)_170px] items-center border-b border-line-2 last:border-0", f.principal && "bg-tint/60")}>
             <div className={cx("min-w-0 py-3 pr-3", f.principal === false ? "pl-9" : "pl-5")}>
-              <p className={cx("text-[13.5px] text-ink", f.principal === false ? "font-medium" : "font-semibold")}>{f.nombre}</p>
-              {f.sub && <p className="text-[11.5px] text-muted">{f.sub}</p>}
+              <p className={cx("text-[14px] text-ink", f.principal === false ? "font-medium" : "font-semibold")}>{f.nombre}</p>
+              {f.sub && <p className="text-[12px] text-muted">{f.sub}</p>}
             </div>
             <div className="relative h-[58px]">
               {rejilla.map((x) => (
@@ -157,7 +157,7 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
                 ))}
               {visible(hoy) && <span aria-hidden className="absolute inset-y-0 z-[2] w-[2px] bg-gold" style={{ left: `${(pos(hoy) + pos(hoy, true)) / 2}%` }} />}
             </div>
-            <div className="px-4 py-2 text-[12.5px]">{f.lado}</div>
+            <div className="px-4 py-2 text-[13px]">{f.lado}</div>
           </div>
         ))}
       </div>
@@ -168,7 +168,7 @@ export function Gantt({ desde, hasta, escala, hoy, filas, titulo, ladoTitulo }: 
 /** Leyenda de colores y banderas. */
 export function LeyendaGantt({ items }: { items: { tono: Tono; tipo: "barra" | "bandera" | "hueca"; texto: string; color?: string }[] }) {
   return (
-    <ul className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line-2 px-5 py-3 text-[12.5px] text-ink-2">
+    <ul className="flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line-2 px-5 py-3 text-[13px] text-ink-2">
       {items.map((x) => (
         <li key={x.texto} className="inline-flex items-center gap-1.5">
           {x.tipo === "barra" ? <span className={cx("h-3 w-5 rounded", !x.color && FONDO[x.tono])} style={{ background: x.color }} /> : <Flag className={cx("h-4 w-4", TEXTO[x.tono])} fill={x.tipo === "hueca" ? "white" : "currentColor"} />}

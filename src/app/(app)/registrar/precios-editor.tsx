@@ -67,7 +67,7 @@ export function PreciosEditor({
           );
         })}
       </ul>
-      <p className="mt-1.5 text-[12.5px] text-muted">
+      <p className="mt-1.5 text-[13px] text-muted">
         Anota el precio en la presentación que se indica al lado (saco, caja, balde, kg…). Solo el producto que subió o bajó, y guárdalo.
       </p>
     </div>
@@ -140,7 +140,7 @@ function FilaPrecio({
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border-[1.5px] border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
+        <span className="flex h-10 w-[124px] overflow-hidden rounded-xl border border-field-line bg-field focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15">
           <span className="grid min-w-[36px] place-items-center border-r border-line bg-tint px-2 text-[13px] font-semibold text-ink-2">S/</span>
           <input
             id={idBase}
@@ -149,7 +149,7 @@ function FilaPrecio({
             inputMode="decimal"
             min={0}
             step="any"
-            className="h-full w-full min-w-0 bg-transparent px-2.5 text-[15px] font-medium tabular text-ink outline-none"
+            className="h-full w-full min-w-0 bg-transparent px-2.5 text-[16px] font-medium tabular text-ink outline-none"
             value={valor}
             onChange={(e) => {
               setListo(false);
@@ -169,12 +169,12 @@ function FilaPrecio({
         </button>
       </div>
       {error && (
-        <p role="alert" className="w-full text-[12.5px] text-bad">
+        <p role="alert" className="w-full text-[13px] text-bad">
           {error}
         </p>
       )}
       {guardadoYa && (
-        <p role="status" className="w-full text-right text-[12.5px] font-semibold text-ok">
+        <p role="status" className="w-full text-right text-[13px] font-semibold text-ok">
           Guardado
         </p>
       )}
@@ -271,7 +271,7 @@ function NombreProducto({ indicadorId, id, nombre, htmlFor, alBorrar }: { indica
         )}
       </div>
       {error && (
-        <p role="alert" className="text-[12.5px] text-bad">
+        <p role="alert" className="text-[13px] text-bad">
           {error}
         </p>
       )}

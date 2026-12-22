@@ -62,7 +62,7 @@ export function LoginForm({ usuarios, errorConexion }: { usuarios: { id: string;
             required
             autoComplete="current-password"
             placeholder="Ingresa tu contraseña"
-            className="field h-12 pr-11"
+            className="field h-11 pr-11"
           />
           <button
             type="button"

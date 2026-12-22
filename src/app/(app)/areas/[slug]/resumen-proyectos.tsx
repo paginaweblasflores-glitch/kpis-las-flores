@@ -39,7 +39,7 @@ export async function ResumenProyectos({ empresaId, hoy }: { empresaId?: number;
 
   const numero = (valor: number, texto: string, tono: string) => (
     <div className="px-5 py-4">
-      <p className={cx("text-[30px] font-bold leading-none tabular", tono)}>{valor}</p>
+      <p className={cx("text-[28px] font-bold leading-none tabular", tono)}>{valor}</p>
       <p className="mt-1.5 text-[13px] text-muted">{texto}</p>
     </div>
   );
@@ -76,10 +76,10 @@ export async function ResumenProyectos({ empresaId, hoy }: { empresaId?: number;
                       </a>
                     )}
                   </p>
-                  <p className={cx("text-[12.5px]", atrasado ? "text-bad" : "text-muted")}>
+                  <p className={cx("text-[13px]", atrasado ? "text-bad" : "text-muted")}>
                     {x.fase ? (
                       <>
-                        Fase: <span className="font-semibold" style={{ color: atrasado ? undefined : colorFase(x.fase) }}>{x.fase}</span>
+                        Fase: <span className={cx("font-semibold", !atrasado && "text-ink-2")}>{x.fase}</span>
                       </>
                     ) : (
                       "Sin fases"
@@ -90,13 +90,13 @@ export async function ResumenProyectos({ empresaId, hoy }: { empresaId?: number;
                 <span className="block h-2 w-[160px] overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${x.avance} %`}>
                   <span className={cx("block h-full rounded-full", atrasado && "bg-bad")} style={{ width: `${x.avance}%`, background: atrasado ? undefined : colorFase(x.fase) }} />
                 </span>
-                <span className="w-[52px] text-right text-[15px] font-bold tabular text-ink">{x.avance} %</span>
+                <span className="w-[52px] text-right text-[16px] font-bold tabular text-ink">{x.avance} %</span>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className="px-5 py-3.5 text-[13.5px] text-ok">Todos los proyectos están terminados.</p>
+        <p className="px-5 py-3.5 text-[14px] text-ok">Todos los proyectos están terminados.</p>
       )}
     </Card>
   );

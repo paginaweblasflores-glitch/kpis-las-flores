@@ -108,7 +108,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
   );
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader title="Panel principal" subtitle={subtitulo}>
         {vistaSel ? (
           <SelectorVista anio={vistaSel.anio} vista={vistaSel.vista} n={vistaSel.n} hoy={hoy} modo="periodo" />
@@ -138,12 +138,12 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
               <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Registros de hoy por área</SectionTitle>
               <Card>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[520px] text-[13.5px]">
+                  <table className="w-full sm:min-w-[520px] text-[14px]">
                     <thead>
-                      <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
+                      <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                         <th className="px-5 py-2.5 font-semibold">Área</th>
                         {empresas.map((e) => (
-                          <th key={e.id} className="px-3 py-2.5 font-semibold normal-case tracking-normal">
+                          <th key={e.id} className="px-3 py-2.5 font-semibold">
                             {global ? <EmpresaChip empresa={e} className="text-[12px]" /> : "Hoy"}
                           </th>
                         ))}
@@ -190,13 +190,13 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
               return (
                 <div key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
                   <EmpresaChip empresa={e} className="min-w-[190px]" />
-                  <span className={cx("text-[13.5px]", n ? "font-semibold text-ok" : "text-muted")}>
+                  <span className={cx("text-[14px]", n ? "font-semibold text-ok" : "text-muted")}>
                     {n ? `${n} ${n === 1 ? "registro" : "registros"}` : "Sin registros"}
                   </span>
                   <Link
                     prefetch={false} // /ir cambia el negocio: solo con un clic
                     href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(rutaTarea ?? "/registrar")}`}
-                    className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
+                    className="ml-auto inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"
                   >
                     {tarea ? tarea.nombre : "Registrar"} <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -222,7 +222,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                   <Link
                     prefetch={false} // /ir cambia el negocio: solo con un clic
                     href={`/ir?empresa=${c.e.slug}&to=${encodeURIComponent(`/registrar?${qs}`)}`}
-                    className="ml-auto inline-flex items-center gap-1 text-[13.5px] font-semibold text-brand hover:underline"
+                    className="ml-auto inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline"
                   >
                     {editable ? "Registrar" : "Ver"} <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -286,14 +286,14 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                           className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-4 transition hover:bg-tint sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_200px_minmax(0,1.3fr)]"
                         >
                           <div className="min-w-0">
-                            <p className="text-[15px] font-semibold text-ink">{x.indicador.nombre}</p>
-                            <p className="text-[12.5px] text-muted">{area.nombre}</p>
+                            <p className="text-[16px] font-semibold text-ink">{x.indicador.nombre}</p>
+                            <p className="text-[13px] text-muted">{area.nombre}</p>
                           </div>
                           <div>
                             <p className={cx("text-[22px] font-bold tracking-[-0.01em] tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
                               {textoPrincipal(r)}
                             </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
                               {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
                               {extra && extra.valor !== null && <span>{fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}</span>}
                             </div>
@@ -301,7 +301,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                           <dl className="hidden grid-cols-6 gap-1 lg:grid">
                             {x.serie.slice(-6).map((s) => (
                               <div key={`${s.anio}-${s.mes}`} className="rounded-lg bg-tint px-1.5 py-1.5 text-center">
-                                <dt className="text-[11.5px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
+                                <dt className="text-[12px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
                                 <dd className="truncate text-[12px] font-semibold tabular text-ink-2">{s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad)}</dd>
                               </div>
                             ))}
@@ -360,27 +360,27 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                           }
                         />
                         <div className="overflow-x-auto">
-                          <table className="w-full min-w-[560px] text-[13px]">
+                          <table className="w-full sm:min-w-[560px] text-[14px]">
                             <thead>
-                              <tr className="text-left text-[11.5px] uppercase tracking-wider text-muted">
+                              <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                                 <th className="px-5 py-2.5 font-semibold">Indicador</th>
                                 {empresas.map((e) => (
                                   <th key={e.id} className="px-3 py-2.5 font-semibold">
-                                    {global ? <span className="normal-case tracking-normal"><EmpresaChip empresa={e} className="text-[12px]" /></span> : "Resultado"}
+                                    {global ? <EmpresaChip empresa={e} className="text-[13px]" /> : <span className="inline-block w-[104px] text-right">Resultado</span>}
                                   </th>
                                 ))}
                               </tr>
                             </thead>
                             <tbody>
                               {inds.map((ind) => (
-                                <tr key={ind.id} className="border-t border-line-2">
-                                  <td className="px-5 py-2.5 font-medium text-ink">{ind.nombre}</td>
+                                <tr key={ind.id} className="border-t border-line-2 transition-colors hover:bg-tint">
+                                  <td className="px-5 py-3 font-medium text-ink">{ind.nombre}</td>
                                   {empresas.map((e) => {
                                     const r = resultadosEmpresa(cat, ds, e, [ind], p.anio, p.mes, 1)[0].resultado;
                                     return (
                                       <td key={e.id} className="px-3 py-2.5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <span className={cx("font-bold tabular", r.principal === null ? "font-medium text-muted" : "text-ink")}>{textoPrincipal(r)}</span>
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                          <span className={cx("w-[104px] text-right text-[16px] font-bold tabular", r.principal === null ? "text-[14px] font-medium text-muted" : "text-ink")}>{textoPrincipal(r)}</span>
                                           {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
                                           <SemaforoBadge s={r.semaforo} punto />
                                         </div>
@@ -419,7 +419,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           <SectionTitle
             icon={<AlertTriangle className="h-4 w-4" />}
             right={
-              <BotonVerAvisos className="text-[12.5px] font-semibold text-brand hover:underline">Ver avisos</BotonVerAvisos>
+              <BotonVerAvisos className="text-[13px] font-semibold text-brand hover:underline">Ver avisos</BotonVerAvisos>
             }
           >
             Alertas
@@ -435,8 +435,8 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                   )}
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-semibold text-ink">{al.titulo}</p>
-                  {al.detalle && <p className="line-clamp-2 text-[12.5px] text-ink-2">{al.detalle}</p>}
+                  <p className="text-[14px] font-semibold text-ink">{al.titulo}</p>
+                  {al.detalle && <p className="line-clamp-2 text-[13px] text-ink-2">{al.detalle}</p>}
                   <p className="mt-0.5 text-[12px] text-muted">
                     {TIPO_ALERTA_LABEL[al.tipo]}{global ? ` · ${al.empresa.nombre}` : ""}
                   </p>
@@ -462,8 +462,8 @@ function BandaEstado({ total, validados, porValidar, observados }: { total: numb
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="text-[15px] text-ink-2">
-          <span className="text-[30px] font-bold tracking-[-0.02em] tabular text-ink">{enviados}</span>
+        <p className="text-[16px] text-ink-2">
+          <span className="text-[28px] font-bold tracking-[-0.02em] tabular text-ink">{enviados}</span>
           <span className="text-[18px] font-semibold tabular text-muted"> / {total}</span>
           <span className="ml-2">reportes enviados</span>
         </p>
@@ -478,7 +478,7 @@ function BandaEstado({ total, validados, porValidar, observados }: { total: numb
             <dt className="flex items-center gap-2 text-[13px] text-ink-2">
               <span className={cx("h-2.5 w-2.5 rounded-full", p.cls)} /> {p.label}
             </dt>
-            <dd className="mt-0.5 text-[20px] font-semibold tabular text-ink">{p.n}</dd>
+            <dd className="mt-0.5 text-[22px] font-semibold tabular text-ink">{p.n}</dd>
           </div>
         ))}
       </dl>
@@ -503,12 +503,12 @@ function Destacadosglobal({
   return (
     <Card>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-[13px]">
+        <table className="w-full min-w-[720px] text-[14px]">
           <thead>
-            <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
+            <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
               <th className="px-5 py-3 font-semibold">Indicador</th>
               {empresas.map((e) => (
-                <th key={e.id} className="px-4 py-3 font-semibold normal-case tracking-normal">
+                <th key={e.id} className="px-4 py-3 font-semibold">
                   <EmpresaChip empresa={e} />
                 </th>
               ))}
@@ -519,7 +519,7 @@ function Destacadosglobal({
               <tr key={ind.id} className="border-b border-line-2 last:border-0">
                 <td className="px-5 py-3">
                   <p className="font-semibold text-ink">{ind.nombre}</p>
-                  <p className="text-[11.5px] text-muted">{cat.areas.find((a) => a.id === ind.area_id)?.nombre}</p>
+                  <p className="text-[12px] text-muted">{cat.areas.find((a) => a.id === ind.area_id)?.nombre}</p>
                 </td>
                 {empresas.map((e) => {
                   const x = resultadosEmpresa(cat, ds, e, [ind], anio, mes, 6)[0];
@@ -527,18 +527,18 @@ function Destacadosglobal({
                   const extra = r.extras.find((q) => q.unidad === "porcentaje");
                   return (
                     <td key={e.id} className="px-4 py-3 align-top">
-                      <p className={cx("text-[17px] font-bold tabular", r.principal === null ? "text-[15px] font-semibold text-muted" : "text-ink")}>
+                      <p className={cx("text-[18px] font-bold tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
                         {textoPrincipal(r)}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
                         {extra && extra.valor !== null && (
-                          <span className="text-[11.5px] text-muted">
+                          <span className="text-[12px] text-muted">
                             {fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-muted">
+                      <p className="mt-1 text-[12px] text-muted">
                         {x.serie
                           .slice(-4, -1)
                           .map((s) => `${MESES_CORTOS[s.mes - 1]}: ${s.valor === null ? "—" : fmtNumero(s.valor, r.unidad)}`)

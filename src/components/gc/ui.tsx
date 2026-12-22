@@ -7,8 +7,8 @@ export function PageHeader({ titulo, subtitulo, children }: { titulo: string; su
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance">{titulo}</h1>
-        {subtitulo && <p className="mt-1 text-[13.5px] text-muted">{subtitulo}</p>}
+        <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance">{titulo}</h1>
+        {subtitulo && <p className="mt-1.5 max-w-[90ch] text-[14px] text-muted">{subtitulo}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -31,10 +31,10 @@ export function Metricas({ items }: { items: Metrica[] }) {
           i % 2 === 1 && 'border-l border-line',
           i >= 2 && 'border-t border-line lg:border-t-0',
           i === 2 && 'lg:border-l')}>
-          <p className="text-[13px] text-muted">{m.titulo}</p>
-          <p className="tabular mt-2 text-[26px] leading-none font-semibold tracking-[-0.01em]">{m.valor}</p>
+          <p className="text-[14px] font-medium text-ink-2">{m.titulo}</p>
+          <p className="tabular mt-2 text-[28px] leading-none font-bold tracking-[-0.02em]">{m.valor}</p>
           {m.detalle && (
-            <p className={cn('mt-2.5 flex items-center gap-1.5 text-[12.5px]',
+            <p className={cn('mt-2.5 flex items-center gap-1.5 text-[13px]',
               m.estado === 'ok' ? 'text-ok' : m.estado === 'mal' ? 'text-bad' : 'text-subtle')}>
               {m.estado && <span className="size-1.5 rounded-full bg-current" />}
               {m.detalle}
@@ -51,11 +51,11 @@ export function Panel({ titulo, cuenta, accion, children, className }: {
   titulo: string; cuenta?: number; accion?: React.ReactNode; children: React.ReactNode; className?: string
 }) {
   return (
-    <section className={cn('card min-w-0 overflow-hidden', className)}>
-      <div className="flex min-h-[46px] items-center justify-between gap-3 border-b border-line bg-card-2/40 px-5">
-        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+    <section className={cn('card min-w-0 overflow-clip', className)}>
+      <div className="flex min-h-[56px] flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-2.5">
+        <h2 className="flex items-center gap-2 text-[16px] font-bold">
           {titulo}
-          {cuenta != null && <span className="tabular rounded-md bg-card-2 px-1.5 py-0.5 text-[11.5px] font-medium text-muted">{cuenta}</span>}
+          {cuenta != null && <span className="tabular rounded-md bg-card-2 px-1.5 py-0.5 text-[12px] font-medium text-muted">{cuenta}</span>}
         </h2>
         {accion}
       </div>
@@ -86,7 +86,7 @@ export function Segmentos({ opciones, actual }: { opciones: { valor: string; tex
             activo ? 'bg-white text-ink ring-1 ring-line-strong' : 'text-muted hover:text-ink',
           )}>
             {o.texto}
-            {o.cuenta != null && <span className="tabular text-[11.5px] text-subtle">{o.cuenta}</span>}
+            {o.cuenta != null && <span className="tabular text-[12px] text-subtle">{o.cuenta}</span>}
           </Link>
         )
       })}
@@ -140,7 +140,7 @@ export function Prioridad({ valor }: { valor: string }) {
   const [texto, clase] = PRIORIDADES[valor] ?? [valor, 'text-muted']
   const nivel = ['baja', 'media', 'alta', 'urgente'].indexOf(valor) + 1
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-[12.5px] font-medium whitespace-nowrap', clase)}>
+    <span className={cn('inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap', clase)}>
       <span className="flex h-3 items-end gap-[2px]" aria-hidden>
         {[1, 2, 3, 4].map((n) => (
           <span key={n} className={cn('w-[3px] rounded-[1px]', n <= nivel ? 'bg-current' : 'bg-line-strong')} style={{ height: `${n * 3}px` }} />

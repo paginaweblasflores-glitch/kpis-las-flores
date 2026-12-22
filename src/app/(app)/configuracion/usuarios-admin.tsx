@@ -53,7 +53,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-[13px]">
             <thead>
-              <tr className="border-b border-line-2 text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                 <th className="px-5 py-2.5 font-semibold">Usuario</th>
                 <th className="px-3 py-2.5 font-semibold">Rol</th>
                 <th className="px-3 py-2.5 font-semibold">Área</th>
@@ -69,7 +69,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
                 <tr key={u.id} className="border-b border-line-2 last:border-0">
                   <td className="px-5 py-2.5">
                     <p className="font-semibold text-ink">{u.usuario}</p>
-                    <p className="text-[11.5px] text-muted">{u.cargo}</p>
+                    <p className="text-[12px] text-muted">{u.cargo}</p>
                   </td>
                   <td className="px-3 py-2.5 text-ink-2">{ROL_LABEL[u.rol]}</td>
                   <td className="px-3 py-2.5 text-ink-2">{areas.find((a) => a.id === u.area_id)?.nombre ?? "Todas"}</td>
@@ -77,7 +77,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
                   <td className="px-3 py-2.5 text-ink-2">{u.responsable ?? <span className="text-muted">—</span>}</td>
                   <td className="px-3 py-2.5 text-ink-2">{u.ultimo_acceso ?? "—"}</td>
                   <td className="px-3 py-2.5">
-                    <span className={cx("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", u.activo ? "bg-ok-50 text-ok" : "bg-line-2 text-muted")}>
+                    <span className={cx("rounded-full px-2 py-0.5 text-[12px] font-semibold", u.activo ? "bg-ok-50 text-ok" : "bg-line-2 text-muted")}>
                       {u.activo ? "Activo" : "Inactivo"}
                     </span>
                   </td>
@@ -117,7 +117,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
         {form && (
           <Card className="p-5">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-[15px] font-bold text-ink">{form.id ? "Editar usuario" : "Nuevo usuario"}</h3>
+              <h3 className="text-[16px] font-bold text-ink">{form.id ? "Editar usuario" : "Nuevo usuario"}</h3>
               <button onClick={() => setForm(null)} aria-label="Cerrar" className="grid h-8 w-8 place-items-center rounded-lg hover:bg-canvas">
                 <X className="h-4 w-4" />
               </button>
@@ -153,7 +153,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
               )}
               {(form.rol === "area" || form.rol === "administracion") && (
                 <fieldset>
-                  <legend className="mb-1 block text-[12.5px] font-semibold text-ink">Negocios que lleva</legend>
+                  <legend className="mb-1 block text-[13px] font-semibold text-ink">Negocios que lleva</legend>
                   <div className="space-y-1.5">
                     {empresas.map((e) => {
                       const suyos = form.negocios ?? empresas.map((x) => x.id);
@@ -161,7 +161,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
                         <label key={e.id} className="flex items-center gap-2 text-[13px] text-ink">
                           <input
                             type="checkbox"
-                            className="h-4 w-4 accent-[#2c5967]"
+                            className="h-4 w-4 accent-brand"
                             checked={suyos.includes(e.id)}
                             onChange={(ev) => setForm({ ...form, negocios: ev.target.checked ? [...suyos, e.id] : suyos.filter((x) => x !== e.id) })}
                           />
@@ -176,7 +176,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
                 <input type="password" autoComplete="new-password" className={inputCls} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
               </Campo>
               <label className="flex items-center gap-2 text-[13px] font-medium text-ink">
-                <input type="checkbox" checked={form.activo} onChange={(e) => setForm({ ...form, activo: e.target.checked })} className="h-4 w-4 accent-[#2e5e4e]" disabled={form.id === miId} />
+                <input type="checkbox" checked={form.activo} onChange={(e) => setForm({ ...form, activo: e.target.checked })} className="h-4 w-4 accent-brand" disabled={form.id === miId} />
                 Usuario activo
               </label>
               <button onClick={guardar} disabled={pendiente} className={cx(btn.primary, "w-full")}>
@@ -193,7 +193,7 @@ export function UsuariosAdmin({ usuarios, areas, empresas, editable, miId }: { u
 function Campo({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block text-[12.5px] font-semibold text-ink">{label}</label>
+      <label className="mb-1 block text-[13px] font-semibold text-ink">{label}</label>
       {children}
     </div>
   );

@@ -29,7 +29,7 @@ export function ElegirNegocio({
 
   return (
     <Card className="p-6 sm:p-8">
-      <h2 className="text-[20px] font-semibold text-ink">¿Para qué negocio vas a registrar?</h2>
+      <h2 className="text-[22px] font-semibold text-ink">¿Para qué negocio vas a registrar?</h2>
       <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {empresas.map((e) => (
           <button
@@ -43,14 +43,14 @@ export function ElegirNegocio({
                 router.refresh();
               })
             }
-            className="group flex flex-col items-start gap-4 rounded-2xl border-[1.5px] border-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brand hover:shadow-raise disabled:opacity-60"
+            className="group flex flex-col items-start gap-4 rounded-2xl border border-line bg-white p-5 text-left transition hover:-translate-y-0.5 hover:border-brand hover:shadow-raise disabled:opacity-60"
           >
             <span className="grid h-14 w-14 place-items-center rounded-xl border border-line bg-white">
               {e.icono && <Image src={e.icono} alt="" width={48} height={48} className="h-11 w-11 object-contain" />}
             </span>
             <span className="w-full">
               <span className="block text-[16px] font-semibold text-ink">{e.nombre}</span>
-              <span className="mt-2 flex items-center justify-between gap-2 text-[12.5px] text-muted">
+              <span className="mt-2 flex items-center justify-between gap-2 text-[13px] text-muted">
                 <span className="inline-flex items-center gap-2">
                   {periodo && (
                     <>

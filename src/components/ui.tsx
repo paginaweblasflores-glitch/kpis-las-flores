@@ -8,16 +8,16 @@ export function cx(...c: (string | false | null | undefined)[]) {
 }
 
 /* ---------------------------------------------------------------------
-   Nichos (cards): superficie blanca sobre piedra, borde + sombra suave.
+   Tarjetas: superficie blanca sobre gris, borde fino y sombra suave.
    --------------------------------------------------------------------- */
 export function Card({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <section className={cx("rounded-[6px] border border-line bg-card shadow-card", className)}>{children}</section>;
+  return <section className={cx("overflow-clip rounded-card border border-line bg-card shadow-card", className)}>{children}</section>;
 }
 
-/** Medallón de icono (nicho del retablo). */
+/** Ícono sobre fondo suave. */
 export function Medallon({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-md border border-line bg-card-2 text-subtle", className)}>
+    <div className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand", className)}>
       {children}
     </div>
   );
@@ -37,11 +37,11 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cx("flex min-h-[46px] flex-wrap items-center gap-3 border-b border-line bg-card-2/40 px-5 py-2.5", className)}>
+    <div className={cx("flex min-h-[56px] flex-wrap items-center gap-3 border-b border-line px-5 py-3", className)}>
       {icon && <Medallon>{icon}</Medallon>}
       <div className="min-w-0 flex-1">
-        <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
-        {subtitle && <p className="mt-0.5 text-[12.5px] text-muted">{subtitle}</p>}
+        <h2 className="text-[16px] font-bold text-ink">{title}</h2>
+        {subtitle && <p className="mt-0.5 text-[13px] text-muted">{subtitle}</p>}
       </div>
       {right}
     </div>
@@ -53,10 +53,10 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em] text-balance text-ink">{title}</h1>
-          {subtitle && <div className="mt-1 text-[13.5px] text-muted">{subtitle}</div>}
+          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance text-ink">{title}</h1>
+          {subtitle && <div className="mt-1.5 text-[14px] text-muted">{subtitle}</div>}
         </div>
-        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+        {children && <div className="flex max-w-full grow flex-wrap items-start gap-2 sm:justify-end">{children}</div>}
       </div>
     </header>
   );
@@ -64,9 +64,9 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
 
 export function SectionTitle({ icon, children, right }: { icon?: React.ReactNode; children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-3 mt-10 flex items-center gap-2 first:mt-0">
+    <div className="mb-3 mt-9 flex items-center gap-2 first:mt-0">
       {icon && <span className="text-brand">{icon}</span>}
-      <h2 className="flex-1 text-[15px] font-semibold text-ink">{children}</h2>
+      <h2 className="flex-1 text-[16px] font-bold text-ink">{children}</h2>
       {right}
     </div>
   );
@@ -86,7 +86,7 @@ const ESTADO_ESTILO: Record<EstadoRegistro | "pendiente", { label: string; cls: 
 export function EstadoBadge({ estado, className }: { estado: EstadoRegistro | "pendiente" | null; className?: string }) {
   const e = ESTADO_ESTILO[estado ?? "pendiente"] ?? ESTADO_ESTILO.pendiente;
   return (
-    <span className={cx("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[12px] font-medium leading-none", e.cls, className)}>
+    <span className={cx("inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] font-medium leading-none", e.cls, className)}>
       <span className={cx("h-1.5 w-1.5 rounded-full", e.dot)} />
       {e.label}
     </span>
@@ -106,7 +106,7 @@ export function SemaforoBadge({ s, punto }: { s: Semaforo | null; punto?: boolea
   if (!s) return null;
   const v = SEMAFORO[s];
   return (
-    <span title={v.label} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-ink-2">
+    <span title={v.label} className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
       <span className={cx("h-2.5 w-2.5 rounded-full ring-2 ring-white", v.cls)} />
       {!punto && v.label}
     </span>
@@ -128,7 +128,7 @@ export function Tendencia({
   const Icon = cambio === null || cambio === 0 ? Minus : cambio > 0 ? ArrowUpRight : ArrowDownRight;
   const color = favorable === null ? "text-ink-2 bg-line-2" : favorable ? "text-ok bg-ok-50" : "text-bad bg-bad-50";
   return (
-    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular", color, className)}>
+    <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[13px] font-semibold tabular", color, className)}>
       <Icon className="h-3.5 w-3.5" />
       {texto}
     </span>
@@ -137,7 +137,7 @@ export function Tendencia({
 
 export function EmpresaChip({ empresa, className }: { empresa: Empresa; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-2 text-[13px] font-semibold text-ink", className)}>
+    <span className={cx("inline-flex items-center gap-2 align-middle text-[14px] font-semibold text-ink", className)}>
       {empresa.icono ? (
         <Image src={empresa.icono} alt="" width={20} height={20} className="h-5 w-5 object-contain" />
       ) : (
@@ -152,8 +152,8 @@ export function Vacio({ titulo, texto, icon, children }: { titulo: string; texto
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
       {icon && <Medallon className="mb-3 h-12 w-12">{icon}</Medallon>}
-      <p className="text-[15px] font-semibold text-ink">{titulo}</p>
-      {texto && <p className="mt-1 max-w-md text-[13.5px] text-muted">{texto}</p>}
+      <p className="text-[16px] font-semibold text-ink">{titulo}</p>
+      {texto && <p className="mt-1 max-w-md text-[14px] text-muted">{texto}</p>}
       {children && <div className="mt-4">{children}</div>}
     </div>
   );
@@ -170,23 +170,23 @@ const btnBase =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[background-color,border-color,color,box-shadow] duration-150 disabled:cursor-not-allowed disabled:opacity-60";
 const VARIANTES = {
   primary: "bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700",
-  secondary: "border border-line-strong bg-white text-ink hover:border-dusty hover:bg-card-2",
+  secondary: "border border-line-strong bg-card text-ink hover:border-brand-400 hover:bg-tint",
   ghost: "text-muted hover:bg-card-2 hover:text-ink",
   ok: "bg-ok text-white hover:brightness-95",
 };
 const mk = (tam: string) =>
   Object.fromEntries(Object.entries(VARIANTES).map(([k, v]) => [k, `${btnBase} ${tam} ${v}`])) as Record<keyof typeof VARIANTES, string>;
 
-export const btn = mk("h-9 rounded-[5px] px-3.5 text-[13.5px]");
-export const btnSm = mk("h-8 rounded-[5px] px-2.5 text-[12.5px]");
+export const btn = mk("h-10 rounded-lg px-4 text-[14px]");
+export const btnSm = mk("h-9 rounded-lg px-3 text-[13px]");
 
 /* ---------------------------------------------------------------------
    Campos: se distinguen claramente de las tarjetas (borde marcado,
    ligera sombra interior, foco añil).
    --------------------------------------------------------------------- */
 export const inputCls =
-  "h-9 w-full rounded-[5px] border border-line-strong bg-white px-3 text-[13.5px] text-ink outline-none transition-colors placeholder:text-subtle hover:border-dusty focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/20 disabled:bg-card-2 disabled:text-muted";
+  "h-10 w-full rounded-lg border border-field-line bg-field px-3 text-[14px] text-ink outline-none transition-colors placeholder:text-subtle hover:border-ink-2 focus:border-brand-500 focus:ring-[3px] focus:ring-brand-500/20 disabled:bg-card-2 disabled:text-muted";
 
-export const labelCls = "mb-1.5 block text-[13px] font-medium text-ink";
-export const inputSmCls = inputCls.replace("h-9", "h-8").replace("text-[13.5px]", "text-[13px]");
-export const textareaCls = inputCls.replace("h-9", "min-h-[88px] py-2");
+export const labelCls = "mb-1.5 block text-[14px] font-medium text-ink";
+export const inputSmCls = inputCls.replace("h-10", "h-9");
+export const textareaCls = inputCls.replace("h-10", "min-h-[88px] py-2");

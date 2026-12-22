@@ -1,18 +1,21 @@
 @import "tailwindcss";
 
 /* =====================================================================
-   Gestión Corporativa · Las Flores — paleta «Secoya» (la misma de Gestión Corporativa).
-     Grafito #312D2A (barra lateral) · Petróleo #2C5967 (acción) · Piedra #F5F4F2 (fondo)
-     Arena #DCD8D3 (bordes) · Tinta #161513 (texto)
-   Neutros cálidos, un solo color de acción (petróleo) y bordes en lugar de sombras: densidad de ERP.
-   Los nombres antiguos (brand, gold, ink-2, canvas, tint, side-*…) se conservan con los
-   valores nuevos: todas las pantallas toman el diseño sin cambiar su código.
+   Gestión Corporativa · Las Flores: diseño del sistema de indicadores.
+   Una pregunta por pantalla, la cifra primero y el detalle a un clic.
+     Petróleo #2C5967  acción, enlaces y selección (color propio del sistema)
+     Grafito  #312D2A  menú lateral y filas de total
+     Piedra   #EFECE8  fondo; las tarjetas van en blanco para que se despeguen
+   Verde, ámbar y rojo SOLO dicen bien, atención y mal. Letra: 12, 13, 14, 16, 18, 22, 26 y 28 px.
+   Contraste medido: texto 4.6:1 o más; bordes de campos 3.2:1.
    ===================================================================== */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-sistema), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sistema), ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
 
-  /* Acción: petróleo */
+  /* Acción: petróleo (el de siempre) */
   --color-brand: #2c5967;
   --color-brand-50: #e9f1f2;
   --color-brand-100: #d3e3e6;
@@ -21,40 +24,46 @@
   --color-brand-500: #2c5967;
   --color-brand-600: #234a56;
   --color-brand-700: #1b3c46;
-  --color-brand-texto: #2c5967; /* 7.6:1 sobre blanco; en la barra oscura se aclara */
+  --color-brand-texto: #2c5967; /* en la barra oscura se aclara */
 
-  /* Lo seleccionado (antes retama): petróleo claro */
+  /* Lo seleccionado */
   --color-gold: #3a7f8c;
   --color-gold-50: #e9f1f2;
   --color-gold-100: #d3e3e6;
 
-  /* Grafito y neutros cálidos */
+  /* Oscuros y neutros cálidos */
   --color-void: #312d2a;
   --color-gluon: #3a3532;
   --color-slate: #4a4541;
   --color-dusty: #8f8781;
-  --color-snow: #fcfbfa;
+  --color-snow: #ffffff;
 
   /* Texto */
-  --color-ink: #161513;
+  --color-ink: #1c1917;
   --color-ink-2: #4a4541;
-  --color-muted: #5c5650; /* 6.9:1 */
-  --color-subtle: #6b645e; /* 5.5:1 */
+  --color-muted: #5c5650;
+  --color-subtle: #69625c;
   --color-faint: #8f8781;
 
-  /* Superficies: piedra */
-  --color-bg: #f5f4f2;
-  --color-canvas: #f5f4f2;
-  --color-card: #fcfbfa;
-  --color-card-2: #f0ede9;
-  --color-tint: #f5f3f0;
-  --color-line: #e4e0db;
-  --color-line-2: #ece9e5;
-  --color-line-strong: #d3cdc6;
+  /* Superficies: cada capa se distingue de la siguiente */
+  --color-bg: #efece8;
+  --color-canvas: #efece8;
+  --color-card: #ffffff;
+  --color-card-2: #f3f0ec;
+  --color-tint: #f8f6f3;
+  --color-cabecera: #e8e3dd;
+  --color-cabecera-linea: #cbc3ba;
+  --color-line: #ddd7d0;
+  --color-line-2: #e9e5e0;
+  --color-line-strong: #bdb4ab;
   --color-field: #ffffff;
-  --color-field-line: #d3cdc6;
+  --color-field-line: #918982;
 
-  /* Barra lateral (grafito) */
+  /* La cifra final (fila de total): texto blanco encima */
+  --color-total: #312d2a;
+  --color-total-tenue: #cdc6be;
+
+  /* Barra lateral */
   --color-side: #312d2a;
   --color-side-2: #3a3532;
   --color-side-3: #47423e;
@@ -63,23 +72,25 @@
 
   /* Estados */
   --color-ok: #2e7d32;
-  --color-ok-50: #e9f3ea;
-  --color-warn: #9a5b00;
-  --color-warn-50: #f8efe1;
+  --color-ok-50: #e7f3e8;
+  --color-warn: #8f5500;
+  --color-warn-50: #faf0de;
   --color-bad: #b3261e;
-  --color-bad-50: #f9e8e6;
-  --color-info: #2f5d8a;
-  --color-info-50: #e8eef5;
+  --color-bad-50: #fae9e7;
+  --color-info: #2c5967;
+  --color-info-50: #e9f1f2;
 
-  /* Esquinas cortas y sombras mínimas, como Gestión */
-  --radius-lg: 6px;
-  --radius-xl: 6px;
-  --radius-2xl: 8px;
-  --radius-3xl: 10px;
-  --radius-card: 6px;
-  --shadow-card: 0 1px 1px rgb(49 45 42 / 0.04);
-  --shadow-raise: 0 1px 2px rgb(49 45 42 / 0.08);
-  --shadow-pop: 0 12px 32px -8px rgb(49 45 42 / 0.28);
+  /* Esquinas: tarjetas 14, botones y campos 10, piezas pequeñas 8 */
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
+  --radius-card: 14px;
+  /* Dos sombras en todo el sistema */
+  --shadow-card: 0 1px 2px rgb(49 45 42 / 0.06), 0 4px 14px -6px rgb(49 45 42 / 0.12);
+  --shadow-raise: 0 1px 2px rgb(49 45 42 / 0.06), 0 4px 14px -6px rgb(49 45 42 / 0.12);
+  --shadow-pop: 0 14px 34px -10px rgb(49 45 42 / 0.3), 0 4px 10px -4px rgb(49 45 42 / 0.14);
 }
 
 @layer base {
@@ -90,7 +101,7 @@
     @apply bg-bg text-ink antialiased;
   }
   ::selection {
-    background: rgb(44 89 103 / 0.22);
+    background: rgb(44 89 103 / 0.2);
     color: var(--color-ink);
   }
   ::placeholder {
@@ -121,10 +132,10 @@
 }
 
 @utility tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 @utility btn {
-  @apply inline-flex h-9 items-center justify-center gap-2 rounded-[5px] px-3.5 text-[13.5px] font-semibold whitespace-nowrap
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-[14px] font-semibold whitespace-nowrap
          transition-[background-color,border-color,color,box-shadow] duration-150
          disabled:cursor-not-allowed disabled:opacity-60;
 }
@@ -134,8 +145,8 @@
     @apply rounded-[var(--radius-card)] border border-line bg-card shadow-[var(--shadow-card)];
   }
   .field {
-    @apply h-9 w-full rounded-[5px] border border-line-strong bg-white px-3 text-[13.5px] text-ink
-           transition-colors hover:border-dusty
+    @apply h-10 w-full rounded-lg border border-field-line bg-field px-3 text-[14px] text-ink
+           transition-colors hover:border-ink-2
            focus:border-brand-500 focus:outline-none focus:ring-[3px] focus:ring-brand-500/20
            disabled:opacity-60;
   }
@@ -143,22 +154,22 @@
     @apply h-auto py-2;
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-medium text-ink;
+    @apply mb-1.5 block text-[14px] font-medium text-ink;
   }
   .ayuda {
-    @apply mt-1 text-[12px] text-subtle;
+    @apply mt-1 text-[13px] text-subtle;
   }
   .label-login {
-    @apply mb-1.5 flex items-center gap-1.5 text-[13px] font-medium text-ink;
+    @apply mb-1.5 flex items-center gap-1.5 text-[14px] font-medium text-ink;
   }
 
   /* Zona oscura (barra lateral, cabecera del login): los mismos componentes con la paleta oscura */
   .zona-oscura {
     --color-card: #3a3532;
     --color-card-2: #47423e;
-    --color-line: #433e3a;
-    --color-line-strong: #57514c;
-    --color-ink: #fcfbfa;
+    --color-line: #47423e;
+    --color-line-strong: #5a534e;
+    --color-ink: #ffffff;
     --color-muted: #cdc6be;
     --color-subtle: #a89f97; /* 5.2:1 sobre grafito */
     --color-brand-texto: #8cc3cf;
@@ -170,25 +181,33 @@
     @apply btn bg-brand-500 text-white hover:bg-brand-600 active:bg-brand-700;
   }
   .btn-ghost {
-    @apply btn border border-line-strong bg-white text-ink hover:border-dusty hover:bg-card-2;
+    @apply btn border border-line-strong bg-card text-ink hover:border-brand-400 hover:bg-tint;
   }
   .badge {
-    @apply inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 text-xs font-medium;
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium;
   }
   .th {
-    @apply h-10 px-4 text-left text-[12px] font-medium whitespace-nowrap text-muted;
+    @apply h-10 px-4 text-left text-[13px] font-semibold whitespace-nowrap text-ink;
   }
   .td {
-    @apply px-4 py-3 text-[13.5px];
+    @apply px-4 py-3 text-[14px];
   }
   .tabla {
     @apply w-full border-collapse;
   }
   .tabla thead {
-    @apply border-b border-line bg-card-2/70;
+    @apply border-b border-cabecera-linea bg-cabecera;
   }
   .tabla tbody tr {
-    @apply border-b border-line transition-colors duration-100 last:border-0 hover:bg-card-2/40;
+    @apply border-b border-line transition-colors duration-100 last:border-0 hover:bg-tint;
+  }
+  /* Total: una sola franja oscura por tabla */
+  .tabla tbody tr.fila-total,
+  .tabla tbody tr.fila-total:hover {
+    @apply bg-total font-bold text-white;
+  }
+  .tabla tr.fila-total td {
+    @apply text-white;
   }
 }
 
@@ -209,6 +228,10 @@ input[type="number"] {
 
 * {
   scrollbar-width: thin;
+}
+/* Las cifras de una tabla siempre alinean */
+table {
+  font-variant-numeric: lining-nums tabular-nums;
 }
 /* Menú lateral: se puede desplazar en pantallas bajas, sin mostrar la barra */
 .scroll-fino {

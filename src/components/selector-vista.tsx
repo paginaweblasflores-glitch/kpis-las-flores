@@ -59,22 +59,22 @@ export function SelectorVista({
   const v = vista ?? "mes";
   // Al cambiar de vista se queda en la parte que contiene el último mes elegido (lo más reciente)
   const mesRef = vista ? mesesDeParte(vista, n).at(-1)! : anio === anioHoy ? mesHoy : 12;
-  const pestana = "h-9 rounded-lg px-3.5 text-[13.5px] font-semibold transition";
+  const pestana = "h-9 rounded-lg px-3.5 text-[14px] font-semibold transition";
   const flecha = "grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mr-auto flex min-w-0 max-w-full flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Año">
           <button type="button" aria-label="Año anterior" disabled={anio <= anioMinimo} onClick={() => ir(anio - 1, v, vista ? n : 1)} className={flecha}>
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="min-w-[52px] text-center text-[15px] font-bold tabular text-ink">{anio}</span>
+          <span className="min-w-[52px] text-center text-[16px] font-bold tabular text-ink">{anio}</span>
           <button type="button" aria-label="Año siguiente" disabled={anio >= anioHoy} onClick={() => ir(anio + 1, v, vista ? n : 1)} className={flecha}>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <div className="inline-flex items-center gap-0.5 rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Ver por">
+        <div className="scroll-fino inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl border border-line bg-card p-1 shadow-card" role="group" aria-label="Ver por">
           {VISTAS.filter((x) => !vistas || vistas.includes(x.vista)).map((x) => {
             const activo = vista === x.vista;
             return (
@@ -104,7 +104,7 @@ export function SelectorVista({
                 aria-pressed={activo}
                 onClick={() => ir(anio, vista, k)}
                 className={cx(
-                  "h-8 rounded-lg px-2.5 text-[12.5px] font-semibold transition",
+                  "h-8 rounded-lg px-2.5 text-[13px] font-semibold transition",
                   activo ? "bg-brand-50 text-brand ring-1 ring-inset ring-brand/40" : "bg-white text-ink-2 shadow-card hover:bg-brand-50 hover:text-brand",
                   futuro && "cursor-not-allowed opacity-40 hover:bg-white hover:text-ink-2",
                 )}

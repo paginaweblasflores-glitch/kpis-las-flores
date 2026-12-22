@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
 import { BarraCarga } from "@/components/barra-carga";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const letra = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sistema", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Gestión Corporativa · Las Flores", template: "%s · Gestión Las Flores" },
@@ -25,7 +25,7 @@ if("serviceWorker"in navigator)addEventListener("load",function(){navigator.serv
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="es-PE" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+    <html lang="es-PE" className={`${letra.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full font-sans">
         <script dangerouslySetInnerHTML={{ __html: APLICATIVO }} />
         <Suspense fallback={null}>

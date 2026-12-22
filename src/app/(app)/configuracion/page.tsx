@@ -82,7 +82,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   const indicadoresMetas = cat.indicadores.filter((i) => idsAreasMetas.has(i.area_id));
 
   return (
-    <div className="mx-auto max-w-[1180px]">
+    <div className="w-full">
       <PageHeader title="Configuración" />
 
       <div className="mb-5 flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1 shadow-card sm:inline-flex">
@@ -91,7 +91,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
             key={t.key}
             href={`/configuracion?tab=${t.key}`}
             className={cx(
-              "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13.5px] font-semibold transition",
+              "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[14px] font-semibold transition",
               tab === t.key ? "bg-brand text-white" : "text-ink-2 hover:bg-canvas",
             )}
           >
@@ -113,7 +113,7 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
                 <p className="text-[13px] text-muted">{u.cargo ?? ROL_LABEL[u.rol]}</p>
               </div>
             </div>
-            <dl className="divide-y divide-line border-t border-line text-[13.5px]">
+            <dl className="divide-y divide-line border-t border-line text-[14px]">
               {[
                 ["Usuario", u.usuario],
                 ["Rol", ROL_LABEL[u.rol]],
@@ -153,9 +153,9 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
       {tab === "historial" && (
         <Card>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-[12.5px]">
+            <table className="w-full min-w-[760px] text-[13px]">
               <thead>
-                <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                   <th className="px-5 py-2.5 font-semibold">Fecha</th>
                   <th className="px-3 py-2.5 font-semibold">Usuario</th>
                   <th className="px-3 py-2.5 font-semibold">Acción</th>

@@ -316,11 +316,11 @@ function TarjetaIndicador({
     <section id={`ind-${ind.id}`} className="flex scroll-mt-6 flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
       <header className="flex items-start gap-3 border-b border-line-2 px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[16.5px] font-semibold text-ink">{ind.nombre}</h3>
+          <h3 className="text-[16px] font-semibold text-ink">{ind.nombre}</h3>
           <p className="mt-0.5 text-[13px] text-muted">{ind.dato}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-[11.5px] font-semibold uppercase tracking-wider text-muted">{mesLabel}</p>
+          <p className="text-[12px] font-semibold text-muted">{mesLabel}</p>
           <p className="text-[18px] font-bold tabular text-ink">{totalMes === null ? "—" : fmtNumero(totalMes, ind.unidad)}</p>
           {ind.calculo === "ratio" && mes && <p className="text-[12px] text-muted">{detalleRatio(ind, mes)}</p>}
         </div>
@@ -363,7 +363,7 @@ function TarjetaIndicador({
                   ] as const
                 ).map(([k, etiqueta]) => (
                   <label key={k} className="block">
-                    <span className="mb-1 block text-[12.5px] font-medium text-ink-2">{etiqueta}</span>
+                    <span className="mb-1 block text-[13px] font-medium text-ink-2">{etiqueta}</span>
                     <input
                       type="date"
                       value={f[k]}
@@ -376,7 +376,7 @@ function TarjetaIndicador({
                 ))}
               </div>
               {f.desde && f.hasta && f.hasta >= f.desde && (
-                <p className="mt-1.5 text-[12.5px] text-muted">
+                <p className="mt-1.5 text-[13px] text-muted">
                   {(() => {
                     const n = Math.round((Date.parse(f.hasta) - Date.parse(f.desde)) / 864e5) + 1;
                     return `${n} ${n === 1 ? "día" : "días"} · del ${fechaCorta(f.desde)} al ${fechaCorta(f.hasta)}`;
@@ -395,7 +395,7 @@ function TarjetaIndicador({
                   return (
                     <div key={k} className={cx("rounded-xl border p-3.5", bloqueado ? "border-line-2 bg-tint/60" : "border-line bg-white")}>
                       <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <p className="text-[13.5px] font-semibold text-brand">
+                        <p className="text-[14px] font-semibold text-brand">
                           {cap.lineas!.label} {k + 1}
                         </p>
                         <span className="flex items-center gap-2">
@@ -454,7 +454,7 @@ function TarjetaIndicador({
                   );
                 })}
               </div>
-              {!bloqueado && <p className="mt-2 text-[12.5px] text-muted">Llena solo las redes donde se pagó.</p>}
+              {!bloqueado && <p className="mt-2 text-[13px] text-muted">Llena solo las redes donde se pagó.</p>}
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 {!bloqueado ? (
                   <button type="button" onClick={() => cambiar({ pubs: [...f.pubs, pubVacia(cap)] })} className={btnSm.secondary}>
@@ -464,7 +464,7 @@ function TarjetaIndicador({
                   <span />
                 )}
                 {totalLineas > 0 && (
-                  <p className="text-[13.5px] text-ink-2">
+                  <p className="text-[14px] text-ink-2">
                     Total: <span className="font-bold tabular text-ink">{fmtNumero(totalLineas, "soles")}</span>
                   </p>
                 )}
@@ -510,7 +510,7 @@ function TarjetaIndicador({
                   <span />
                 )}
                 {f.lineas.length > 1 && (
-                  <p className="text-[13.5px] text-ink-2">
+                  <p className="text-[14px] text-ink-2">
                     Total: <span className="font-bold tabular text-ink">{fmtNumero(totalLineas, cap.lineas.unidad)}</span>
                   </p>
                 )}
@@ -615,7 +615,7 @@ function TarjetaIndicador({
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line-2 pt-4">
           {msg && (
-            <p role="status" className={cx("mr-auto text-[13.5px]", msg.ok ? "inline-flex items-center gap-1 font-semibold text-ok" : "text-bad")}>
+            <p role="status" className={cx("mr-auto text-[14px]", msg.ok ? "inline-flex items-center gap-1 font-semibold text-ok" : "text-bad")}>
               {msg.ok && <Check className="h-4 w-4" />} {msg.t}
             </p>
           )}
@@ -692,7 +692,7 @@ function TarjetaIndicador({
                 const nEv = partirEvidencias(m.evidencia).length;
                 const actual = porRango ? m.fecha <= fecha && (m.fecha_hasta ?? m.fecha) >= fecha : m.fecha === fecha;
                 return (
-                  <li key={m.id} className={cx("flex items-center gap-1 pr-3 text-[13.5px]", actual && "bg-white")}>
+                  <li key={m.id} className={cx("flex items-center gap-1 pr-3 text-[14px]", actual && "bg-white")}>
                     <button
                       type="button"
                       onClick={() => irA(m.fecha)}
@@ -776,7 +776,7 @@ function Presupuesto({
     const pct = actual > 0 ? (gastado / actual) * 100 : null;
     return (
       <div className="border-b border-line-2 px-5 py-3.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
           <Wallet className="h-4 w-4 text-brand" />
           <span className="text-ink-2">{cap.presupuesto!.label}:</span>
           <span className="font-bold tabular text-ink">{fmtNumero(actual, "soles")}</span>
@@ -898,13 +898,13 @@ function CampoNumero({
       </label>
       <div
         className={cx(
-          "flex h-11 overflow-hidden rounded-xl border-[1.5px] transition-[border-color,box-shadow]",
+          "flex h-11 overflow-hidden rounded-xl border transition-[border-color,box-shadow]",
           bloqueado
             ? "border-line bg-tint"
-            : "border-field-line bg-field shadow-[inset_0_1px_2px_rgb(24_33_30/0.06)] hover:border-[#93a39a] focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15",
+            : "border-field-line bg-field hover:border-ink-2 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15",
         )}
       >
-        {prefijo && <span className="grid min-w-[46px] place-items-center border-r border-line bg-tint px-2 text-[13.5px] font-semibold text-ink-2">{prefijo}</span>}
+        {prefijo && <span className="grid min-w-[46px] place-items-center border-r border-line bg-tint px-2 text-[14px] font-semibold text-ink-2">{prefijo}</span>}
         <input
           id={id}
           type="number"
@@ -915,7 +915,7 @@ function CampoNumero({
           value={valor}
           disabled={bloqueado}
           onChange={(e) => onChange(e.target.value)}
-          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[15px] font-medium tabular text-ink outline-none disabled:text-ink"
+          className="h-full w-full min-w-0 bg-transparent px-3.5 text-[16px] font-medium tabular text-ink outline-none disabled:text-ink"
         />
         {bloqueado && <Lock className="mr-3 h-3.5 w-3.5 shrink-0 self-center text-faint" aria-hidden />}
         {sufijo && <span className="grid place-items-center whitespace-nowrap border-l border-line bg-tint px-3 text-[13px] text-ink-2">{sufijo}</span>}

@@ -57,9 +57,9 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
   if (errorCarga) {
     const faltaMigracion = errorCarga.code === "42P01" || errorCarga.code === "PGRST205";
     return (
-      <div className="mx-auto max-w-[1280px]">
+      <div className="w-full">
         {children && <div className="mb-8">{children}</div>}
-        <h2 className="mb-4 text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
+        <h2 className="mb-4 text-[18px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
         <Card className="border-warn/30 bg-warn-50 p-5">
           <p className="text-[14px] font-semibold text-ink">
             {faltaMigracion ? "Falta instalar la base de datos del seguimiento de proyectos." : "No se pudieron cargar los proyectos."}
@@ -69,7 +69,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
               ? "En Supabase, ejecuta database/14_seguimiento_proyectos.sql. Luego actualiza esta página."
               : "Verifica la conexión y los permisos de la base de datos, y vuelve a intentar."}
           </p>
-          <p className="mt-2 text-[11.5px] text-muted">Código de error: {errorCarga.code || "desconocido"}</p>
+          <p className="mt-2 text-[12px] text-muted">Código de error: {errorCarga.code || "desconocido"}</p>
         </Card>
       </div>
     );
@@ -85,19 +85,19 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
   const encabezado = (
     <>
       <div id="proyectos" className="mb-4 flex scroll-mt-6 flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[19px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
+        <h2 className="text-[18px] font-bold tracking-[-0.01em] text-ink">Cronograma de proyectos</h2>
         <Link href="/cronograma/sistemas" className={btnSm.secondary}>
           <CalendarRange className="h-4 w-4" /> Ver diagrama de Gantt
         </Link>
       </div>
 
       {feedback.error && (
-        <p role="alert" className="mb-5 rounded-xl border border-bad/20 bg-bad-50 px-4 py-3 text-[13.5px] text-bad">
+        <p role="alert" className="mb-5 rounded-xl border border-bad/20 bg-bad-50 px-4 py-3 text-[14px] text-bad">
           {feedback.error}
         </p>
       )}
       {aviso && !abierto && (
-        <p role="status" className="mb-5 rounded-xl border border-ok/20 bg-ok-50 px-4 py-3 text-[13.5px] text-ok">
+        <p role="status" className="mb-5 rounded-xl border border-ok/20 bg-ok-50 px-4 py-3 text-[14px] text-ok">
           {aviso}
         </p>
       )}
@@ -139,7 +139,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
                   <input id="proyecto-enlace" name="enlace" type="url" maxLength={300} pattern="https://.*" className={inputCls} placeholder="https://…" />
                 </Campo>
               </div>
-              <p className="text-[12.5px] text-muted sm:col-span-2">Se crea con 5 etapas de 20 %: análisis de requerimientos, diseño, desarrollo, pruebas y despliegue.</p>
+              <p className="text-[13px] text-muted sm:col-span-2">Se crea con 5 etapas de 20 %: análisis de requerimientos, diseño, desarrollo, pruebas y despliegue.</p>
               <BotonEnviar className={`${btn.primary} sm:col-span-2`}>Guardar proyecto</BotonEnviar>
             </form>
           </Card>
@@ -184,7 +184,7 @@ export async function SeguimientoProyectos({ editable = false, feedback = {}, ch
       <section>
         <div className="mb-3 flex items-center gap-2 text-brand">
           <BarChart3 className="h-5 w-5" />
-          <h2 className="text-[17px] font-semibold text-ink">Avance</h2>
+          <h2 className="text-[18px] font-semibold text-ink">Avance</h2>
         </div>
         {proyectos.length === 0 ? (
           <Card><Vacio titulo={`Aún no hay proyectos${empresa ? ` de ${empresa.nombre}` : ""}`} texto="El cronograma aparecerá aquí." /></Card>
@@ -227,9 +227,9 @@ function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { p
         <ChevronDown className="h-5 w-5 text-muted transition group-open:rotate-180" aria-hidden />
         <span className="min-w-[180px] flex-1">
           <span className="block text-[16px] font-semibold text-ink">{proyecto.nombre}</span>
-          <span className="block text-[12.5px] text-muted">{proyecto.responsable} · {fechaCorta(proyecto.fecha_inicio)} – {fechaCorta(proyecto.fecha_fin)}</span>
+          <span className="block text-[13px] text-muted">{proyecto.responsable} · {fechaCorta(proyecto.fecha_inicio)} – {fechaCorta(proyecto.fecha_fin)}</span>
           {proyecto.enlace && (
-            <a href={proyecto.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline">
+            <a href={proyecto.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
               Abrir proyecto <ExternalLink className="h-3 w-3" />
             </a>
           )}
@@ -237,10 +237,10 @@ function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { p
         <span className="block h-2 w-[200px] overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
           <span className="block h-full rounded-full bg-brand" style={{ width: `${total}%` }} />
         </span>
-        <span className="w-[64px] text-right text-[20px] font-bold tabular text-ink">{total} %</span>
+        <span className="w-[64px] text-right text-[22px] font-bold tabular text-ink">{total} %</span>
       </summary>
       <div className="border-t border-line-2">
-      {aviso && <p role="status" className="bg-ok-50 px-5 py-2.5 text-[13.5px] text-ok">{aviso}</p>}
+      {aviso && <p role="status" className="bg-ok-50 px-5 py-2.5 text-[14px] text-ok">{aviso}</p>}
       {actividades.length === 0 ? (
         <Vacio titulo="Sin etapas" />
       ) : (
@@ -249,7 +249,7 @@ function AvanceProyecto({ proyecto, actividades, editable, abierto, aviso }: { p
             {actividades.map((actividad) => (
                 <li key={actividad.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                   <div className="min-w-[180px] flex-1">
-                    <p className="text-[13.5px] font-semibold text-ink">{actividad.nombre}</p>
+                    <p className="text-[14px] font-semibold text-ink">{actividad.nombre}</p>
                     <p className="text-[12px] text-muted">{actividad.responsable} · {fechaCorta(actividad.fecha_inicio)} – {fechaCorta(actividad.fecha_fin)}</p>
                   </div>
                   <div>

@@ -31,7 +31,7 @@ export function PanelDecision({ registroId, estado }: { registroId: string; esta
 
   return (
     <div className="mt-4 border-t border-line-2 pt-4">
-      <label htmlFor="motivo" className="mb-1 block text-[12.5px] font-semibold text-ink">
+      <label htmlFor="motivo" className="mb-1 block text-[13px] font-semibold text-ink">
         {estado === "enviado" ? "Observación (obligatoria para observar)" : "Motivo de reapertura"}
       </label>
       <textarea
@@ -42,8 +42,8 @@ export function PanelDecision({ registroId, estado }: { registroId: string; esta
         className={textareaCls}
         placeholder={estado === "enviado" ? "Ej.: adjuntar evidencia del CRM" : "Ej.: corrección del importe de ventas"}
       />
-      {error && <p className="mt-2 text-[12.5px] text-bad">{error}</p>}
-      {ok && <p className="mt-2 text-[12.5px] font-semibold text-ok">{ok}</p>}
+      {error && <p className="mt-2 text-[13px] text-bad">{error}</p>}
+      {ok && <p className="mt-2 text-[13px] font-semibold text-ok">{ok}</p>}
       <div className="mt-3 flex flex-col gap-2">
         {estado === "enviado" ? (
           <>

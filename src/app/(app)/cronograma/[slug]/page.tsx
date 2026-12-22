@@ -30,7 +30,7 @@ function Lado({ tono, fuerte, sub, color }: { tono: Tono; fuerte: string; sub?: 
   return (
     <>
       <p className={cx("font-semibold", !color && TONO_TXT[tono])} style={{ color }}>{fuerte}</p>
-      {sub && <p className="text-[11.5px] text-muted">{sub}</p>}
+      {sub && <p className="text-[12px] text-muted">{sub}</p>}
     </>
   );
 }
@@ -62,7 +62,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
   const indVenc = cat.indicadores.find((i) => i.area_id === area.id && i.captura?.items?.modo === "vencimientos");
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader
         title={`Cronograma · ${area.nombre}`}
         subtitle={<span className="font-semibold text-ink">{slug === "sistemas" ? `Proyectos${elegida ? ` · ${elegida.nombre}` : ""}` : (elegida?.nombre ?? "Toda la corporación")}</span>}
@@ -72,7 +72,7 @@ export default async function CronogramaPage({ params, searchParams }: { params:
             <Link href={`/cronograma/${slug}?anio=${anio - 1}`} aria-label="Año anterior" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
               <ChevronLeft className="h-4 w-4" />
             </Link>
-            <span className="min-w-[56px] text-center text-[15px] font-bold tabular text-ink">{anio}</span>
+            <span className="min-w-[56px] text-center text-[16px] font-bold tabular text-ink">{anio}</span>
             <Link href={`/cronograma/${slug}?anio=${anio + 1}`} aria-label="Año siguiente" className="grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas">
               <ChevronRight className="h-4 w-4" />
             </Link>
@@ -89,10 +89,10 @@ export default async function CronogramaPage({ params, searchParams }: { params:
       </PageHeader>
 
       {slug === "inocuidad" && param(sp, "registrar") && puedeRegistrar(u, area.id) && indVenc?.captura?.items && (
-        <div id="registrar" className="mb-6 scroll-mt-20 rounded-[6px] border border-line bg-card shadow-card">
+        <div id="registrar" className="mb-6 scroll-mt-20 rounded-card border border-line bg-card shadow-card">
           <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
             <p className="text-[14px] font-semibold">Registrar renovación{elegida ? ` · ${elegida.nombre}` : ""}</p>
-            <Link href={`/cronograma/${slug}?anio=${anio}`} className="text-[12.5px] font-medium text-muted hover:text-ink">
+            <Link href={`/cronograma/${slug}?anio=${anio}`} className="text-[13px] font-medium text-muted hover:text-ink">
               Cerrar
             </Link>
           </div>
@@ -178,10 +178,10 @@ async function Vencimientos({ anio, hoy, empresas, ind }: { anio: number; hoy: s
             />
             {hechos.length > 0 && (
               <div className="border-t border-line-2">
-                <p className="px-5 pt-3.5 text-[13.5px] font-semibold text-ink">Lo hecho en {anio}</p>
+                <p className="px-5 pt-3.5 text-[14px] font-semibold text-ink">Lo hecho en {anio}</p>
                 <ul className="divide-y divide-line-2 px-5 pb-2">
                   {hechos.map((m) => (
-                    <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[13.5px]">
+                    <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-[14px]">
                       <Flag className="h-4 w-4 text-ok" fill="currentColor" aria-hidden />
                       <span className="w-[120px] text-ink-2">{fecha(m.fecha)}</span>
                       <span className="min-w-0 flex-1 font-medium text-ink">
@@ -307,30 +307,30 @@ function TarjetaProyecto({ x, etapas, hoy }: { x: Proyecto; etapas: Etapa[]; hoy
           <ChevronDown className="h-5 w-5 text-muted transition group-open:rotate-180" aria-hidden />
           <span className="min-w-[180px] flex-1">
             <span className="block text-[16px] font-semibold text-ink">{x.nombre}</span>
-            <span className="block text-[12.5px] text-muted">
+            <span className="block text-[13px] text-muted">
               {x.responsable} · {fecha(x.fecha_inicio)} – {fecha(x.fecha_fin)}
             </span>
             {x.enlace && (
-              <a href={x.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[12.5px] font-semibold text-brand hover:underline">
+              <a href={x.enlace} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-semibold text-brand hover:underline">
                 Abrir proyecto <ExternalLink className="h-3 w-3" />
               </a>
             )}
           </span>
           <span className="w-[200px]">
-            <span className="block text-[12.5px] text-muted">{actual ? `Fase actual: ${actual.nombre}` : termino ? "Todas las fases terminadas" : "Sin fases"}</span>
+            <span className="block text-[13px] text-muted">{actual ? `Fase actual: ${actual.nombre}` : termino ? "Todas las fases terminadas" : "Sin fases"}</span>
             <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-line-2" role="img" aria-label={`Avance: ${total} %`}>
               <span className={cx("block h-full rounded-full", atrasado ? "bg-bad" : termino && "bg-ok")} style={{ width: `${total}%`, background: atrasado || termino ? undefined : colorFase(actual?.nombre) }} />
             </span>
           </span>
           <span className="w-[130px] text-right">
-            <span className="block text-[20px] font-bold tabular text-ink">{total} %</span>
+            <span className="block text-[22px] font-bold tabular text-ink">{total} %</span>
             <span className={cx("block text-[12px]", atrasado ? "text-bad" : "text-muted")}>{estado}</span>
           </span>
         </summary>
         <div className="border-t border-line-2">
           {x.enlace && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-2 bg-tint px-5 py-2.5">
-              <span className="truncate text-[12.5px] text-muted">{x.enlace.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
+              <span className="truncate text-[13px] text-muted">{x.enlace.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>
               <a href={x.enlace} target="_blank" rel="noreferrer" className={btnSm.secondary}>
                 <ExternalLink className="h-4 w-4" /> Abrir proyecto
               </a>

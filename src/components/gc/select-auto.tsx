@@ -15,7 +15,7 @@ export function SelectAuto({ action, campos, valor, opciones, etiqueta, classNam
   const [pendiente, iniciar] = useTransition()
   return (
     <select aria-label={etiqueta} defaultValue={valor} disabled={pendiente}
-            className={cn('field h-8 w-auto py-0 pr-7 text-[12.5px]', pendiente && 'opacity-60', className)}
+            className={cn('field h-8 w-auto py-0 pr-7 text-[13px]', pendiente && 'opacity-60', className)}
             onChange={(e) => {
               const fd = new FormData()
               for (const [k, v] of Object.entries(campos)) fd.set(k, v)

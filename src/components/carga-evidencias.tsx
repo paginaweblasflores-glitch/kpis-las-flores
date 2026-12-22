@@ -109,14 +109,14 @@ export function ZonaCarga({
         role="button"
         aria-label="Pegar captura o soltar archivo aquí"
         title="Haz clic aquí y pega con Ctrl+V, o arrastra el archivo"
-        className="mt-2 flex items-center gap-2 rounded-xl border-[1.5px] border-dashed border-line px-3 py-2 text-[12.5px] text-muted outline-none focus:border-brand focus:bg-brand/5 focus:text-ink-2"
+        className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-[13px] text-muted outline-none focus:border-brand focus:bg-brand/5 focus:text-ink-2"
       >
         <ClipboardPaste className="h-4 w-4 shrink-0" />
         <span>
           Arrastra aquí la foto, PDF{conExcel ? " o Excel" : ""}, o haz clic aquí y pega una captura (<kbd className="font-semibold">Ctrl+V</kbd>)
         </span>
       </div>
-      {aviso && <p className="mt-1.5 text-[12.5px] text-bad">{aviso}</p>}
+      {aviso && <p className="mt-1.5 text-[13px] text-bad">{aviso}</p>}
     </div>
   );
 }

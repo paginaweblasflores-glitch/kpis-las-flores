@@ -72,7 +72,7 @@ export function SelectorFecha({ fecha, hoy, marcados }: { fecha: string; hoy: st
         aria-haspopup="dialog"
         aria-expanded={abierto}
         className={cx(
-          "inline-flex h-10 items-center gap-2 rounded-xl border-[1.5px] bg-white px-3.5 text-[14px] font-semibold text-ink shadow-card transition hover:border-brand",
+          "inline-flex h-10 items-center gap-2 rounded-xl border bg-white px-3.5 text-[14px] font-semibold text-ink shadow-card transition hover:border-brand",
           abierto ? "border-brand" : "border-line",
         )}
       >
@@ -102,7 +102,7 @@ export function SelectorFecha({ fecha, hoy, marcados }: { fecha: string; hoy: st
           </div>
           <div className="grid grid-cols-7 gap-0.5 text-center">
             {DIAS.map((d, i) => (
-              <span key={i} className="py-1 text-[11.5px] font-semibold text-muted">
+              <span key={i} className="py-1 text-[12px] font-semibold text-muted">
                 {d}
               </span>
             ))}
@@ -119,7 +119,7 @@ export function SelectorFecha({ fecha, hoy, marcados }: { fecha: string; hoy: st
                   onClick={() => ir(f)}
                   aria-current={elegido ? "date" : undefined}
                   className={cx(
-                    "relative grid h-9 place-items-center rounded-lg text-[13.5px] tabular transition",
+                    "relative grid h-9 place-items-center rounded-lg text-[14px] tabular transition",
                     elegido ? "bg-brand font-bold text-white" : futuro ? "text-faint" : "text-ink hover:bg-brand-50",
                     f === hoy && !elegido && "font-bold text-brand ring-1 ring-inset ring-brand-200",
                   )}

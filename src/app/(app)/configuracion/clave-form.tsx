@@ -60,7 +60,7 @@ export function ClaveForm() {
         </div>
       ))}
 
-      <button type="button" onClick={() => setVer((v) => !v)} className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-brand-texto hover:underline">
+      <button type="button" onClick={() => setVer((v) => !v)} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-brand-texto hover:underline">
         {ver ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {ver ? "Ocultar" : "Mostrar"} contraseñas
       </button>
 

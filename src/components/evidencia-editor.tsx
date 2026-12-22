@@ -80,7 +80,7 @@ export function EvidenciaEditor({
                   type="button"
                   onClick={() => void visor.abrir(valor, ev)}
                   title="Ver imagen"
-                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[13.5px] hover:border-brand"
+                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[14px] hover:border-brand"
                 >
                   <ImageIcon className="h-4 w-4 shrink-0 text-brand" />
                   <span className="truncate font-medium text-brand underline-offset-2 hover:underline">{nombreEvidencia(ev)}</span>
@@ -91,7 +91,7 @@ export function EvidenciaEditor({
                   type="button"
                   onClick={() => void abrirArchivo(ev)}
                   title="Abrir archivo"
-                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[13.5px] hover:border-brand"
+                  className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-line bg-tint px-3 text-left text-[14px] hover:border-brand"
                 >
                   <FileText className="h-4 w-4 shrink-0 text-bad" />
                   <span className="truncate font-medium text-brand underline-offset-2 hover:underline">{nombreEvidencia(ev)}</span>
@@ -128,7 +128,7 @@ export function EvidenciaEditor({
           ))}
         </ul>
       )}
-      {disabled && valor.length === 0 && <p className="text-[13.5px] text-muted">{archivo ? "Sin archivo" : "Sin evidencia"}</p>}
+      {disabled && valor.length === 0 && <p className="text-[14px] text-muted">{archivo ? "Sin archivo" : "Sin evidencia"}</p>}
       {!disabled && valor.length < MAX_EVIDENCIAS && (
         <div className="flex flex-wrap gap-2">
           <label className={cx(btnSm.secondary, "cursor-pointer", subiendo && "pointer-events-none opacity-55")}>
@@ -154,7 +154,7 @@ export function EvidenciaEditor({
           )}
         </div>
       )}
-      {error && <p className="mt-1.5 text-[12.5px] text-bad">{error}</p>}
+      {error && <p className="mt-1.5 text-[13px] text-bad">{error}</p>}
       {visor.visor}
     </ZonaCarga>
   );

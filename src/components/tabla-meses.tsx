@@ -23,10 +23,10 @@ export function TablaMeses({
   const filas = resultadosEmpresa(cat, ds, empresa, inds, ultimo.anio, ultimo.mes, periodos.length);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[13px]" style={{ minWidth: 260 + periodos.length * 74 }}>
+      <table className="w-full text-[14px]" style={{ minWidth: 260 + periodos.length * 74 }}>
         <thead>
-          <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
-            <th className="sticky left-0 bg-card px-5 py-2.5 font-semibold">Indicador</th>
+          <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
+            <th className="sticky left-0 bg-cabecera px-5 py-2.5 font-semibold">Indicador</th>
             {periodos.map((p) => (
               <th key={p.mes} className="px-2 py-2.5 text-right font-semibold">{MESES_CORTOS[p.mes - 1]}</th>
             ))}
@@ -37,12 +37,12 @@ export function TablaMeses({
             <tr key={x.indicador.id} className="border-b border-line-2 last:border-0 hover:bg-tint">
               <td className="sticky left-0 bg-card px-5 py-2.5">
                 <p className="font-medium text-ink">{x.indicador.nombre}</p>
-                {conArea && <p className="text-[11.5px] text-muted">{cat.areas.find((a) => a.id === x.indicador.area_id)?.nombre}</p>}
+                {conArea && <p className="text-[12px] text-muted">{cat.areas.find((a) => a.id === x.indicador.area_id)?.nombre}</p>}
               </td>
               {periodos.map((p) => {
                 const s = x.serie.find((q) => q.anio === p.anio && q.mes === p.mes);
                 return (
-                  <td key={p.mes} className={cx("px-2 py-2.5 text-right tabular", s?.valor == null ? "text-faint" : "font-semibold text-ink")}>
+                  <td key={p.mes} className={cx("px-2 py-2.5 text-right tabular", s?.valor == null ? "text-subtle" : "font-semibold text-ink")}>
                     {s?.valor == null ? "—" : fmtCompacto(s.valor, x.resultado.unidad)}
                   </td>
                 );

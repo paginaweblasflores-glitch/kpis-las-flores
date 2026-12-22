@@ -16,7 +16,7 @@ interface Fila {
   activo: boolean;
 }
 
-const UNIDAD: Record<string, string> = { porcentaje: "%", soles: "S/", numero: "", rating: "/ 5" };
+const UNIDAD: Record<string, string> = { porcentaje: "%", soles: "S/", numero: "", rating: "/\u00a05" };
 
 export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadores: Indicador[]; areas: Area[]; metas: Meta[]; editable: boolean }) {
   const [filas, setFilas] = useState<Record<number, Fila>>(() =>
@@ -77,7 +77,7 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
             <div className="overflow-x-auto">
               <table className="w-full min-w-[860px] text-[13px]">
                 <thead>
-                  <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                  <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                     <th className="px-5 py-2.5 font-semibold">Indicador</th>
                     <th className="px-3 py-2.5 font-semibold">Se evalúa sobre</th>
                     <th className="px-3 py-2.5 font-semibold">Condición</th>
@@ -135,7 +135,7 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
                             Guardar
                           </button>
                         )}
-                        {msg[i.id] && <p className={cx("mt-1 text-[11.5px]", msg[i.id].ok ? "text-ok" : "text-bad")}>{msg[i.id].t}</p>}
+                        {msg[i.id] && <p className={cx("mt-1 text-[12px]", msg[i.id].ok ? "text-ok" : "text-bad")}>{msg[i.id].t}</p>}
                       </td>
                     </tr>
                   );

@@ -120,7 +120,7 @@ export async function AreaDiaria({
   const rango = desde === hasta ? fechaLarga(desde) : `${fechaLarga(desde)} – ${fechaLarga(hasta)}`;
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader
         title={area.nombre}
         subtitle={
@@ -146,7 +146,7 @@ export async function AreaDiaria({
 
       <div className="space-y-6">
         {arriba}
-        {!inds.length && !arriba && <Card className="px-5 py-10 text-center text-[13.5px] text-muted">Esta área aún no tiene indicadores.</Card>}
+        {!inds.length && !arriba && <Card className="px-5 py-10 text-center text-[14px] text-muted">Esta área aún no tiene indicadores.</Card>}
         {inds.map((base) => {
           const ind = global ? base : paraEmpresa(base, empresas[0].id);
           const delInd = movs.filter((m) => m.indicador_id === ind.id);
@@ -154,8 +154,8 @@ export async function AreaDiaria({
           return (
             <Card key={ind.id} className="overflow-hidden break-inside-avoid">
               <div className="border-b border-line-2 px-5 py-4">
-                <h2 className="text-[16.5px] font-bold text-ink">{ind.nombre}</h2>
-                <p className="text-[13px] text-muted">{ind.resultado}</p>
+                <h2 className="text-[16px] font-bold text-ink">{ind.nombre}</h2>
+                <p className="mt-0.5 text-[13px] text-muted">{ind.resultado}</p>
               </div>
               {global ? (
                 <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
@@ -356,12 +356,12 @@ function DetalleIndicador({
   return (
     <>
       <div className={cx("grid grid-cols-1", conGrafico && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
-        <div className="p-5">
-          <p className="text-[12px] font-semibold uppercase tracking-wider text-muted">{r.titulo}</p>
-          <p className={cx("mt-1 text-[30px] font-bold tracking-[-0.02em] tabular", r.principal === null ? "text-[20px] text-muted" : "text-ink")}>
+        <div className="bg-tint p-5">
+          <p className="text-[14px] font-medium text-ink-2">{r.titulo}</p>
+          <p className={cx("mt-1.5 text-[28px] leading-tight font-bold tracking-[-0.02em] tabular", r.principal === null ? "text-[22px] text-muted" : "text-ink")}>
             {r.principal === null ? "Sin datos" : fmtNumero(r.principal, r.unidad)}
           </p>
-          <ul className="mt-2 space-y-1 text-[13.5px] text-ink-2">
+          <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[14px] text-ink-2">
             {r.lineas.map((l) => (
               <li key={l}>{l}</li>
             ))}
@@ -374,7 +374,7 @@ function DetalleIndicador({
             ) : g.datos.length ? (
               <GraficoDiario datos={g.datos} series={g.series} unidad={g.unidad} tipo={g.tipo} />
             ) : (
-              <p className="grid h-[200px] place-items-center text-[13.5px] text-muted">Sin registros en este rango</p>
+              <p className="grid h-[200px] place-items-center text-[14px] text-muted">Sin registros en este rango</p>
             )}
           </div>
         )}
@@ -398,13 +398,13 @@ function DetalleIndicador({
       {regs.length > 0 && (
         // Abierto solo si no hay ningún gráfico ni vista (precios, vencimientos, plan) arriba
         <details className="group border-t border-line-2" open={!conGrafico && !cap.items?.modo}>
-          <summary className="no-print cursor-pointer select-none px-5 py-3 text-[13px] font-semibold text-ink-2 hover:bg-tint">
+          <summary className="no-print cursor-pointer select-none px-5 py-3 text-[14px] font-semibold text-brand hover:bg-tint">
             {regs.length === 1 ? "Ver el registro" : `Ver los ${regs.length} registros`}
           </summary>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
-                <tr className="border-y border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                   <th className="px-5 py-2 font-semibold">Fecha</th>
                   {cap.texto && <th className="px-3 py-2 font-semibold">{cap.texto.label}</th>}
                   {cap.items && <th className="px-3 py-2 font-semibold">{plural(cap.items.label)}</th>}
@@ -436,7 +436,7 @@ function DetalleIndicador({
                           <ul className="space-y-1.5">
                             {itemsDe(ind, m).map((x, i) => (
                               <li key={i} className="whitespace-pre-line">
-                                {x.tipo && <span className="mr-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[11.5px] font-bold text-brand">{cap.items!.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}</span>}
+                                {x.tipo && <span className="mr-2 rounded-md bg-brand-50 px-1.5 py-0.5 text-[12px] font-bold text-brand">{cap.items!.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}</span>}
                                 {x.titulo}
                                 {x.ok !== undefined && (
                                   <span className={cx("ml-2 whitespace-nowrap text-[12px] font-semibold", x.ok ? "text-ok" : "text-bad")}>
@@ -454,11 +454,11 @@ function DetalleIndicador({
                                     <TablaConteo titulo={cap.items!.titulo.label} filas={x.tabla.map((t) => ({ id: t.id, nombre: t.nombre, kardex: String(t.kardex), stock: String(t.stock) }))} />
                                   </div>
                                 )}
-                                {evidenciaDe(ind, m, x, i) && <EvidenciaEnlaces texto={evidenciaDe(ind, m, x, i)} firmadas={firmadas} compacto className="text-[12.5px]" />}
+                                {evidenciaDe(ind, m, x, i) && <EvidenciaEnlaces texto={evidenciaDe(ind, m, x, i)} firmadas={firmadas} compacto className="text-[13px]" />}
                                 {(cap.items!.textos ?? []).map(
                                   (t) =>
                                     x.textos?.[t.key] && (
-                                      <span key={t.key} className="mt-0.5 block text-[12.5px] text-ink-2">
+                                      <span key={t.key} className="mt-0.5 block text-[13px] text-ink-2">
                                         <span className="font-semibold">{t.label}:</span> {x.textos[t.key]}
                                       </span>
                                     ),
@@ -541,9 +541,9 @@ function ResumenGlobal({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[560px] text-[13.5px]">
+      <table className="w-full min-w-[560px] text-[14px]">
         <thead>
-          <tr className="border-b border-line-2 bg-tint text-left text-[11px] uppercase tracking-wider text-muted">
+          <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
             <th className="px-5 py-2 font-semibold">Negocio</th>
             <th className="px-3 py-2 font-semibold">En el rango</th>
             <th className="px-3 py-2 font-semibold">Detalle</th>
@@ -563,7 +563,7 @@ function ResumenGlobal({
                   </Link>
                 </td>
                 <td className="px-3 py-2.5 text-[16px] font-bold tabular text-ink">{r.principal === null ? <span className="text-[14px] font-medium text-muted">Sin datos</span> : fmtNumero(r.principal, r.unidad)}</td>
-                <td className="px-3 py-2.5 text-[12.5px] text-ink-2">{r.lineas.join(" · ")}</td>
+                <td className="px-3 py-2.5 text-[13px] text-ink-2">{r.lineas.join(" · ")}</td>
                 <td className="px-3 py-2.5 text-ink-2">{ultimo ? fechaLarga(ultimo.fecha) : "—"}</td>
               </tr>
             );
@@ -606,9 +606,9 @@ function GraficosPorSerie({
               <p className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-ink">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} /> {s.nombre}
               </p>
-              <p className="text-[15px] font-bold tabular text-ink">{ultimo === null ? "—" : fmtNumero(ultimo, unidad)}</p>
+              <p className="text-[16px] font-bold tabular text-ink">{ultimo === null ? "—" : fmtNumero(ultimo, unidad)}</p>
             </div>
-            <p className={cx("text-[12.5px] font-semibold tabular", dif === null ? "text-muted" : dif === 0 ? "text-ink-2" : dif > 0 !== Boolean(menorEsMejor) ? "text-ok" : "text-bad")}>
+            <p className={cx("text-[13px] font-semibold tabular", dif === null ? "text-muted" : dif === 0 ? "text-ink-2" : dif > 0 !== Boolean(menorEsMejor) ? "text-ok" : "text-bad")}>
               {dif === null ? "Sin comparación" : `${dif > 0 ? "+" : dif < 0 ? "−" : ""}${fmtNumero(Math.abs(dif), unidad)}${pct !== null ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)} %)` : ""}`}
             </p>
             <GraficoDiario

@@ -39,7 +39,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
   const matriz = cat.empresas.map((e) => ({ e, res: resultadosEmpresa(cat, ds, e, cat.indicadores, anio, mes, 1) }));
 
   return (
-    <div className="mx-auto max-w-[1400px]">
+    <div className="w-full">
       <PageHeader
         title="Comparativo corporativo"
       >
@@ -71,7 +71,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
             />
           </div>
           <div className="space-y-3 border-t border-line-2 p-5 lg:border-l lg:border-t-0">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-muted">{periodoLabel(anio, mes)}</p>
+            <p className="text-[12px] font-semibold text-muted">{periodoLabel(anio, mes)}</p>
             {res.map(({ e, x }) => (
               <div key={e.id} className="rounded-xl border border-line-2 p-3">
                 <div className="flex items-center justify-between">
@@ -79,7 +79,7 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
                   <SemaforoBadge s={x.resultado.semaforo} />
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-end gap-2">
-                  <p className={cx("text-[20px] font-bold tabular", x.resultado.principal === null ? "text-[16px] text-muted" : "text-ink")}>
+                  <p className={cx("text-[22px] font-bold tabular", x.resultado.principal === null ? "text-[16px] text-muted" : "text-ink")}>
                     {textoPrincipal(x.resultado)}
                   </p>
                   {x.resultado.principal !== null && (
@@ -102,11 +102,11 @@ export default async function ComparativoPage({ searchParams }: { searchParams: 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-[13px]">
             <thead>
-              <tr className="border-b border-line-2 text-left text-[11.5px] uppercase tracking-wider text-muted">
+              <tr className="border-b border-cabecera-linea bg-cabecera text-left text-[13px] text-ink">
                 <th className="px-5 py-3 font-semibold">Área</th>
                 <th className="px-3 py-3 font-semibold">Indicador</th>
                 {cat.empresas.map((e) => (
-                  <th key={e.id} className="px-3 py-3 font-semibold normal-case tracking-normal">
+                  <th key={e.id} className="px-3 py-3 font-semibold">
                     <EmpresaChip empresa={e} className="text-[12px]" />
                   </th>
                 ))}

@@ -105,7 +105,7 @@ export function BuscarPersona({ id, name, nameNuevo, opciones, inicial = '', pla
           {filtradas.map((o, i) => (
             <li key={o.id} id={`${listId}-${i}`} data-i={i} role="option" aria-selected={o.id === elegido}
                 onMouseDown={(e) => { e.preventDefault(); elegir(i) }} onMouseEnter={() => setActivo(i)}
-                className={cn('flex cursor-pointer items-center gap-2 px-3 py-2 text-[13.5px]', i === activo && 'bg-card-2')}>
+                className={cn('flex cursor-pointer items-center gap-2 px-3 py-2 text-[14px]', i === activo && 'bg-card-2')}>
               <Check className={cn('size-3.5 shrink-0 text-brand-texto', o.id !== elegido && 'invisible')} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{o.nombre}</span>
@@ -116,7 +116,7 @@ export function BuscarPersona({ id, name, nameNuevo, opciones, inicial = '', pla
           {puedeNuevo && (
             <li id={`${listId}-${filtradas.length}`} data-i={filtradas.length} role="option" aria-selected={false}
                 onMouseDown={(e) => { e.preventDefault(); elegir(filtradas.length) }} onMouseEnter={() => setActivo(filtradas.length)}
-                className={cn('flex cursor-pointer items-center gap-2 border-t border-line px-3 py-2 text-[13.5px] text-brand-texto', activo === filtradas.length && 'bg-card-2')}>
+                className={cn('flex cursor-pointer items-center gap-2 border-t border-line px-3 py-2 text-[14px] text-brand-texto', activo === filtradas.length && 'bg-card-2')}>
               <UserPlus className="size-3.5 shrink-0" aria-hidden />
               <span className="truncate">Agregar «{texto.trim()}» como nuevo</span>
             </li>
