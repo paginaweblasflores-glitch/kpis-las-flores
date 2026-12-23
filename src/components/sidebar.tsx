@@ -120,7 +120,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         )}
         {p.areaUnica && <AreaUnica area={p.areaUnica} pathname={pathname} />}
 
-        {!p.areaUnica && <p className="mt-1 mb-1.5 px-3 text-[12px] font-semibold text-subtle">Panel de gerencia</p>}
+        {permisos.gerencia && <p className="mt-1 mb-1.5 px-3 text-[12px] font-semibold text-subtle">Panel de gerencia</p>}
         <div className="space-y-0.5">
           {permisos.panel && !p.areaUnica && (
             <ItemNav href="/" activo={pathname === "/"} icono={LayoutDashboard}>
