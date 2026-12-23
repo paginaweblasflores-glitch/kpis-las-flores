@@ -155,7 +155,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
 
         {!p.areaUnica && p.modulos.length > 0 && (
           <>
-            <p className="mt-4 mb-1.5 border-t border-line px-3 pt-4 text-[12px] font-semibold text-subtle">Áreas</p>
+            <p className="mt-5 mb-1.5 px-3 text-[12px] font-semibold text-subtle">Áreas</p>
             <div className="space-y-0.5">
               {p.modulos.map((a) => (
                 <div key={a.id} className="space-y-0.5">
@@ -167,7 +167,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
           </>
         )}
 
-        <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4 border-t border-line pt-4")}>
+        <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4")}>
           {/* Para un área, Reportes queda aquí, después de su trabajo diario */}
           {permisos.reportes && p.areaUnica && (
             <ItemNav href="/reportes" activo={pathname.startsWith("/reportes")} icono={FileSpreadsheet}>

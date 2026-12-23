@@ -56,7 +56,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
           <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-balance text-ink">{title}</h1>
           {subtitle && <div className="mt-1.5 text-[14px] text-muted">{subtitle}</div>}
         </div>
-        {children && <div className="flex max-w-full grow flex-wrap items-start gap-2 sm:justify-end">{children}</div>}
+        {children && <div className="flex max-w-full flex-wrap items-center gap-2">{children}</div>}
       </div>
     </header>
   );

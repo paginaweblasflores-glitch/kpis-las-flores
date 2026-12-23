@@ -63,7 +63,7 @@ export function SelectorVista({
   const flecha = "grid h-9 w-9 place-items-center rounded-lg text-ink-2 hover:bg-canvas disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <div className="mr-auto flex min-w-0 max-w-full flex-col gap-2">
+    <div className="flex min-w-0 max-w-full flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <div className="inline-flex items-center rounded-xl border border-line bg-white p-1 shadow-card" role="group" aria-label="Año">
           <button type="button" aria-label="Año anterior" disabled={anio <= anioMinimo} onClick={() => ir(anio - 1, v, vista ? n : 1)} className={flecha}>

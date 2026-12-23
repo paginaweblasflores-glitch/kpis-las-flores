@@ -23,10 +23,10 @@ typography:
 Los valores viven en `src/app/globals.css` (`@theme`). Las piezas comunes, en `src/components/ui.tsx` y `src/components/gc/ui.tsx`.
 
 - **Color.** Decisión del usuario (22/12/2026): familia grafito + petróleo + piedra. Se pueden afinar tonos, no pasar a otro color. Petróleo profundo `#143b48` (`bg-deep`) para la cifra principal y los totales. Petróleo solo para acción, enlaces y selección. Verde, ámbar y rojo solo para bien, atención y mal, siempre con ícono, signo o palabra. Las fases y series usan `src/lib/paleta.ts` en barras y gráficos, nunca en texto.
-- **Letra.** Una familia. Tamaños: 12, 13, 14, 16, 18, 22, 28 (título y cifra), 32 y 36 px (cifra principal). Encabezados de tabla en 13 px, sin mayúsculas.
+- **Letra.** Una familia. Tamaños: 12, 13, 14, 16, 18, 22, 28 (título) y 32 px (cifra de la ficha). Encabezados de tabla en 13 px, sin mayúsculas.
 - **Medidas.** Tarjetas 14 px de esquina; botones y campos 10 px y 40 px de alto; piezas pequeñas 8 px. Dos sombras: `shadow-card` y `shadow-pop`.
 - **Tablas.** Banda de encabezado, solo líneas horizontales, cifras tabulares alineadas a la derecha y luego su cambio. Total: `fila-total` (petróleo profundo), una por tabla.
-- **Jerarquía.** No todo pesa igual: en cada grupo de cifras (`src/components/cifra.tsx`) una es `principal` (oscura, 36 px) y las demás van en blanco. Densidad ordenada antes que aire de sobra.
+- **Organización.** Decisión del usuario (22/12/2026): los módulos y la forma de presentar los datos en cada pantalla no se reorganizan; el rediseño es solo de color y estilo. El Panel va en tablas, no en tarjetas de cifras.
 - **Ficha de indicador.** Cifra a la izquierda sobre petróleo profundo, gráfico a la derecha, registros plegados.
 - **Celular.** La página no se desplaza de lado; `min-w` de tablas cortas solo desde `sm`.
 - **Contraste.** Texto 4.5:1 o más, bordes de campo 3:1. Volver a medir al cambiar un color.
