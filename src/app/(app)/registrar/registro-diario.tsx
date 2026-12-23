@@ -314,14 +314,14 @@ function TarjetaIndicador({
 
   return (
     <section id={`ind-${ind.id}`} className="flex scroll-mt-6 flex-col overflow-hidden rounded-2xl border border-line bg-card shadow-card">
-      <header className="flex items-start gap-3 border-b border-line-2 px-5 py-4">
+      <header className="flex items-start gap-3 border-b border-cabecera-linea bg-cabecera px-5 py-4">
         <div className="min-w-0 flex-1">
-          <h3 className="text-[16px] font-semibold text-ink">{ind.nombre}</h3>
-          <p className="mt-0.5 text-[13px] text-muted">{ind.dato}</p>
+          <h3 className="text-[16px] font-bold text-ink">{ind.nombre}</h3>
+          <p className="mt-0.5 text-[13px] text-ink-2">{ind.dato}</p>
         </div>
         <div className="shrink-0 text-right">
           <p className="text-[12px] font-semibold text-muted">{mesLabel}</p>
-          <p className="text-[18px] font-bold tabular text-ink">{totalMes === null ? "—" : fmtNumero(totalMes, ind.unidad)}</p>
+          <p className="text-[22px] leading-tight font-bold tracking-[-0.02em] tabular text-brand-700">{totalMes === null ? "—" : fmtNumero(totalMes, ind.unidad)}</p>
           {ind.calculo === "ratio" && mes && <p className="text-[12px] text-muted">{detalleRatio(ind, mes)}</p>}
         </div>
       </header>

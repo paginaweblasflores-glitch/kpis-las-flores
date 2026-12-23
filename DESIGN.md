@@ -2,14 +2,14 @@
 name: Gestión Corporativa Las Flores
 description: Sistema interno de indicadores. Una pregunta por pantalla, la cifra primero y el detalle a un clic. Paleta «Secoya» (grafito, petróleo y piedra).
 colors:
-  accion-petroleo: "#2c5967"
-  menu-y-total-grafito: "#312d2a"
-  fondo-piedra: "#efece8"
+  accion-petroleo: "#1f5768"
+  menu-grafito: "#1f1c1a"
+  fondo-piedra: "#ebe7e2"
   tarjeta: "#ffffff"
-  cabecera-tabla: "#e8e3dd"
-  borde: "#ddd7d0"
-  borde-campo: "#918982"
-  tinta: "#1c1917"
+  cabecera-tabla: "#dce7ea"
+  borde: "#d8d1c9"
+  borde-campo: "#877e76"
+  tinta: "#171412"
   bien: "#2e7d32"
   atencion: "#8f5500"
   mal: "#b3261e"
@@ -22,10 +22,11 @@ typography:
 
 Los valores viven en `src/app/globals.css` (`@theme`). Las piezas comunes, en `src/components/ui.tsx` y `src/components/gc/ui.tsx`.
 
-- **Color.** Decisión del usuario (22/12/2026): se mantiene grafito + petróleo + piedra; no cambiar de color base. Petróleo solo para acción, enlaces y selección. Verde, ámbar y rojo solo para bien, atención y mal, siempre con ícono, signo o palabra. Las fases y series usan `src/lib/paleta.ts` en barras y gráficos, nunca en texto.
-- **Letra.** Una familia. Tamaños: 12, 13, 14, 16, 18, 22, 26 (título de pantalla) y 28 px (cifra). Encabezados de tabla en 13 px, sin mayúsculas.
+- **Color.** Decisión del usuario (22/12/2026): familia grafito + petróleo + piedra. Se pueden afinar tonos, no pasar a otro color. Petróleo profundo `#143b48` (`bg-deep`) para la cifra principal y los totales. Petróleo solo para acción, enlaces y selección. Verde, ámbar y rojo solo para bien, atención y mal, siempre con ícono, signo o palabra. Las fases y series usan `src/lib/paleta.ts` en barras y gráficos, nunca en texto.
+- **Letra.** Una familia. Tamaños: 12, 13, 14, 16, 18, 22, 28 (título y cifra), 32 y 36 px (cifra principal). Encabezados de tabla en 13 px, sin mayúsculas.
 - **Medidas.** Tarjetas 14 px de esquina; botones y campos 10 px y 40 px de alto; piezas pequeñas 8 px. Dos sombras: `shadow-card` y `shadow-pop`.
-- **Tablas.** Banda de encabezado, solo líneas horizontales, cifras tabulares alineadas a la derecha y luego su cambio. Total: `fila-total` (grafito), una por tabla.
-- **Ficha de indicador.** Cifra a la izquierda sobre fondo suave, gráfico a la derecha, registros plegados.
+- **Tablas.** Banda de encabezado, solo líneas horizontales, cifras tabulares alineadas a la derecha y luego su cambio. Total: `fila-total` (petróleo profundo), una por tabla.
+- **Jerarquía.** No todo pesa igual: en cada grupo de cifras (`src/components/cifra.tsx`) una es `principal` (oscura, 36 px) y las demás van en blanco. Densidad ordenada antes que aire de sobra.
+- **Ficha de indicador.** Cifra a la izquierda sobre petróleo profundo, gráfico a la derecha, registros plegados.
 - **Celular.** La página no se desplaza de lado; `min-w` de tablas cortas solo desde `sm`.
 - **Contraste.** Texto 4.5:1 o más, bordes de campo 3:1. Volver a medir al cambiar un color.

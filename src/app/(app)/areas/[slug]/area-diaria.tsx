@@ -356,12 +356,12 @@ function DetalleIndicador({
   return (
     <>
       <div className={cx("grid grid-cols-1", conGrafico && "lg:grid-cols-[300px_minmax(0,1fr)]")}>
-        <div className="bg-tint p-5">
-          <p className="text-[14px] font-medium text-ink-2">{r.titulo}</p>
-          <p className={cx("mt-1.5 text-[28px] leading-tight font-bold tracking-[-0.02em] tabular", r.principal === null ? "text-[22px] text-muted" : "text-ink")}>
+        <div className="bg-deep p-5 text-white print:bg-white print:text-ink">
+          <p className="text-[14px] font-medium text-white/80 print:text-ink-2">{r.titulo}</p>
+          <p className={cx("mt-1.5 text-[32px] leading-none font-bold tracking-[-0.025em] tabular", r.principal === null && "text-[22px]")}>
             {r.principal === null ? "Sin datos" : fmtNumero(r.principal, r.unidad)}
           </p>
-          <ul className="mt-3 space-y-1 border-t border-line pt-3 text-[14px] text-ink-2">
+          <ul className="mt-4 space-y-1 border-t border-white/20 pt-3 text-[14px] text-white/90 print:text-ink-2">
             {r.lineas.map((l) => (
               <li key={l}>{l}</li>
             ))}

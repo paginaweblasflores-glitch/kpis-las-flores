@@ -7,7 +7,7 @@ export function PageHeader({ titulo, subtitulo, children }: { titulo: string; su
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance">{titulo}</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-balance">{titulo}</h1>
         {subtitulo && <p className="mt-1.5 max-w-[90ch] text-[14px] text-muted">{subtitulo}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

@@ -17,7 +17,7 @@ export function Card({ className, children }: { className?: string; children: Re
 /** Ícono sobre fondo suave. */
 export function Medallon({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand", className)}>
+    <div className={cx("grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand text-white", className)}>
       {children}
     </div>
   );
@@ -53,7 +53,7 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
     <header className="mb-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance text-ink">{title}</h1>
+          <h1 className="text-[28px] leading-tight font-bold tracking-[-0.025em] text-balance text-ink">{title}</h1>
           {subtitle && <div className="mt-1.5 text-[14px] text-muted">{subtitle}</div>}
         </div>
         {children && <div className="flex max-w-full grow flex-wrap items-start gap-2 sm:justify-end">{children}</div>}
@@ -66,7 +66,7 @@ export function SectionTitle({ icon, children, right }: { icon?: React.ReactNode
   return (
     <div className="mb-3 mt-9 flex items-center gap-2 first:mt-0">
       {icon && <span className="text-brand">{icon}</span>}
-      <h2 className="flex-1 text-[16px] font-bold text-ink">{children}</h2>
+      <h2 className="flex-1 text-[18px] font-bold tracking-[-0.01em] text-ink">{children}</h2>
       {right}
     </div>
   );

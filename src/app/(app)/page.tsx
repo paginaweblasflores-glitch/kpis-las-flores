@@ -10,6 +10,7 @@ import { puedeRegistrar, veTodo } from "@/lib/permisos";
 import { PeriodoSelector } from "@/components/periodo-selector";
 import { SelectorVista } from "@/components/selector-vista";
 import { TablaMeses } from "@/components/tabla-meses";
+import { Cifra } from "@/components/cifra";
 import { textoCambio, textoPrincipal } from "@/components/kpi-card";
 import { AreaIcon } from "@/components/iconos";
 import { BotonVerAvisos } from "@/components/avisos-campana";
@@ -136,6 +137,32 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           {areasDiarias.length > 0 && (
             <>
               <SectionTitle icon={<ClipboardCheck className="h-4 w-4" />}>Registros de hoy por área</SectionTitle>
+              {empresas.length === 1 ? (
+                <Card>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                    {areasDiarias.map((a) => {
+                      const n = hoyPorArea.get(`${a.id}|${empresas[0].id}`) ?? 0;
+                      return (
+                        <li key={a.id} className="-mr-px -mb-px border-r border-b border-line-2">
+                          <Link href={`/areas/${a.slug}`} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-tint">
+                            <span className={cx("grid size-9 shrink-0 place-items-center rounded-lg", n ? "bg-brand text-white" : "bg-card-2 text-subtle")}>
+                              <AreaIcon icono={a.icono} className="h-[18px] w-[18px]" />
+                            </span>
+                            <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{a.nombre}</span>
+                            {n ? (
+                              <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-ok">
+                                <span className="h-2 w-2 rounded-full bg-ok" /> {n} {n === 1 ? "registro" : "registros"}
+                              </span>
+                            ) : (
+                              <span className="shrink-0 text-[13px] text-muted">Sin registros</span>
+                            )}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              ) : (
               <Card>
                 <div className="overflow-x-auto">
                   <table className="w-full sm:min-w-[520px] text-[14px]">
@@ -177,6 +204,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                   </table>
                 </div>
               </Card>
+              )}
             </>
           )}
         </>
@@ -262,12 +290,12 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
           ) : periodosVista.map((p) => {
             const qsPeriodo = qsDetalle(p.anio, p.mes);
             return (
-              <div key={`destacados-${p.mes}`}>
+              <div key={`destacados-${p.mes}`} className="mt-9">
                 <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {periodoLabel(p.anio, p.mes)}</SectionTitle>
                 {global ? (
                   <Destacadosglobal cat={cat} ds={ds} empresas={empresas} anio={p.anio} mes={p.mes} />
                 ) : (
-                  <Card className="divide-y divide-line-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {resultadosEmpresa(
                       cat,
                       ds,
@@ -275,41 +303,28 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                       DESTACADOS.map((c) => cat.indicadores.find((i) => i.codigo === c)!).filter(Boolean),
                       p.anio,
                       p.mes,
-                    ).map((x) => {
+                    ).map((x, i) => {
                       const area = cat.areas.find((a) => a.id === x.indicador.area_id)!;
                       const r = x.resultado;
                       const extra = r.extras.find((q) => q.unidad === "porcentaje");
                       return (
-                        <Link
+                        <Cifra
                           key={x.indicador.id}
+                          principal={i === 0}
+                          className={i === 0 ? "sm:col-span-2" : undefined}
                           href={`/areas/${area.slug}?${qsPeriodo}`}
-                          className="grid grid-cols-1 items-center gap-x-6 gap-y-2 px-5 py-4 transition hover:bg-tint sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_200px_minmax(0,1.3fr)]"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-[16px] font-semibold text-ink">{x.indicador.nombre}</p>
-                            <p className="text-[13px] text-muted">{area.nombre}</p>
-                          </div>
-                          <div>
-                            <p className={cx("text-[22px] font-bold tracking-[-0.01em] tabular", r.principal === null ? "text-[16px] font-semibold text-muted" : "text-ink")}>
-                              {textoPrincipal(r)}
-                            </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
-                              {r.principal !== null && <Tendencia texto={textoCambio(r)} favorable={r.favorable} cambio={r.variacion} />}
-                              {extra && extra.valor !== null && <span>{fmtNumero(extra.valor, "porcentaje")} {extra.label.replace("% ", "")}</span>}
-                            </div>
-                          </div>
-                          <dl className="hidden grid-cols-6 gap-1 lg:grid">
-                            {x.serie.slice(-6).map((s) => (
-                              <div key={`${s.anio}-${s.mes}`} className="rounded-lg bg-tint px-1.5 py-1.5 text-center">
-                                <dt className="text-[12px] text-muted">{MESES_CORTOS[s.mes - 1]}</dt>
-                                <dd className="truncate text-[12px] font-semibold tabular text-ink-2">{s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad)}</dd>
-                              </div>
-                            ))}
-                          </dl>
-                        </Link>
+                          nombre={x.indicador.nombre}
+                          nota={area.nombre}
+                          icono={<AreaIcon icono={area.icono} className="h-[18px] w-[18px]" />}
+                          valor={textoPrincipal(r)}
+                          sinDato={r.principal === null}
+                          cambio={r.principal === null ? null : { texto: textoCambio(r), favorable: r.favorable, variacion: r.variacion }}
+                          extra={extra && extra.valor !== null ? `${fmtNumero(extra.valor, "porcentaje")} ${extra.label.replace("% ", "")}` : null}
+                          meses={x.serie.slice(-6).map((s) => ({ mes: MESES_CORTOS[s.mes - 1], valor: s.valor, texto: s.valor === null ? "—" : fmtCompacto(s.valor, r.unidad) }))}
+                        />
                       );
                     })}
-                  </Card>
+                  </div>
                 )}
               </div>
             );
@@ -348,6 +363,34 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
                 <section key={`areas-${p.mes}`} className="space-y-4">
                   {areas.map((a) => {
                     const inds = cat.indicadores.filter((i) => i.area_id === a.id);
+                    if (!veTodo(u) && empresas.length === 1 && inds.length > 0)
+                      return (
+                        <div key={a.id}>
+                          <div className="mb-3 flex items-center gap-2.5">
+                            <span className="grid size-8 place-items-center rounded-lg bg-brand text-white">
+                              <AreaIcon icono={a.icono} className="h-4 w-4" />
+                            </span>
+                            <h3 className="flex-1 text-[16px] font-bold text-ink">{a.nombre}</h3>
+                            <Link href={`/areas/${a.slug}?${qsPeriodo}`} className="inline-flex items-center gap-1 text-[14px] font-semibold text-brand hover:underline">
+                              Ver detalle <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            {resultadosEmpresa(cat, ds, empresas[0], inds, p.anio, p.mes, 1).map(({ indicador, resultado: r }, i) => (
+                              <Cifra
+                                key={indicador.id}
+                                principal={i === 0}
+                                className={i === 0 && inds.length % 2 === 1 ? "sm:col-span-2" : undefined}
+                                nombre={indicador.nombre}
+                                valor={textoPrincipal(r)}
+                                sinDato={r.principal === null}
+                                cambio={r.principal === null ? null : { texto: textoCambio(r), favorable: r.favorable, variacion: r.variacion }}
+                                semaforo={r.semaforo}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      );
                     return (
                       <Card key={a.id}>
                         <CardHeader

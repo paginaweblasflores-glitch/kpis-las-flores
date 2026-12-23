@@ -84,7 +84,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         p.abierto ? "translate-x-0" : "-translate-x-full",
       )}
     >
-      <div className="flex h-16 items-center justify-between px-4">
+      <div className="mb-3 flex h-16 items-center justify-between border-b border-line px-4">
         <Link href="/" className="flex items-center gap-2.5 rounded-md focus-visible:outline-offset-4">
           <span className="grid size-9 place-items-center rounded-full bg-white">
             <Image src={unico?.icono ?? "/logos/corporacion-circle.png"} alt="" width={unico ? 21 : 28} height={unico ? 21 : 28} />
@@ -100,7 +100,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
       </div>
 
       {!unico && (
-        <div className="px-3 pt-1 pb-3">
+        <div className="px-3 pb-3">
           <SelectorNegocio key={p.empresaSel} empresas={p.empresas} sel={p.empresaSel} />
         </div>
       )}
@@ -122,7 +122,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
         )}
         {p.areaUnica && <AreaUnica area={p.areaUnica} pathname={pathname} />}
 
-        {!p.areaUnica && <p className="mt-1 mb-1.5 px-2.5 text-[12px] font-medium text-subtle">Panel de gerencia</p>}
+        {!p.areaUnica && <p className="mt-1 mb-1.5 px-3 text-[12px] font-semibold text-subtle">Panel de gerencia</p>}
         <div className="space-y-0.5">
           {permisos.panel && !p.areaUnica && (
             <ItemNav href="/" activo={pathname === "/"} icono={LayoutDashboard}>
@@ -155,7 +155,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
 
         {!p.areaUnica && p.modulos.length > 0 && (
           <>
-            <p className="mt-5 mb-1.5 px-2.5 text-[12px] font-medium text-subtle">Áreas</p>
+            <p className="mt-4 mb-1.5 border-t border-line px-3 pt-4 text-[12px] font-semibold text-subtle">Áreas</p>
             <div className="space-y-0.5">
               {p.modulos.map((a) => (
                 <div key={a.id} className="space-y-0.5">
@@ -167,7 +167,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
           </>
         )}
 
-        <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4")}>
+        <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4 border-t border-line pt-4")}>
           {/* Para un área, Reportes queda aquí, después de su trabajo diario */}
           {permisos.reportes && p.areaUnica && (
             <ItemNav href="/reportes" activo={pathname.startsWith("/reportes")} icono={FileSpreadsheet}>
@@ -216,10 +216,10 @@ function ItemNav({ href, activo, icono: Icono, children, sub }: { href: string; 
       className={cn(
         "group flex items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150",
         sub ? "min-h-9 py-1.5" : "min-h-10 py-2",
-        activo ? "bg-card-2 font-semibold text-ink" : "text-muted hover:bg-card hover:text-ink",
+        activo ? "bg-[#1f5768] font-semibold text-white" : "font-medium text-muted hover:bg-card hover:text-ink",
       )}
     >
-      <Icono className={cn("size-[18px] shrink-0", activo ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
+      <Icono className={cn("size-[18px] shrink-0", activo ? "text-white" : "text-subtle group-hover:text-ink")} />
       <span className="leading-snug">{children}</span>
     </Link>
   );
@@ -273,7 +273,7 @@ function GrupoArea({ area, secciones = seccionesDeArea(area.slug).filter((s) => 
       <button
         onClick={() => setManual({ en: pathname, abierto: !abierto })}
         aria-expanded={abierto}
-        className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150", dentro ? "font-medium text-ink" : "text-muted hover:bg-card hover:text-ink")}
+        className={cn("group flex h-10 w-full items-center gap-3 rounded-lg px-3 text-[14px] transition-colors duration-150", dentro ? "font-semibold text-ink" : "font-medium text-muted hover:bg-card hover:text-ink")}
       >
         <AreaIcon icono={area.icono} className={cn("size-[18px] shrink-0", dentro ? "text-brand-texto" : "text-subtle")} />
         <span className="flex-1 truncate text-left">{area.nombre}</span>
@@ -357,10 +357,10 @@ function GrupoLista({
                 aria-current={esActivo(href) ? "page" : undefined}
                 className={cn(
                   "group flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14px] transition-colors duration-150",
-                  esActivo(href) ? "bg-card-2 font-semibold text-ink" : "text-muted hover:bg-card hover:text-ink",
+                  esActivo(href) ? "bg-[#1f5768] font-semibold text-white" : "text-muted hover:bg-card hover:text-ink",
                 )}
               >
-                <AreaIcon icono={a.icono} className={cn("size-[18px] shrink-0", esActivo(href) ? "text-brand-texto" : "text-subtle group-hover:text-muted")} />
+                <AreaIcon icono={a.icono} className={cn("size-[18px] shrink-0", esActivo(href) ? "text-white" : "text-subtle group-hover:text-ink")} />
                 <span className="truncate">{a.nombre}</span>
               </Link>
             );

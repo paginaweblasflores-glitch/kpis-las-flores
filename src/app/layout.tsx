@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   appleWebApp: { title: "Las Flores" },
 };
 
-export const viewport: Viewport = { themeColor: "#312d2a" };
+export const viewport: Viewport = { themeColor: "#1f1c1a" };
 
 /**
  * Aplicativo instalable: registra sw.js y guarda el aviso de instalación del navegador, que llega una

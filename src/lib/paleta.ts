@@ -9,7 +9,7 @@ export const SERIE = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#0
 export const colorSerie = (i: number) => SERIE[((i % SERIE.length) + SERIE.length) % SERIE.length];
 
 /** Gráficas de una sola serie: siempre el petróleo del sistema */
-export const COLOR_UNICO = "#3a7f8c";
+export const COLOR_UNICO = "#2f7a8b";
 
 /** Elementos de apoyo: discretos y en gris, para que destaquen los datos */
 export const NEUTRO = {

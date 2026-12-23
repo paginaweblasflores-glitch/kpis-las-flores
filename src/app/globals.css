@@ -3,9 +3,10 @@
 /* =====================================================================
    Gestión Corporativa · Las Flores: diseño del sistema de indicadores.
    Una pregunta por pantalla, la cifra primero y el detalle a un clic.
-     Petróleo #2C5967  acción, enlaces y selección (color propio del sistema)
-     Grafito  #312D2A  menú lateral y filas de total
-     Piedra   #EFECE8  fondo; las tarjetas van en blanco para que se despeguen
+     Petróleo #1F5768  acción, enlaces y selección (color propio del sistema)
+     Grafito  #1F1C1A  menú lateral
+     Profundo #143B48  cifra principal y filas de total
+     Piedra   #EBE7E2  fondo; las tarjetas van en blanco para que se despeguen
    Verde, ámbar y rojo SOLO dicen bien, atención y mal. Letra: 12, 13, 14, 16, 18, 22, 26 y 28 px.
    Contraste medido: texto 4.6:1 o más; bordes de campos 3.2:1.
    ===================================================================== */
@@ -16,59 +17,60 @@
   --text-xs--line-height: 1.125rem;
 
   /* Acción: petróleo (el de siempre) */
-  --color-brand: #2c5967;
-  --color-brand-50: #e9f1f2;
-  --color-brand-100: #d3e3e6;
-  --color-brand-200: #a9c7cd;
-  --color-brand-400: #3a7f8c;
-  --color-brand-500: #2c5967;
-  --color-brand-600: #234a56;
-  --color-brand-700: #1b3c46;
-  --color-brand-texto: #2c5967; /* en la barra oscura se aclara */
+  --color-brand: #1f5768;
+  --color-brand-50: #e3eef1;
+  --color-brand-100: #c9dfe4;
+  --color-brand-200: #9cc2cb;
+  --color-brand-400: #2f7a8b;
+  --color-brand-500: #1f5768;
+  --color-brand-600: #174655;
+  --color-brand-700: #103643;
+  --color-brand-texto: #1f5768; /* en la barra oscura se aclara */
 
   /* Lo seleccionado */
-  --color-gold: #3a7f8c;
-  --color-gold-50: #e9f1f2;
-  --color-gold-100: #d3e3e6;
+  --color-gold: #2f7a8b;
+  --color-gold-50: #e3eef1;
+  --color-gold-100: #c9dfe4;
 
   /* Oscuros y neutros cálidos */
-  --color-void: #312d2a;
-  --color-gluon: #3a3532;
+  --color-void: #1f1c1a;
+  --color-gluon: #2b2725;
   --color-slate: #4a4541;
   --color-dusty: #8f8781;
   --color-snow: #ffffff;
 
   /* Texto */
-  --color-ink: #1c1917;
-  --color-ink-2: #4a4541;
-  --color-muted: #5c5650;
-  --color-subtle: #69625c;
+  --color-ink: #171412;
+  --color-ink-2: #413b36;
+  --color-muted: #574f49;
+  --color-subtle: #655d56;
   --color-faint: #8f8781;
 
   /* Superficies: cada capa se distingue de la siguiente */
-  --color-bg: #efece8;
-  --color-canvas: #efece8;
+  --color-bg: #ebe7e2;
+  --color-canvas: #ebe7e2;
   --color-card: #ffffff;
-  --color-card-2: #f3f0ec;
-  --color-tint: #f8f6f3;
-  --color-cabecera: #e8e3dd;
-  --color-cabecera-linea: #cbc3ba;
-  --color-line: #ddd7d0;
-  --color-line-2: #e9e5e0;
-  --color-line-strong: #bdb4ab;
+  --color-card-2: #f2efeb;
+  --color-tint: #f7f5f2;
+  --color-cabecera: #dce7ea;
+  --color-cabecera-linea: #a9c0c7;
+  --color-line: #d8d1c9;
+  --color-line-2: #e6e1db;
+  --color-line-strong: #b3a99f;
   --color-field: #ffffff;
-  --color-field-line: #918982;
+  --color-field-line: #877e76;
 
   /* La cifra final (fila de total): texto blanco encima */
-  --color-total: #312d2a;
-  --color-total-tenue: #cdc6be;
+  --color-deep: #143b48; /* cifra principal y filas de total: petróleo profundo */
+  --color-total: #143b48;
+  --color-total-tenue: #b9d0d7;
 
   /* Barra lateral */
-  --color-side: #312d2a;
-  --color-side-2: #3a3532;
-  --color-side-3: #47423e;
+  --color-side: #1f1c1a;
+  --color-side-2: #2b2725;
+  --color-side-3: #3a3532;
   --color-side-ink: #fcfbfa;
-  --color-side-muted: #cdc6be;
+  --color-side-muted: #d9d2ca;
 
   /* Estados */
   --color-ok: #2e7d32;
@@ -165,13 +167,13 @@
 
   /* Zona oscura (barra lateral, cabecera del login): los mismos componentes con la paleta oscura */
   .zona-oscura {
-    --color-card: #3a3532;
-    --color-card-2: #47423e;
-    --color-line: #47423e;
-    --color-line-strong: #5a534e;
+    --color-card: #2b2725;
+    --color-card-2: #3a3532;
+    --color-line: #35302d;
+    --color-line-strong: #4d4641;
     --color-ink: #ffffff;
-    --color-muted: #cdc6be;
-    --color-subtle: #a89f97; /* 5.2:1 sobre grafito */
+    --color-muted: #ddd6ce;
+    --color-subtle: #a89f97; /* 6.6:1 sobre grafito */
     --color-brand-texto: #8cc3cf;
     color: var(--color-ink);
     color-scheme: dark;
