@@ -13,7 +13,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const area = cat.areas.find((a) => a.id === u.area_id);
   const rolLabel = u.rol === "area" && area ? `Responsable · ${area.nombre}` : ROL_LABEL[u.rol];
   const visibles = areasVisibles(u, cat.areas);
-  const modulos = visibles.filter((a) => tieneModulo(a.slug));
   const gerencia = u.rol === "gerencia";
   // Un área con módulo ya no registra los indicadores que su módulo llena
   const porRegistrar = cat.indicadores.filter((i) => i.area_id === u.area_id && !INDICADORES_DEL_MODULO.includes(i.codigo));
@@ -25,7 +24,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       empresas={cat.empresas}
       empresaSel={empresaSel}
       areas={visibles}
-      modulos={modulos}
       // Si el cronograma ya está dentro del módulo del área, no se repite en «Panel de gerencia»
       conCronograma={visibles.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug) && !seccionesDeArea(a.slug).some((x) => x.href === `/cronograma/${a.slug}`))}
       areaUnica={u.rol === "area" && area && tieneModulo(area.slug) ? area : null}

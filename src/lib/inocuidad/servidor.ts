@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { db } from "@/lib/supabase";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
@@ -15,12 +15,14 @@ export const TAG_INOCUIDAD = "inocuidad";
 
 /**
  * Contexto de cada pantalla del módulo: el usuario, el área, el negocio activo y qué puede hacer.
- * Ver: quien ve el área (Inocuidad, Gerencia, Administración, Sistemas). Escribir: solo Inocuidad.
+ * Ver y escribir: solo Inocuidad.
  */
 export const contextoInocuidad = cache(async () => {
   const [u, cat, sel] = await Promise.all([requerirUsuario(), obtenerCatalogo(), empresaSeleccionada()]);
   const area = cat.areas.find((a) => a.slug === SLUG);
   if (!area || !puedeVerArea(u, area.id)) notFound();
+  // Las tareas del módulo son solo de Inocuidad; Gerencia y Administración ven sus indicadores
+  if (u.area_id !== area.id) redirect(`/areas/${SLUG}`);
   const empresa = cat.empresas.find((e) => e.slug === sel) ?? cat.empresas[0];
   const indicadores = cat.indicadores.filter((i) => i.area_id === area.id);
   const ind = (codigo: string) => indicadores.find((i) => i.codigo === codigo) ?? null;

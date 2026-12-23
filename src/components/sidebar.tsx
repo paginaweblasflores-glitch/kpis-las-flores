@@ -37,8 +37,6 @@ export interface ShellProps {
   empresaSel: string;
   /** Áreas cuyos indicadores puede ver */
   areas: Area[];
-  /** Áreas con módulo de trabajo que puede ver (Inocuidad…) */
-  modulos: Area[];
   /** Áreas con cronograma anual (Gantt) */
   conCronograma: Area[];
   /** Usuario de una sola área con módulo: ve sus secciones directamente */
@@ -152,20 +150,6 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
             </ItemNav>
           )}
         </div>
-
-        {!p.areaUnica && p.modulos.length > 0 && (
-          <>
-            <p className="mt-5 mb-1.5 px-3 text-[12px] font-semibold text-subtle">Áreas</p>
-            <div className="space-y-0.5">
-              {p.modulos.map((a) => (
-                <div key={a.id} className="space-y-0.5">
-                  <GrupoArea area={a} pathname={pathname} />
-                  <SeccionesAparte area={a} pathname={pathname} />
-                </div>
-              ))}
-            </div>
-          </>
-        )}
 
         <div className={cn("space-y-0.5", p.areaUnica ? "mt-0.5" : "mt-4")}>
           {/* Para un área, Reportes queda aquí, después de su trabajo diario */}
@@ -488,8 +472,7 @@ function Topbar(p: ShellProps & { pathname: string; abrir: () => void }) {
   const { pathname } = p;
   const local = p.empresas.find((e) => e.slug === p.empresaSel);
   const [seg1, seg2, seg3] = pathname.split("/").filter(Boolean);
-  const todas = [...p.areas, ...p.modulos];
-  const area = (seg1 === "areas" || seg1 === "cronograma") && seg2 ? todas.find((a) => a.slug === seg2) : undefined;
+  const area = (seg1 === "areas" || seg1 === "cronograma") && seg2 ? p.areas.find((a) => a.slug === seg2) : undefined;
   const seccion = area && seg1 === "areas" ? seccionesDeArea(area.slug).find((s) => s.slug === (seg3 ?? "")) : undefined;
   const titulo = seg1 === "cronograma" ? (area && seccionesDeArea(area.slug).find((x) => x.href === `/cronograma/${area.slug}`)?.nombre) ?? "Cronograma anual" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
 
