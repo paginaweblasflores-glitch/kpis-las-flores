@@ -24,8 +24,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       empresas={cat.empresas}
       empresaSel={empresaSel}
       areas={visibles}
-      // Si el cronograma ya está dentro del módulo del área, no se repite en «Panel de gerencia»
-      conCronograma={visibles.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug) && !seccionesDeArea(a.slug).some((x) => x.href === `/cronograma/${a.slug}`))}
+      // Inocuidad ya tiene su cronograma entre sus tareas: a ella no se le repite; los demás lo ven en el grupo
+      conCronograma={visibles.filter((a) => AREAS_CON_CRONOGRAMA.includes(a.slug) && !(a.id === u.area_id && seccionesDeArea(a.slug).some((x) => x.href === `/cronograma/${a.slug}`)))}
       areaUnica={u.rol === "area" && area && tieneModulo(area.slug) ? area : null}
       permisos={{
         panel: !gerencia,

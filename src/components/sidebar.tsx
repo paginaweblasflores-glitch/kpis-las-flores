@@ -133,7 +133,7 @@ function Sidebar(p: ShellProps & { pathname: string; abierto: boolean; cerrar: (
             </ItemNav>
           )}
           {!p.areaUnica && <GrupoLista icono={BarChart3} label="Indicadores" base="/areas" areas={p.areas} pathname={pathname} abiertoInicial={permisos.gerencia} exacto />}
-          {p.conCronograma.length > 0 && <GrupoLista icono={CalendarRange} label="Cronograma anual" base="/cronograma" areas={p.conCronograma} pathname={pathname} />}
+          {p.conCronograma.length > 0 && <GrupoLista icono={CalendarRange} label="Cronograma" base="/cronograma" areas={p.conCronograma} pathname={pathname} />}
           {permisos.comparativo && (
             <ItemNav href="/comparativo" activo={pathname.startsWith("/comparativo")} icono={GitCompareArrows}>
               Comparativo
@@ -286,7 +286,7 @@ function GrupoArea({ area, secciones = seccionesDeArea(area.slug).filter((s) => 
   );
 }
 
-/** Lista de áreas bajo un mismo enlace (Indicadores, Cronograma anual). */
+/** Grupo desplegable con una entrada por área (Indicadores, Cronograma). */
 function GrupoLista({
   icono: Icono,
   label,
@@ -314,7 +314,7 @@ function GrupoLista({
     const href = `${base}/${areas[0].slug}`;
     return (
       <ItemNav href={href} activo={esActivo(href)} icono={Icono}>
-        {label} · {areas[0].nombre}
+        {base === "/cronograma" ? label : `${label} · ${areas[0].nombre}`}
       </ItemNav>
     );
   }
@@ -474,7 +474,7 @@ function Topbar(p: ShellProps & { pathname: string; abrir: () => void }) {
   const [seg1, seg2, seg3] = pathname.split("/").filter(Boolean);
   const area = (seg1 === "areas" || seg1 === "cronograma") && seg2 ? p.areas.find((a) => a.slug === seg2) : undefined;
   const seccion = area && seg1 === "areas" ? seccionesDeArea(area.slug).find((s) => s.slug === (seg3 ?? "")) : undefined;
-  const titulo = seg1 === "cronograma" ? (area && seccionesDeArea(area.slug).find((x) => x.href === `/cronograma/${area.slug}`)?.nombre) ?? "Cronograma anual" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
+  const titulo = seg1 === "cronograma" ? (area && seccionesDeArea(area.slug).find((x) => x.href === `/cronograma/${area.slug}`)?.nombre) ?? "Cronograma" : seccion?.nombre ?? (seg1 === "areas" ? "Indicadores" : PAGINAS.find(([r]) => pathname.startsWith(r))?.[1] ?? "Panel principal");
 
   return (
     <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-card px-4 sm:px-6 lg:px-8">
