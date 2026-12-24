@@ -82,6 +82,9 @@ function sumar(vals: (number | null | undefined)[]) {
   return vals.reduce<number>((a, b) => a + (isNum(b) ? b : 0), 0);
 }
 
+/** Un ratio en % va por 100; en soles es un promedio (venta / platos). */
+export const factorRatio = (ind: Pick<Indicador, "unidad">) => (ind.unidad === "porcentaje" ? 100 : 1);
+
 /** Campos obligatorios sin dato. */
 export function camposFaltantes(ind: Indicador, valores: Valores | undefined) {
   return ind.campos.filter((c) => !c.opcional && !isNum(valores?.[c.key]));
@@ -141,7 +144,8 @@ function calcularBase(ind: Indicador, v: Valores): Base {
       }
       if (incompleto) return { principal: null, desglose };
       if (den === 0) return { principal: null, detalle: `${num} de ${den}`, motivo: "Base igual a cero", desglose };
-      return { principal: (num / den) * 100, detalle: `${fmtN(num)} de ${fmtN(den)}`, desglose };
+      const f = factorRatio(ind);
+      return { principal: (num / den) * f, detalle: f === 1 ? `S/ ${fmtN(num)} entre ${fmtN(den)}` : `${fmtN(num)} de ${fmtN(den)}`, desglose };
     }
     case "rating": {
       const cal = v.calificacion;

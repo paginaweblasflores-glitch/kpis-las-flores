@@ -96,7 +96,7 @@ export function MetasAdmin({ indicadores, areas, metas, editable }: { indicadore
                         <p className="font-semibold text-ink">{i.nombre}</p>
                       </td>
                       <td className="px-3 py-2 text-[12px] text-ink-2">
-                        {i.calculo === "saldo" ? "% de resolución" : i.calculo === "ratio" ? "% de cumplimiento" : i.calculo === "rating" ? "Calificación" : "Valor del mes"}
+                        {i.calculo === "saldo" ? "% de resolución" : i.calculo === "ratio" ? (i.unidad === "soles" ? "Promedio" : i.sentido === "menor" ? "% del total" : "% de cumplimiento") : i.calculo === "rating" ? "Calificación" : "Valor del mes"}
                       </td>
                       <td className="px-3 py-2">
                         <Desplegable

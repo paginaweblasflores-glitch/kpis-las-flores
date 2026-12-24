@@ -237,7 +237,11 @@ function resumenRango(ind: Indicador, movs: Movimiento[], previo: Movimiento | n
     if (cap.items?.modo === "plan") titulo = `Plan ${periodo.hasta.slice(0, 4)}`;
     if (cap.items?.modo === "precios") titulo = "Productos con precio";
     if (cap.items?.modo === "vencimientos") titulo = `Al día (${fechaCorta(periodo.hasta)})`;
-    lineas.push(`${fmtNumero(agg[num.key] ?? 0)} ${num.label.toLowerCase()} de ${fmtNumero(agg[den.key] ?? 0)} ${den.label.toLowerCase()}`);
+    lineas.push(
+      ind.unidad === "soles"
+        ? `${fmtNumero(agg[num.key] ?? 0, "soles")} entre ${fmtNumero(agg[den.key] ?? 0)} ${den.label.toLowerCase()}`
+        : `${fmtNumero(agg[num.key] ?? 0)} ${num.label.toLowerCase()} de ${fmtNumero(agg[den.key] ?? 0)} ${den.label.toLowerCase()}`,
+    );
   }
 
   // Totales (CRM, seguidores): cuánto creció en el rango

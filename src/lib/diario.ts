@@ -5,6 +5,7 @@
  * se cuentan los convenios, etc. Así el resto del sistema (panel,
  * indicadores, % sobre ventas) sigue trabajando con valores mensuales.
  */
+import { factorRatio } from "./kpi";
 import type { Area, Indicador, ItemLinea, ItemsCaptura, Movimiento, Valores } from "./types";
 
 /** Clave del total por red dentro de los valores: gastado_facebook, gastado_tiktok... */
@@ -340,7 +341,7 @@ export function principalDe(ind: Indicador, v: Valores | null): number | null {
       const den = ind.campos.find((c) => c.rol === "den");
       const n = num ? v[num.key] : null;
       const d = den ? v[den.key] : null;
-      return isNum(n) && isNum(d) && d > 0 ? (n / d) * 100 : null;
+      return isNum(n) && isNum(d) && d > 0 ? (n / d) * factorRatio(ind) : null;
     }
     case "rating":
       return isNum(v.calificacion) ? v.calificacion : null;

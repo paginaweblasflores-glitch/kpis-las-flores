@@ -839,6 +839,7 @@ function detalleRatio(ind: Indicador, v: Record<string, number | null>) {
   const num = ind.campos.find((c) => c.rol === "num");
   const den = ind.campos.find((c) => c.rol === "den");
   if (!num || !den) return "";
+  if (ind.unidad === "soles") return `${fmtNumero(v[num.key] ?? 0, "soles")} entre ${v[den.key] == null ? "—" : fmtNumero(v[den.key]!)}`;
   const u = num.unidad === "soles" ? "soles" : "numero";
   return `${fmtNumero(v[num.key] ?? 0, u)} de ${v[den.key] == null ? "—" : fmtNumero(v[den.key]!, u)}`;
 }
