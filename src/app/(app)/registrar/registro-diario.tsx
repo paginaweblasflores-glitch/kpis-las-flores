@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarRange, Check, ChevronDown, Lock, Paperclip, Pencil, Plus, Save, Trash2, Wallet, X } from "lucide-react";
-import { agregar, finDeMes, itemsDe, nombreUnidad, partesFecha, plural, principalDe, semanaDe, textoSemana, totalLinea, usaHistorial } from "@/lib/diario";
+import { agregar, finDeMes, itemsDe, partesFecha, principalDe, semanaDe, textoSemana, usaHistorial } from "@/lib/diario";
 import { esArchivoEvidencia, esEvidenciaValida, esImagenEvidencia, partirEvidencias } from "@/lib/evidencia";
 import { fmtNumero } from "@/lib/format";
 import { btn, btnSm, cx, inputCls, labelCls } from "@/components/ui";
@@ -16,6 +16,8 @@ import { CronogramaVencimientos, PlanAnual } from "@/components/cronograma";
 import { eliminarMovimiento, guardarMovimiento, guardarPrecio } from "./diario-actions";
 import { EditarLista, ItemsEditor, itemVacio, itemsForm, type ItemForm } from "./items-editor";
 import { PreciosEditor } from "./precios-editor";
+import { RevisionEstado } from "@/components/revision-estado";
+import { resumenRegistro } from "@/lib/resumen-registro";
 import type { Captura, Indicador, LineaDetalle, Movimiento, UnidadCampo } from "@/lib/types";
 
 const aNumero = (s: string): number | null => {
@@ -43,6 +45,8 @@ export function RegistroDiario(props: {
   movimientos: Movimiento[];
   fecha: string;
   mesLabel: string;
+  /** Administración valida los registros: lo que se guarda queda por validar */
+  conRevision?: boolean;
   /** Una sola columna: hay otro contenido al lado (Sistemas) */
   unaColumna?: boolean;
 }) {
@@ -77,7 +81,14 @@ export function RegistroDiario(props: {
             mesLabel={props.mesLabel}
             movs={delInd}
             existente={delDia ?? null}
-            onGuardado={(m) => setMovs((l) => [m, ...l.filter((x) => x.id !== m.id)])}
+            onGuardado={(m) =>
+              setMovs((l) => {
+                // Lo nuevo y lo corregido quedan por validar; lo anterior a la validación sigue sin estado
+                const antes = l.find((x) => x.id === m.id);
+                const revision = props.conRevision && (!antes || antes.revision) ? { estado: "pendiente" as const, motivo: null } : null;
+                return [{ ...m, revision }, ...l.filter((x) => x.id !== m.id)];
+              })
+            }
             onBorrado={(id) => setMovs((l) => l.filter((x) => x.id !== id))}
           />
         );
@@ -681,6 +692,13 @@ function TarjetaIndicador({
         </div>
       )}
 
+      {existente?.revision?.estado === "observado" && (
+        <p className="mx-5 mb-5 rounded-lg bg-bad-50 px-3.5 py-2.5 text-[13px] text-ink">
+          <RevisionEstado revision={existente.revision} className="mr-2" />
+          {existente.revision.motivo} Corrige el registro y vuelve a quedar por validar.
+        </p>
+      )}
+
       {/* Registros del mes: clic en uno para verlo o editarlo */}
       <div className="mt-auto border-t border-line-2 bg-tint">
         {registros.length === 0 ? (
@@ -702,7 +720,8 @@ function TarjetaIndicador({
                       <span className={cx("shrink-0 capitalize", porRango ? "w-[150px]" : "w-[86px]", actual ? "font-semibold text-brand" : "text-ink-2")}>
                         {porRango && m.fecha_hasta && m.fecha_hasta !== m.fecha ? `${fechaCorta(m.fecha)} – ${fechaCorta(m.fecha_hasta)}` : fechaCorta(m.fecha)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumen(ind, m)}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium tabular text-ink">{resumenRegistro(ind, m)}</span>
+                      <RevisionEstado revision={m.revision} className="shrink-0" />
                     </button>
                     {nEv > 0 && (
                       <button
@@ -842,28 +861,6 @@ function detalleRatio(ind: Indicador, v: Record<string, number | null>) {
   if (ind.unidad === "soles") return `${fmtNumero(v[num.key] ?? 0, "soles")} entre ${v[den.key] == null ? "—" : fmtNumero(v[den.key]!)}`;
   const u = num.unidad === "soles" ? "soles" : "numero";
   return `${fmtNumero(v[num.key] ?? 0, u)} de ${v[den.key] == null ? "—" : fmtNumero(v[den.key]!, u)}`;
-}
-
-/** Texto corto de un registro para la lista. */
-function resumen(ind: Indicador, m: Movimiento) {
-  const cap = ind.captura!;
-  const partes: string[] = [];
-  if (m.detalle) partes.push(m.detalle);
-  const items = itemsDe(ind, m);
-  if (items.length) partes.push(items.map((x) => `${x.tipo ? `${cap.items?.tipos?.find((t) => t.key === x.tipo)?.label ?? x.tipo}: ` : ""}${x.titulo}${x.ok === undefined ? "" : x.ok ? " ✓" : " ✗"}${x.numero == null ? "" : ind.captura?.items?.numero?.unidad === "soles" ? ` ${fmtNumero(x.numero, "soles")}${x.cantidad == null ? "" : ` × ${fmtNumero(x.cantidad)}${(() => { const u = nombreUnidad(ind.captura?.items?.opciones?.find((o) => o.id === x.opcion)?.unidad, x.cantidad); return u ? ` ${u}` : ""; })()} = ${fmtNumero(Math.round(x.numero * x.cantidad * 100) / 100, "soles")}`}` : ` (${x.numero})`}`).join(", "));
-  if (cap.lineas) {
-    const l = m.lineas ?? [];
-    const total = fmtNumero(m.valores[cap.lineas.key] ?? l.reduce<number>((s, x) => s + totalLinea(x), 0), cap.lineas.unidad);
-    const titulos = l.flatMap((x) => (typeof x === "number" || !x.titulo ? [] : [x.titulo]));
-    if (titulos.length) partes.push(`${titulos.join(", ")} · ${total}`);
-    else partes.push(l.length > 1 ? `${l.length} ${plural(cap.lineas.label).toLowerCase()} · ${total}` : total);
-  }
-  for (const c of cap.campos ?? []) {
-    const v = m.valores[c.key];
-    if (v == null) continue;
-    partes.push(`${c.label.replace(/ \(.*\)$/, "").replace(/ del día| de la semana| en el CRM/, "")}: ${fmtNumero(v, c.unidad)}`);
-  }
-  return partes.join(" · ");
 }
 
 /** Campo numérico con la unidad a un costado (S/, N.º, de 5). Bloqueado: se lee, no se edita. */

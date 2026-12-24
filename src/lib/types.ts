@@ -158,6 +158,13 @@ export interface LineaDetalle {
   dias?: Record<string, number>;
 }
 
+export type EstadoRevision = "pendiente" | "validado" | "observado";
+/** Validación de un registro diario por Administración */
+export interface Revision {
+  estado: EstadoRevision;
+  motivo: string | null;
+}
+
 export interface Movimiento {
   id: string;
   empresa_id: number;
@@ -174,6 +181,8 @@ export interface Movimiento {
   evidencia: string | null;
   creado_por: string | null;
   creado_en: string;
+  /** Sin valor: es anterior a la validación */
+  revision?: Revision | null;
 }
 
 export interface Indicador {

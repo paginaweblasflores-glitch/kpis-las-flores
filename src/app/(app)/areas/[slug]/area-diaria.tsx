@@ -1,3 +1,5 @@
+import { RevisionEstado } from "@/components/revision-estado";
+import { estadosRevision } from "@/lib/revision";
 import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download, UserCheck } from "lucide-react";
 import { db } from "@/lib/supabase";
@@ -67,17 +69,21 @@ export async function AreaDiaria({
   const mesSeleccionado = param(sp, "vista") === "mes" && parteDeRango(desde, hasta, hoy, "mes")?.vista === "mes";
 
   const inds = indicadores.filter((i) => i.captura);
-  const { data } = await db()
-    .from("movimientos")
-    .select(COLUMNAS)
-    .eq("area_id", area.id)
-    .in("empresa_id", empresas.map((e) => e.id))
-    .gte("fecha", desde)
-    .lte("fecha", hasta)
-    .order("fecha", { ascending: false })
-    .order("creado_en", { ascending: false })
-    .limit(5000);
-  const movs = (data ?? []) as Movimiento[];
+  const [{ data }, revisiones] = await Promise.all([
+    db()
+      .from("movimientos")
+      .select(COLUMNAS)
+      .eq("area_id", area.id)
+      .in("empresa_id", empresas.map((e) => e.id))
+      .gte("fecha", desde)
+      .lte("fecha", hasta)
+      .order("fecha", { ascending: false })
+      .order("creado_en", { ascending: false })
+      .limit(5000),
+    // El estado de validación se ve en la lista de registros de un solo negocio
+    global ? null : estadosRevision(area.id, empresas.map((e) => e.id), desde, hasta),
+  ]);
+  const movs = ((data ?? []) as Movimiento[]).map((m) => ({ ...m, revision: revisiones?.get(m.id) ?? null }));
 
   // Totales (CRM, seguidores): último registro ANTES del rango, para medir el crecimiento desde ahí
   const idsStock = inds.filter((i) => camposStock(i).length && i.calculo !== "rating").map((i) => i.id);
@@ -433,6 +439,8 @@ function DetalleIndicador({
                       <td className="whitespace-nowrap px-5 py-2 font-medium text-ink">
                         {fechaLarga(m.fecha)}
                         {m.fecha_hasta && m.fecha_hasta !== m.fecha && <span className="block text-[12px] font-normal text-muted">al {fechaLarga(m.fecha_hasta)}</span>}
+                        <RevisionEstado revision={m.revision} className="mt-0.5 flex!" />
+                        {m.revision?.motivo && <span className="block max-w-[220px] text-[12px] font-normal whitespace-normal text-ink-2">{m.revision.motivo}</span>}
                       </td>
                       {cap.texto && <td className="px-3 py-2 text-ink">{m.detalle}</td>}
                       {cap.items && (

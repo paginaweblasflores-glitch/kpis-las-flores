@@ -1,7 +1,6 @@
 import { Shell } from "@/components/sidebar";
 import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
-import { esDiaria } from "@/lib/diario";
 import { AREAS_CON_CRONOGRAMA } from "@/lib/cronograma";
 import { INDICADORES_DEL_MODULO, seccionesDeArea, tieneModulo } from "@/lib/modulos";
 import { ROL_LABEL, areasVisibles, puedeRegistrar, veTodo, veValidacion } from "@/lib/permisos";
@@ -31,7 +30,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         panel: !gerencia,
         registrar: puedeRegistrar(u) && porRegistrar.length > 0,
         comparativo: veTodo(u) && !gerencia && cat.empresas.length > 1,
-        validacion: veValidacion(u) && !gerencia && cat.areas.some((a) => !esDiaria(a)),
+        validacion: veValidacion(u),
         reportes: !gerencia,
         gerencia,
       }}

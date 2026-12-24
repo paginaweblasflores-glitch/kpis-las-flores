@@ -1,3 +1,4 @@
+import { estadosRevision } from "@/lib/revision";
 import Link from "next/link";
 import Image from "next/image";
 import { redirect } from "next/navigation";
@@ -318,16 +319,19 @@ async function RegistrarDiario({
   const atras = new Date(Date.UTC(anio, mes - 1, dia) - 92 * 864e5).toISOString().slice(0, 10);
   const desde = [inicioMes, sem.lunes, atras].sort()[0];
   const hasta = sem.domingo > finMes ? sem.domingo : finMes;
-  const { data } = await db()
-    .from("movimientos")
-    .select("id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
-    .eq("empresa_id", empresa.id)
-    .eq("area_id", area.id)
-    .gte("fecha", desde)
-    .lte("fecha", hasta)
-    .order("fecha", { ascending: false })
-    .order("creado_en", { ascending: false })
-    .limit(3000);
+  const [{ data }, revisiones] = await Promise.all([
+    db()
+      .from("movimientos")
+      .select("id, empresa_id, area_id, indicador_id, fecha, fecha_hasta, tipo, valores, lineas, detalle, evidencia, creado_por, creado_en")
+      .eq("empresa_id", empresa.id)
+      .eq("area_id", area.id)
+      .gte("fecha", desde)
+      .lte("fecha", hasta)
+      .order("fecha", { ascending: false })
+      .order("creado_en", { ascending: false })
+      .limit(3000),
+    estadosRevision(area.id, [empresa.id], desde, hasta),
+  ]);
   const movimientos = (data ?? []) as Movimiento[];
   // Plan anual y vencimientos: hace falta todo su historial, no solo el mes
   const conHistorial = inds.filter(usaHistorial).map((i) => i.id);
@@ -350,7 +354,8 @@ async function RegistrarDiario({
       empresaId={empresa.id}
       areaId={area.id}
       indicadores={inds.filter((i) => i.captura).map((i) => paraEmpresa(i, empresa.id))}
-      movimientos={movimientos}
+      movimientos={movimientos.map((m) => ({ ...m, revision: revisiones?.get(m.id) ?? null }))}
+      conRevision={revisiones !== null}
       fecha={fecha}
       mesLabel={MESES[mes - 1]}
       unaColumna={area.slug === "sistemas"}
