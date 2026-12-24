@@ -9,6 +9,7 @@ import { hoyLima } from "@/lib/diario";
 import { catalogoCompleto } from "@/lib/catalogo";
 import { INDICADORES_DEL_MODULO } from "@/lib/modulos";
 import type { UsuarioSesion } from "@/lib/permisos";
+import { porResponder } from "@/lib/comentarios";
 import { VISTA, alcanceRevision, filtroAlcance } from "@/lib/revision";
 import { recordatoriosInocuidad } from "@/lib/inocuidad/avisos";
 
@@ -80,6 +81,37 @@ async function avisosValidacion(u: UsuarioSesion): Promise<Omit<AvisoItem, "nuev
   return items;
 }
 
+/** Al área, lo que Gerencia le comentó en un indicador; a Gerencia, lo que el área le respondió. */
+async function avisosComentarios(u: UsuarioSesion): Promise<Omit<AvisoItem, "nuevo">[]> {
+  const gerencia = u.rol === "gerencia";
+  if (!gerencia && !u.area_id) return [];
+  const cat = await obtenerCatalogo();
+  let q = db()
+    .from("comentarios_indicador")
+    .select("id, empresa_id, area_id, indicador_id, de_gerencia, tipo, texto")
+    .in("empresa_id", cat.empresas.map((e) => e.id))
+    .order("creado_en", { ascending: false })
+    .limit(500);
+  if (!gerencia) q = q.eq("area_id", u.area_id!);
+  const { data } = await q;
+  return porResponder(data ?? [], gerencia).flatMap((c) => {
+    const ind = cat.indicadores.find((i) => i.id === c.indicador_id);
+    const empresa = cat.empresas.find((e) => e.id === c.empresa_id);
+    const area = cat.areas.find((a) => a.id === c.area_id);
+    if (!ind || !empresa || !area) return [];
+    return {
+      clave: `comentario:${c.id}`,
+      tipo: gerencia ? "Respuesta" : "Comentario de Gerencia",
+      severidad: c.tipo === "conforme" ? ("media" as const) : ("alta" as const),
+      titulo: gerencia ? `${area.nombre} respondió: ${ind.nombre}` : c.tipo === "conforme" ? `Gerencia dio su conformidad: ${ind.nombre}` : `Gerencia comentó: ${ind.nombre}`,
+      detalle: c.texto.length > 140 ? `${c.texto.slice(0, 140)}…` : c.texto,
+      empresa: empresa.nombre,
+      area: area.nombre,
+      href: `/ir?empresa=${empresa.slug}&to=${encodeURIComponent(`/areas/${area.slug}?indicador=${ind.id}`)}`,
+    };
+  });
+}
+
 /**
  * Avisos del mes cerrado para la campana. Se pide desde el navegador DESPUÉS de mostrar la página
  * (nunca en el layout), y usa los datos en caché: no frena la navegación.
@@ -87,7 +119,7 @@ async function avisosValidacion(u: UsuarioSesion): Promise<Omit<AvisoItem, "nuev
 export async function obtenerAvisos(): Promise<Avisos> {
   const u = await requerirUsuario();
   const catalogo = obtenerCatalogo();
-  const [cat, ds, dsPropio, vistos, modulo, validacion] = await Promise.all([
+  const [cat, ds, dsPropio, vistos, modulo, validacion, comentarios] = await Promise.all([
     catalogo,
     obtenerDataset(),
     u.rol !== "gerencia" && u.area_id ? obtenerDataset(true, u.area_id) : Promise.resolve(null),
@@ -95,6 +127,7 @@ export async function obtenerAvisos(): Promise<Avisos> {
     // Recordatorios del módulo de Inocuidad (actividades, inspección, vencimientos, uniformes)
     catalogo.then((c) => recordatoriosInocuidad(u, c, hoyLima())).catch(() => []),
     avisosValidacion(u).catch(() => []),
+    avisosComentarios(u).catch(() => []),
   ]);
   const { anio, mes } = periodoPorDefecto();
   const { empresas, areas } = alcance(u, cat, "global");
@@ -116,7 +149,7 @@ export async function obtenerAvisos(): Promise<Avisos> {
   const area = cat.areas.find((a) => a.slug === "inocuidad")?.nombre ?? "Inocuidad";
   for (const r of modulo)
     if (!vistos.get(r.clave)) items.unshift({ ...r, tipo: "Recordatorio", area, nuevo: !vistos.has(r.clave) });
-  for (const r of [...validacion].reverse()) if (!vistos.get(r.clave)) items.unshift({ ...r, nuevo: !vistos.has(r.clave) });
+  for (const r of [...comentarios, ...validacion].reverse()) if (!vistos.get(r.clave)) items.unshift({ ...r, nuevo: !vistos.has(r.clave) });
 
   return { periodo: periodoLabel(anio, mes), items, nuevos: items.filter((i) => i.nuevo).length };
 }

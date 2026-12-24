@@ -1,5 +1,7 @@
 import { RevisionEstado } from "@/components/revision-estado";
+import { comentariosDe, type Comentario } from "@/lib/comentarios";
 import { estadosRevision } from "@/lib/revision";
+import { Conversacion } from "./conversacion";
 import Link from "next/link";
 import { CalendarRange, ClipboardPen, Download, UserCheck } from "lucide-react";
 import { db } from "@/lib/supabase";
@@ -44,6 +46,7 @@ export async function AreaDiaria({
   arriba,
   anual = false,
   gerencia = false,
+  propia = false,
   responsable = null,
 }: {
   area: Area;
@@ -58,6 +61,8 @@ export async function AreaDiaria({
   anual?: boolean;
   /** Gerencia: solo Trimestre, Semestre y Año */
   gerencia?: boolean;
+  /** Es el área del usuario: responde los comentarios de Gerencia */
+  propia?: boolean;
   /** Responsable designado del área */
   responsable?: string | null;
 }) {
@@ -69,7 +74,7 @@ export async function AreaDiaria({
   const mesSeleccionado = param(sp, "vista") === "mes" && parteDeRango(desde, hasta, hoy, "mes")?.vista === "mes";
 
   const inds = indicadores.filter((i) => i.captura);
-  const [{ data }, revisiones] = await Promise.all([
+  const [{ data }, revisiones, comentarios] = await Promise.all([
     db()
       .from("movimientos")
       .select(COLUMNAS)
@@ -82,6 +87,7 @@ export async function AreaDiaria({
       .limit(5000),
     // El estado de validación se ve en la lista de registros de un solo negocio
     global ? null : estadosRevision(area.id, empresas.map((e) => e.id), desde, hasta),
+    comentariosDe(area.id, empresas.map((e) => e.id)),
   ]);
   const movs = ((data ?? []) as Movimiento[]).map((m) => ({ ...m, revision: revisiones?.get(m.id) ?? null }));
 
@@ -164,9 +170,20 @@ export async function AreaDiaria({
                 <p className="mt-0.5 text-[13px] text-muted">{ind.resultado}</p>
               </div>
               {global ? (
-                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} />
+                <ResumenGlobal ind={ind} empresas={empresas} movs={delInd} hist={hist} periodo={periodo} previos={previos} destino={`/areas/${area.slug}?desde=${desde}&hasta=${hasta}`} comentarios={comentarios?.filter((c) => c.indicador_id === ind.id) ?? null} comenta={gerencia} />
               ) : (
                 <DetalleIndicador ind={ind} movs={delInd} hist={hist} periodo={periodo} previo={previos.get(`${empresas[0].id}|${ind.id}`) ?? null} mesSeleccionado={mesSeleccionado} firmadas={firmadas} color={COLOR_UNICO} />
+              )}
+              {!global && comentarios && (
+                <Conversacion
+                  key={`${empresas[0].id}-${param(sp, "indicador") === String(ind.id)}`}
+                  indicadorId={ind.id}
+                  empresaId={empresas[0].id}
+                  area={area.nombre}
+                  mensajes={comentarios.filter((c) => c.indicador_id === ind.id)}
+                  soy={gerencia ? "gerencia" : propia ? "area" : "lector"}
+                  abierta={param(sp, "indicador") === String(ind.id)}
+                />
               )}
             </Card>
           );
@@ -542,6 +559,8 @@ function ResumenGlobal({
   periodo,
   previos,
   destino,
+  comentarios,
+  comenta,
 }: {
   ind: Indicador;
   empresas: Empresa[];
@@ -550,7 +569,11 @@ function ResumenGlobal({
   periodo: Periodo;
   previos: Map<string, Movimiento>;
   destino: string;
+  /** Comentarios de Gerencia en este indicador; null: aún sin activar */
+  comentarios: Comentario[] | null;
+  comenta: boolean;
 }) {
+  const conComentarios = comentarios !== null && (comenta || comentarios.length > 0);
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[560px] text-[14px]">
@@ -560,6 +583,7 @@ function ResumenGlobal({
             <th className="px-3 py-2 font-semibold">En el rango</th>
             <th className="px-3 py-2 font-semibold">Detalle</th>
             <th className="px-3 py-2 font-semibold">Último registro</th>
+            {conComentarios && <th className="no-print px-3 py-2 font-semibold">Comentarios</th>}
           </tr>
         </thead>
         <tbody>
@@ -567,6 +591,7 @@ function ResumenGlobal({
             const delE = movs.filter((m) => m.empresa_id === e.id);
             const r = resumenRango(paraEmpresa(ind, e.id), delE, previos.get(`${e.id}|${ind.id}`) ?? null, hist?.filter((m) => m.empresa_id === e.id) ?? null, periodo);
             const ultimo = registrosDe(delE)[0];
+            const nCom = comentarios?.filter((c) => c.empresa_id === e.id).length ?? 0;
             return (
               <tr key={e.id} className="border-b border-line-2 last:border-0">
                 <td className="px-5 py-2.5">
@@ -577,6 +602,17 @@ function ResumenGlobal({
                 <td className="px-3 py-2.5 text-[16px] font-bold tabular text-ink">{r.principal === null ? <span className="text-[14px] font-medium text-muted">Sin datos</span> : fmtNumero(r.principal, r.unidad)}</td>
                 <td className="px-3 py-2.5 text-[13px] text-ink-2">{r.lineas.join(" · ")}</td>
                 <td className="px-3 py-2.5 text-ink-2">{ultimo ? fechaLarga(ultimo.fecha) : "—"}</td>
+                {conComentarios && (
+                  <td className="no-print px-3 py-2.5">
+                    {nCom > 0 || comenta ? (
+                      <Link prefetch={false} href={`/ir?empresa=${e.slug}&to=${encodeURIComponent(`${destino}&indicador=${ind.id}`)}`} className="font-semibold text-brand hover:underline">
+                        {nCom > 0 ? `Ver ${nCom}` : "Comentar"}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
               </tr>
             );
           })}
