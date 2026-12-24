@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo, responsableDeArea } from "@/lib/data";
-import { vencimientosA } from "@/lib/diario";
+import { paraEmpresa, vencimientosA } from "@/lib/diario";
 import { EVIDENCIAS_BUCKET } from "@/lib/evidencia";
 import { sumarDias } from "@/lib/gc";
 import type { Empresa, ItemLinea } from "@/lib/types";
@@ -23,7 +23,10 @@ async function datosInforme(empresa: Empresa, fila: HojaInforme, hoy: string): P
   const s = db();
   const cat = await obtenerCatalogo();
   const area = cat.areas.find((a) => a.slug === SLUG)!;
-  const ind = (codigo: string) => cat.indicadores.find((i) => i.area_id === area.id && i.codigo === codigo);
+  const ind = (codigo: string) => {
+    const i = cat.indicadores.find((x) => x.area_id === area.id && x.codigo === codigo);
+    return i && paraEmpresa(i, empresa.id);
+  };
   const iv = ind("vencimientos");
   const ic = ind("capacitaciones_inocuidad");
   const [hoja, puntos, responsable, anteriores, movs, entregas, acts, regs] = await Promise.all([

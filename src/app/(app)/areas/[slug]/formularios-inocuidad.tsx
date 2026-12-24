@@ -173,7 +173,7 @@ export function FormCapacitacion({ areaId, opciones, hoy, obligatoria, inicial =
   );
 }
 
-/** Agregar una capacitación al plan del año (la lista del indicador «Capacitaciones», igual para los tres negocios). */
+/** Agregar una capacitación al plan del año (la lista del indicador «Capacitaciones»; Hotel Umaru lleva la suya). */
 export function FormPlan({ indicadorId, opciones }: { indicadorId: number; opciones: { id: string; nombre: string }[] }) {
   const router = useRouter();
   const [nombre, setNombre] = useState("");

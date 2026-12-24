@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase";
-import { vencimientosA } from "@/lib/diario";
+import { paraEmpresa, vencimientosA } from "@/lib/diario";
 import { domingoDe, fechaCorta, lunesDe, sumarDias } from "@/lib/gc";
 import type { Catalogo } from "@/lib/types";
 import type { UsuarioSesion } from "@/lib/permisos";
@@ -88,7 +88,7 @@ export async function recordatoriosInocuidad(u: UsuarioSesion, cat: Catalogo, ho
     if (ind?.captura?.items) {
       const propios = (movs.data ?? []).filter((m) => m.empresa_id === e.id);
       if (propios.length)
-        for (const v of vencimientosA(ind.captura.items, propios, hoy)) {
+        for (const v of vencimientosA(paraEmpresa(ind, e.id).captura!.items!, propios, hoy)) {
           if (v.estado !== "vencido" && v.estado !== "por_vencer") continue;
           out.push({
             clave: `ino-venc:${e.id}:${v.id}:${v.vence}`,

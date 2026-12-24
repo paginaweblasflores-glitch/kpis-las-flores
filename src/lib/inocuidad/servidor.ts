@@ -7,6 +7,7 @@ import { empresaSeleccionada, requerirUsuario } from "@/lib/auth";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar, puedeVerArea } from "@/lib/permisos";
 import type { Indicador } from "@/lib/types";
+import { paraEmpresa } from "@/lib/diario";
 import { hoyISO } from "@/lib/gc";
 import { zonaTextoAlDia, type Inspeccion, type Punto } from "./core";
 
@@ -24,7 +25,7 @@ export const contextoInocuidad = cache(async () => {
   // Las tareas del módulo son solo de Inocuidad; Gerencia y Administración ven sus indicadores
   if (u.area_id !== area.id) redirect(`/areas/${SLUG}`);
   const empresa = cat.empresas.find((e) => e.slug === sel) ?? cat.empresas[0];
-  const indicadores = cat.indicadores.filter((i) => i.area_id === area.id);
+  const indicadores = cat.indicadores.filter((i) => i.area_id === area.id).map((i) => paraEmpresa(i, empresa.id));
   const ind = (codigo: string) => indicadores.find((i) => i.codigo === codigo) ?? null;
   return {
     u,

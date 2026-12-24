@@ -71,6 +71,8 @@ export interface ItemsCaptura {
   titulo: { label: string; ayuda?: string; largo?: boolean };
   /** Si existe, el título se elige de esta lista (la edita el área) */
   opciones?: OpcionLista[];
+  /** Lista propia de un negocio aparte (id del negocio → su lista); sin ella vale «opciones» */
+  listas?: Record<string, OpcionLista[]>;
   /** En vez del título, una tabla de productos con Kardex, Stock actual y la diferencia calculada */
   tabla?: { id: string; nombre: string }[];
   /** Cada fila es de un tipo (BPM, PHS), con sus propias cuentas */

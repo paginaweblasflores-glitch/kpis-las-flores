@@ -5,7 +5,8 @@ import { requerirUsuario } from "@/lib/auth";
 import { db } from "@/lib/supabase";
 import { obtenerCatalogo } from "@/lib/data";
 import { puedeRegistrar } from "@/lib/permisos";
-import { claveCantidad, unidadPrecio, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
+import { catalogoCompleto } from "@/lib/catalogo";
+import { conListaEditada, listaEditable, claveCantidad, unidadPrecio, claveOpcion, clavePrecio, claveRed, claveTipo, difConteo, esDiaria, hoyLima, paraEmpresa, promedioEscala, semanaDe, totalLinea } from "@/lib/diario";
 import { MAX_EVIDENCIAS, esEvidenciaValida, partirEvidencias } from "@/lib/evidencia";
 import type { Captura, ItemLinea, LineaDetalle, Movimiento, OpcionLista, Valores } from "@/lib/types";
 
@@ -414,7 +415,7 @@ export async function eliminarMovimiento(id: string): Promise<{ ok: boolean; err
 }
 
 /**
- * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Vale para los tres negocios.
+ * El área edita su lista (manuales, plan de capacitaciones, certificados, productos). Hotel Umaru lleva la suya aparte.
  * «vistas» son las opciones que tenía en pantalla: lo que otra persona agregó después se conserva.
  */
 export async function guardarOpciones(indicadorId: number, opciones: { id?: string; nombre: string; meses?: number | null; unidad?: string | null }[], vistas: string[]): Promise<{ ok: boolean; error?: string }> {
@@ -426,9 +427,10 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
   if (!ind || !cap?.items?.opciones) return { ok: false, error: "Este indicador no tiene lista." };
   if (!puedeRegistrar(u, ind.area_id)) return { ok: false, error: "Solo puedes editar la lista de tu área." };
 
+  const actuales = listaEditable(cap.items, u.negocios);
   if (cap.items.lista === "fija") return { ok: false, error: "Esta lista la define Sistemas." };
   const conMeses = cap.items.modo === "vencimientos";
-  const agregadas = cap.items.opciones.filter((o) => !vistas.includes(o.id) && !opciones.some((n) => n.id === o.id));
+  const agregadas = actuales.filter((o) => !vistas.includes(o.id) && !opciones.some((n) => n.id === o.id));
   const nuevas: OpcionLista[] = [];
   for (const o of [...opciones, ...agregadas]) {
     const nombre = (o.nombre ?? "").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -436,16 +438,18 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
     if (nuevas.some((x) => x.nombre.toLowerCase() === nombre.toLowerCase())) return { ok: false, error: `«${nombre}» está repetido.` };
     if (conMeses && (!isNum(o.meses) || !Number.isInteger(o.meses) || o.meses < 1 || o.meses > 120)) return { ok: false, error: `«${nombre}»: indica cada cuántos meses se renueva.` };
     // El id se conserva al cambiar el nombre, así no se pierde el historial
-    const id = cap.items.opciones.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+    const id = actuales.some((x) => x.id === o.id) ? o.id! : crypto.randomUUID().replace(/-/g, "").slice(0, 8);
     // Productos: el precio va siempre en la misma unidad (la fijada o la que se asume por el nombre)
     const unidad = cap.items.modo === "precios" ? unidadPrecio({ nombre, unidad: o.unidad ?? undefined }) : null;
     nuevas.push({ id, nombre, ...(conMeses ? { meses: o.meses! } : {}), ...(unidad ? { unidad } : {}) });
   }
   if (nuevas.length > 100) return { ok: false, error: "Máximo 100 opciones." };
 
-  const { error } = await s.from("indicadores").update({ captura: { ...cap, items: { ...cap.items, opciones: nuevas } } }).eq("id", ind.id);
+  const { empresas } = await catalogoCompleto();
+  const items = conListaEditada(cap.items, u.negocios, empresas.map((e) => e.id), nuevas);
+  const { error } = await s.from("indicadores").update({ captura: { ...cap, items } }).eq("id", ind.id);
   if (error) return { ok: false, error: "No se pudo guardar la lista." };
-  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: `lista de ${ind.nombre} (${nuevas.length})`, antes: cap.items.opciones.map((o) => o.nombre).join(", "), usuario: u.usuario } });
+  await s.from("auditoria").insert({ usuario_id: u.id, accion: "usuario", detalle: { evento: `lista de ${ind.nombre} (${nuevas.length})`, antes: actuales.map((o) => o.nombre).join(", "), usuario: u.usuario } });
   updateTag("catalogo-kpis");
   updateTag("datos-kpis");
   return { ok: true };
@@ -453,8 +457,10 @@ export async function guardarOpciones(indicadorId: number, opciones: { id?: stri
 
 /** Cambia el nombre de una opción de la lista o la elimina (nombre = null), sin tocar las demás. */
 export async function editarOpcion(indicadorId: number, id: string, nombre: string | null): Promise<{ ok: boolean; error?: string }> {
+  const u = await requerirUsuario();
   const { data: ind } = await db().from("indicadores").select("captura").eq("id", indicadorId).maybeSingle();
-  const ops = (ind?.captura as Captura | null | undefined)?.items?.opciones ?? [];
+  const items = (ind?.captura as Captura | null | undefined)?.items;
+  const ops = items ? listaEditable(items, u.negocios) : [];
   if (!ops.some((o) => o.id === id)) return nombre === null ? { ok: true } : { ok: false, error: "Ese producto ya no está en la lista." };
   const lista = nombre === null ? ops.filter((o) => o.id !== id) : ops.map((o) => (o.id === id ? { ...o, nombre } : o));
   return guardarOpciones(indicadorId, lista, ops.map((o) => o.id));

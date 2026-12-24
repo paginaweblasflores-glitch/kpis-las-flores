@@ -6,7 +6,8 @@
  * indicadores, % sobre ventas) sigue trabajando con valores mensuales.
  */
 import { factorRatio } from "./kpi";
-import type { Area, Indicador, ItemLinea, ItemsCaptura, Movimiento, Valores } from "./types";
+import { LAS_FLORES } from "./permisos";
+import type { Area, Indicador, ItemLinea, ItemsCaptura, Movimiento, OpcionLista, Valores } from "./types";
 
 /** Clave del total por red dentro de los valores: gastado_facebook, gastado_tiktok... */
 export const claveRed = (base: string, red: string) => `${base}_${red}`;
@@ -167,11 +168,31 @@ export function preciosEn(it: ItemsCaptura, movs: Pick<Movimiento, "fecha" | "ti
 /** El plan anual y los vencimientos se calculan con todo el historial, no solo con el mes. */
 export const usaHistorial = (ind: Indicador) => Boolean(ind.captura?.items?.modo);
 
-/** Indicador con las opciones de ese negocio (los almacenes cambian por negocio). */
+/** Opciones de la lista para un negocio: la suya propia o, si no tiene, la común (los almacenes cambian por negocio). */
+const opcionesDe = (it: ItemsCaptura, empresaId: number) => it.listas?.[empresaId] ?? it.opciones?.filter((o) => !o.empresas || o.empresas.includes(empresaId));
+
+/** Indicador con las opciones de ese negocio. */
 export function paraEmpresa(ind: Indicador, empresaId: number): Indicador {
   const it = ind.captura?.items;
-  if (!it?.opciones?.some((o) => o.empresas)) return ind;
-  return { ...ind, captura: { ...ind.captura!, items: { ...it, opciones: it.opciones.filter((o) => !o.empresas || o.empresas.includes(empresaId)) } } };
+  if (!it?.listas && !it?.opciones?.some((o) => o.empresas)) return ind;
+  return { ...ind, captura: { ...ind.captura!, items: { ...it, opciones: opcionesDe(it, empresaId), listas: undefined } } };
+}
+
+/** Quien lleva solo un negocio aparte (Hotel Umaru) edita su propia lista, no la de Las Flores. */
+const listaAparte = (negocios: number[] | null) => negocios !== null && !negocios.includes(LAS_FLORES);
+
+/** Lista que edita un usuario según sus negocios. */
+export const listaEditable = (it: ItemsCaptura, negocios: number[] | null) => (listaAparte(negocios) ? opcionesDe(it, negocios![0]) : it.opciones) ?? [];
+
+/**
+ * Guarda la lista editada sin cambiar la de los demás negocios: el negocio aparte guarda la suya; si edita
+ * Las Flores, los que aún usaban la común se quedan con la que tenían. Quien lleva todos los negocios edita la común.
+ */
+export function conListaEditada(it: ItemsCaptura, negocios: number[] | null, empresas: number[], nuevas: OpcionLista[]): ItemsCaptura {
+  if (negocios === null) return { ...it, opciones: nuevas };
+  if (listaAparte(negocios)) return { ...it, listas: { ...it.listas, ...Object.fromEntries(negocios.map((n) => [n, nuevas])) } };
+  const ajenos = empresas.filter((e) => !negocios.includes(e));
+  return { ...it, opciones: nuevas, listas: { ...Object.fromEntries(ajenos.map((e) => [e, opcionesDe(it, e) ?? []])), ...it.listas } };
 }
 
 /** Conteo: lo que hay menos lo que dice el Kardex (negativo = falta). */
