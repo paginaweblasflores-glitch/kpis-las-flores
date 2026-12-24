@@ -284,9 +284,10 @@ export async function guardarResponsable(nombre: string): Promise<ResultadoAccio
 /** Enlaces temporales (1 h) para ver fotos ya subidas sin salir de la página; solo de áreas que el usuario puede ver. */
 export async function verEvidencias(rutas: string[]): Promise<Record<string, string>> {
   const u = await requerirUsuario();
+  const { areas } = await obtenerCatalogo();
   const propias = [...new Set(rutas)].slice(0, 30).filter((r) => {
     const area = Number(r.split("/")[1]);
-    return Number.isInteger(area) && puedeVerArea(u, area) && esArchivoDeArea(r, area);
+    return puedeVerArea(u, area) && areas.some((a) => a.id === area) && esArchivoDeArea(r, area);
   });
   if (!propias.length) return {};
   const { data } = await db().storage.from(EVIDENCIAS_BUCKET).createSignedUrls(propias, 3600);

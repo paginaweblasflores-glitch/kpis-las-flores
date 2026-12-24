@@ -5,7 +5,7 @@ import { obtenerCatalogo } from "@/lib/data";
 import { db } from "@/lib/supabase";
 import { param, type SearchParams } from "@/lib/periodo";
 import { fmtFecha, periodoLabel } from "@/lib/format";
-import { ROL_LABEL, gestionaMetas, gestionaUsuarios, puedeRegistrar, veHistorial, veTodo } from "@/lib/permisos";
+import { administraAparte, ROL_LABEL, gestionaMetas, gestionaUsuarios, puedeRegistrar, veHistorial, veTodo } from "@/lib/permisos";
 import { Card, PageHeader, cx } from "@/components/ui";
 import { UsuariosAdmin } from "./usuarios-admin";
 import { MetasAdmin } from "./metas-admin";
@@ -32,7 +32,9 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
   const tab = tabs.find((t) => t.key === param(sp, "tab"))?.key ?? tabs[0].key;
 
   // Quien lleva solo algunos negocios no ve usuarios ni movimientos de los otros
-  const comparteNegocio = (x: { negocios?: number[] | null } | null) => !u.negocios || !x?.negocios || x.negocios.some((n) => u.negocios!.includes(n));
+  // (Administración de un negocio aparte tampoco ve a quienes atienden a toda la corporación)
+  const aparte = administraAparte(u);
+  const comparteNegocio = (x: { negocios?: number[] | null } | null) => !u.negocios || (!x?.negocios ? !aparte : x.negocios.some((n) => u.negocios!.includes(n)));
   let usuarios: Usuario[] = [];
   if (tab === "usuarios") {
     const campos = "id, usuario, nombre, cargo, rol, area_id, activo, ultimo_acceso";
@@ -60,7 +62,10 @@ export default async function ConfiguracionPage({ searchParams }: { searchParams
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- filas con relaciones embebidas de PostgREST
     const filas = (data ?? []) as unknown as Record<string, any>[];
     const esSuyo = (h: (typeof filas)[number]) =>
-      !u.negocios || (h.registros ? cat.empresas.some((e) => e.id === h.registros.empresa_id) : typeof h.detalle?.empresa === "string" ? cat.empresas.some((e) => e.nombre === h.detalle.empresa) : comparteNegocio(h.usuarios));
+      !u.negocios ||
+      (h.registros
+        ? cat.empresas.some((e) => e.id === h.registros.empresa_id) && (!aparte || cat.areas.some((a) => a.id === h.registros.area_id))
+        : !aparte && typeof h.detalle?.empresa === "string" ? cat.empresas.some((e) => e.nombre === h.detalle.empresa) : comparteNegocio(h.usuarios));
     historial = filas.filter(esSuyo).map((h) => ({
       id: h.id,
       accion: h.accion,

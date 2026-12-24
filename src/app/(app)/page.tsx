@@ -237,7 +237,7 @@ export default async function PanelPage({ searchParams }: { searchParams: Search
       {veTodo(u) && (
         <>
           {variosMeses ? (
-            <div>
+            <div className="mt-9">
               <SectionTitle icon={<Gauge className="h-4 w-4" />}>Indicadores clave · {etiquetaPeriodo}</SectionTitle>
               <div className="space-y-4">
                 {empresas.map((e) => (

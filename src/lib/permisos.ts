@@ -21,6 +21,14 @@ export const ROL_LABEL: Record<Rol, string> = {
 /** Gerencia y Administración (que valida los cierres de todas las áreas) visualizan todas las áreas. */
 export const veTodo = (u: UsuarioSesion) => u.rol === "gerencia" || u.rol === "administracion";
 
+const LAS_FLORES = 1;
+
+/**
+ * Administración de un negocio aparte (Hotel Umaru): ve y valida solo las áreas que tienen usuario propio en su
+ * negocio, y mira los proyectos de Sistemas. Marketing y Logística atienden a toda la corporación.
+ */
+export const administraAparte = (u: UsuarioSesion) => u.rol === "administracion" && u.negocios !== null && !u.negocios.includes(LAS_FLORES);
+
 /** Solo se registran datos del área propia. Gerencia no registra. */
 export const puedeRegistrar = (u: UsuarioSesion, areaId?: number) =>
   u.rol !== "gerencia" && u.area_id !== null && (areaId === undefined || u.area_id === areaId);

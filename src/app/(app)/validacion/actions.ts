@@ -13,8 +13,10 @@ export async function decidirRegistro(registroId: string, decision: DecisionVali
   if (!puedeValidar(u)) return { ok: false, error: "Solo Administración puede validar cierres." };
 
   const s = db();
-  const { data: reg } = await s.from("registros").select("id, estado, empresa_id").eq("id", registroId).maybeSingle();
-  if (!reg || !(await obtenerCatalogo()).empresas.some((e) => e.id === reg.empresa_id)) return { ok: false, error: "Registro no encontrado." };
+  const { data: reg } = await s.from("registros").select("id, estado, empresa_id, area_id").eq("id", registroId).maybeSingle();
+  const cat = await obtenerCatalogo();
+  // Solo cierres de sus negocios y de las áreas a su cargo
+  if (!reg || !cat.empresas.some((e) => e.id === reg.empresa_id) || !cat.areas.some((a) => a.id === reg.area_id)) return { ok: false, error: "Registro no encontrado." };
 
   const texto = (motivo ?? "").trim().slice(0, 600);
   let cambios: Record<string, unknown>;

@@ -29,7 +29,10 @@ export default async function ValidacionPage({ searchParams }: { searchParams: S
   const empresa = cat.empresas.find((e) => e.slug === empresaSel);
 
   // Ventas y Marketing registran por día y no pasan por validación mensual
-  const mensuales = ds.registros.filter((r) => !esDiaria(cat.areas.find((a) => a.id === r.area_id)));
+  const mensuales = ds.registros.filter((r) => {
+    const a = cat.areas.find((x) => x.id === r.area_id);
+    return a && !esDiaria(a) && cat.empresas.some((e) => e.id === r.empresa_id);
+  });
   const registros = mensuales
     .filter((r) => (filtro === "todos" ? true : r.estado === filtro))
     .filter((r) => !empresa || r.empresa_id === empresa.id)

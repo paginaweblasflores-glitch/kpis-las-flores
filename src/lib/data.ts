@@ -1,7 +1,8 @@
 import { cache } from "react";
 import { db } from "./supabase";
 import { usuarioActual } from "./auth";
-import { catalogoCompleto } from "./catalogo";
+import { areasConUsuario, catalogoCompleto, catalogoDe } from "./catalogo";
+import { administraAparte } from "./permisos";
 import { calcular, metaPara, serie, type Lector, type Resultado } from "./kpi";
 import { ultimosMeses } from "./format";
 import type { Catalogo, Empresa, Indicador, Registro, RegistroValor, Valores } from "./types";
@@ -29,13 +30,8 @@ async function todo<T>(consulta: (desde: number, hasta: number) => PromiseLike<{
  */
 export const obtenerCatalogo = cache(async (): Promise<Catalogo> => {
   const [cat, u] = await Promise.all([catalogoCompleto(), usuarioActual()]);
-  const suyos = u?.negocios;
-  if (!suyos) return cat;
-  return {
-    ...cat,
-    empresas: cat.empresas.filter((e) => suyos.includes(e.id)),
-    areas: cat.areas.filter((a) => a.id === u.area_id || !a.negocios || a.negocios.some((n) => suyos.includes(n))),
-  };
+  if (!u?.negocios) return cat;
+  return catalogoDe(cat, u, administraAparte(u) ? await areasConUsuario() : []);
 });
 
 export interface Dataset {
