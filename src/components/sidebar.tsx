@@ -47,6 +47,12 @@ export interface ShellProps {
 }
 
 /** Marco de la aplicación (como Gestión Corporativa): barra lateral grafito + barra superior con la ruta + contenido. */
+/** Clic en un campo de número: se sombrea entero para escribir encima. Vale para todas las pantallas. */
+function sombrearNumero(e: React.MouseEvent) {
+  const t = e.target;
+  if (t instanceof HTMLInputElement && t.type === "number" && !t.readOnly) t.select();
+}
+
 export function Shell(props: ShellProps) {
   // El menú del celular queda abierto solo en la ruta donde se abrió (se cierra al navegar)
   const pathname = usePathname();
@@ -63,7 +69,7 @@ export function Shell(props: ShellProps) {
       </Suspense>
       <div className="flex min-w-0 flex-col">
         <Topbar {...props} pathname={pathname} abrir={() => setAbiertoEn(pathname)} />
-        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pt-8">{props.children}</main>
+        <main onClick={sombrearNumero} className="mx-auto w-full max-w-[1480px] flex-1 px-4 pt-6 pb-12 sm:px-6 lg:px-8 lg:pt-8">{props.children}</main>
       </div>
     </div>
   );
